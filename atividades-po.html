@@ -100,6 +100,23 @@ tbody tr:hover{background:var(--surface2)}
 td.rm-pos{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;width:3.5em}
 .rm-why{display:block;font-size:11.5px;color:var(--muted);font-weight:400;min-width:16em}
 .rm-per{display:block;font-size:11.5px;color:var(--muted)}
+.rm-pop{position:fixed;left:0;top:0;z-index:25;width:min(400px,calc(100vw - 16px));background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 10px 30px rgba(0,0,0,.2);padding:10px 12px;font-size:12.5px;line-height:1.4;pointer-events:none}
+.rm-pop[hidden]{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rm-pop h5{margin:0 0 2px;font-size:13px}
+.rm-pop .sub{margin:0 0 8px;color:var(--muted);font-size:11.5px}
+.rm-pop ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rm-pop li{display:grid;grid-template-columns:18px 1fr auto;column-gap:6px;align-items:baseline}
+.rm-pop .ck{font-weight:800;text-align:center}
+.rm-pop li.on .ck{color:var(--ok)}
+.rm-pop li.off .ck,.rm-pop li.off .n{color:var(--muted)}
+.rm-pop li.on .n{font-weight:700}
+.rm-pop .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;max-width:12em;overflow-wrap:anywhere}
+.rm-pop li.on .v{color:var(--text)}
+.rm-pop .note{grid-column:2/4;font-size:11.5px;color:var(--accent);font-weight:600}
+.rm-pop .dec{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-size:10.5px;font-weight:700;vertical-align:1px}
+.rm-pop hr{border:0;border-top:1px solid var(--border);margin:6px 0}
+.rm-pop .foot{margin:8px 0 0;font-size:11px;color:var(--muted)}
 .adv{padding:12px 14px 16px}
 .adv-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}
 .adv-stat{font-size:13px;color:var(--muted)}.adv-stat b{color:var(--text);font-variant-numeric:tabular-nums}
@@ -1059,6 +1076,81 @@ function rmWhy(a, next){
   return 'empate com a seguinte; ordem pelo request';
 }
 const rmWait = a => { if (!rmBlocked(a)) return ''; const p = predOf(a); return `aguarda o predecessor ${p.request || '(sem request)'} (${p.status || '—'})`; };
+/* caixa flutuante do road map: os 8 critérios, o valor de cada um para a atividade, um ✓ nos que ela atende e a marca “decidiu” nos que definiram a posição,
+   comparando com a vizinha de cima e a de baixo. Também aparecem a ordem das dependências e o desempate pelo request,
+   quando são eles que decidem. Os critérios depois do que decidiu nem chegam a ser comparados. */
+let rmList = [];
+const RM_NAMES = {'predecessor concluído':'Predecessor concluído','Priorizado Gestão':'Priorizado Gestão','Legal':'Legal','Auditoria':'Auditoria',
+  'status WIP':'Status WIP','retorno por time':'Maior retorno por time','retorno':'Maior Retorno','mais antiga':'Mais antiga'};
+const RM_MEETS = {
+  'predecessor concluído': a=>!rmBlocked(a),
+  'Priorizado Gestão': a=>a.priorizadoGestao===true,
+  'Legal': a=>a.legal===true,
+  'Auditoria': a=>a.auditoria===true,
+  'status WIP': a=>a.status==='WIP',
+  'retorno por time': a=>(rmPer(a)||0) > 0,
+  'retorno': a=>typeof a.retorno==='number' && a.retorno > 0,
+  'mais antiga': a=>rmSince(a).t !== Infinity,
+};
+function rmValue(a, key){
+  const yn = v => v ? 'sim' : 'não', p = predOf(a);
+  switch (key){
+    case 'predecessor concluído': return !p ? 'sem predecessor' : `${reqOf(p)} (${p.status || '—'})`;
+    case 'Priorizado Gestão': return yn(a.priorizadoGestao===true);
+    case 'Legal': return yn(a.legal===true);
+    case 'Auditoria': return yn(a.auditoria===true);
+    case 'status WIP': return a.status || '—';
+    case 'retorno por time': { const v = rmPer(a); return v == null ? 'sem Retorno' : `${fmtBRL(v)} (${Math.max(1, rmTeams(a))} ${plural(Math.max(1, rmTeams(a)), 'time', 'times')})`; }
+    case 'retorno': return typeof a.retorno==='number' ? fmtBRL(a.retorno) : 'sem Retorno';
+    case 'mais antiga': return rmSince(a).l;
+  }
+  return '';
+}
+function rmDecided(a, i){
+  const used = new Map(), add = (k, note) => { if (!used.has(k)) used.set(k, []); used.get(k).push(note); };
+  const first = (x, y) => { for (const [l,f] of RM_RULES){ const d = f(x,y); if (d) return {l, d}; } return null; };
+  const prev = rmList[i-1], next = rmList[i+1];
+  if (next){ const r = first(a, next);
+    if (r && r.d < 0) add(r.l, `à frente da seguinte, ${reqOf(next)}`);
+    else if (r) add('dep', `à frente da seguinte, ${reqOf(next)}: pelo critério “${RM_NAMES[r.l]}” ela viria antes, mas a ordem das dependências não deixa`);
+    else add('req', `empate com a seguinte, ${reqOf(next)}`); }
+  if (prev){ const r = first(prev, a);
+    if (r && r.d < 0) add(r.l, `atrás da anterior, ${reqOf(prev)}`);
+    else if (r) add('dep', `atrás da anterior, ${reqOf(prev)}: pelo critério “${RM_NAMES[r.l]}” esta viria antes, mas a ordem das dependências não deixa`);
+    else add('req', `empate com a anterior, ${reqOf(prev)}`); }
+  return used;
+}
+function rmPopHTML(a, i){
+  const used = rmDecided(a, i);
+  const item = (n, v, notes, met) => `<li class="${met ? 'on' : 'off'}"><span class="ck" aria-hidden="true">${met ? '✓' : '○'}</span><span class="n">${esc(n)}<span class="sr">${met ? ' (atende)' : ' (não atende)'}</span>${notes ? '<span class="dec">decidiu</span>' : ''}</span><span class="v">${esc(v)}</span>${notes ? notes.map(t=>`<span class="note">${esc(t)}</span>`).join('') : ''}</li>`;
+  const inChain = predOf(a) && rmList.some(x=>x.id===a.predecessor);
+  return `<h5>#${i+1} ${esc(reqOf(a))}</h5><p class="sub">${esc(a.descricao || '')}</p><ol>` +
+    RM_RULES.map(([l],k)=>item(`${k+1}. ${RM_NAMES[l]}`, rmValue(a, l), used.get(l), RM_MEETS[l](a))).join('') + `</ol><hr><ol>` +
+    item('Ordem das dependências', inChain ? `depois de ${reqOf(predOf(a))}` : '—', used.get('dep'), inChain) +
+    item('Desempate pelo request', a.request || '—', used.get('req'), !!used.get('req')) +
+    `</ol><p class="foot">✓ a atividade atende à regra. ○ não atende. <b>decidiu</b>: regra que definiu a posição em relação à atividade de cima ou de baixo.</p>`;
+}
+const rmPop = document.createElement('div'); rmPop.className = 'rm-pop'; rmPop.id = 'rmPop'; rmPop.setAttribute('role', 'tooltip'); rmPop.hidden = true; document.body.appendChild(rmPop);
+let rmPopId = null, rmPopFocus = false; // aberta pelo foco do teclado: acompanha a linha ao rolar
+function rmPopShow(tr, x, y){
+  const i = rmList.findIndex(a=>a.id===tr.dataset.id); if (i < 0) return;
+  if (rmPopId !== tr.dataset.id){ rmPop.innerHTML = rmPopHTML(rmList[i], i); rmPopId = tr.dataset.id; }
+  rmPop.hidden = false; tr.setAttribute('aria-describedby', 'rmPop');
+  if (x == null){ const r = tr.getBoundingClientRect(); x = r.left + Math.min(260, r.width / 3); y = r.bottom - 6; }
+  const w = rmPop.offsetWidth, h = rmPop.offsetHeight;
+  let L = x + 16, T = y + 14;
+  if (L + w > innerWidth - 8) L = Math.max(8, x - 16 - w);
+  if (T + h > innerHeight - 8) T = Math.max(8, y - 14 - h);
+  rmPop.style.transform = `translate(${Math.round(L)}px, ${Math.round(T)}px)`;
+}
+function rmPopHide(){ if (rmPop.hidden) return; rmPop.hidden = true; const tr = rmPopId && $(`#content tr[data-id="${CSS.escape(rmPopId)}"]`); if (tr) tr.removeAttribute('aria-describedby'); rmPopId = null; }
+$('#content').addEventListener('mousemove', e=>{ const tr = view==='roadmap' && e.target.closest('.rm-table tbody tr[data-id]'); if (tr){ rmPopFocus = false; rmPopShow(tr, e.clientX, e.clientY); } else if (!rmPopFocus) rmPopHide(); });
+$('#content').addEventListener('mouseleave', ()=>{ if (!rmPopFocus) rmPopHide(); });
+$('#content').addEventListener('focusin', e=>{ const tr = view==='roadmap' && e.target.closest('.rm-table tbody tr[data-id]'); if (tr){ rmPopFocus = true; rmPopShow(tr); } });
+$('#content').addEventListener('focusout', e=>{ if (e.target.closest('.rm-table')){ rmPopFocus = false; rmPopHide(); } });
+$('#content').addEventListener('click', rmPopHide, true);
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && !rmPop.hidden){ rmPopHide(); } });
+window.addEventListener('scroll', ()=>{ if (rmPop.hidden) return; const tr = rmPopFocus && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rm-table tbody tr[data-id]'); if (tr) rmPopShow(tr); else rmPopHide(); }, {passive:true});
 function roadmapHTML(rows){
   const list = roadmap(rows), fin = rows.length - list.length;
   const how = `<div class="rm-how"><b>Ordem do road map</b>, critério a critério; o seguinte só desempata o anterior:<ol>
@@ -1067,10 +1159,11 @@ function roadmapHTML(rows){
     <li>Maior retorno por time necessário (Retorno ÷ times envolvidos; sem time, conta como 1)</li>
     <li>Maior Retorno</li><li>Mais antiga: data de criação ou, sem ela, o início mais antigo entre os times</li></ol>
     Atividades sem Retorno vêm depois das que têm, nos critérios 6 e 7. ${fin ? `${fin} ${plural(fin,'atividade concluída (Finished) fica','atividades concluídas (Finished) ficam')} fora do road map.` : ''} Os filtros acima valem aqui também.</div>`;
+  rmList = list;
   if (!list.length) return how + `<div class="empty">Nenhuma atividade pendente.</div>`;
-  return how + `<table><thead><tr><th>#</th><th>Request</th><th>Descrição</th><th>Status</th><th>Sistema originador</th><th>Times</th><th>Marcadores</th><th class="money">Retorno</th></tr></thead><tbody>` +
+  return how + `<table class="rm-table"><thead><tr><th>#</th><th>Request</th><th>Descrição</th><th>Status</th><th>Sistema originador</th><th>Times</th><th>Marcadores</th><th class="money">Retorno</th></tr></thead><tbody>` +
     list.map((a,i)=>{ const nt = rmTeams(a), per = rmPer(a), why = rmWhy(a, list[i+1]), wait = rmWait(a);
-      return `<tr data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(`Posição ${i+1}: ${a.request||''} ${a.descricao||''}. ${wait ? wait + '. ' : ''}${why}`)}"><td class="rm-pos" title="${esc(why)}">${i+1}</td><td class="mono">${esc(a.request)}</td><td class="desc">${esc(a.descricao)}${wait ? `<span class="rm-why"><span class="pwarn">⚠ ${esc(wait)}</span></span>` : ''}<span class="rm-why">${esc(why)}${why?' · ':''}${esc(rmSince(a).l)}</span></td><td>${badge(a.status)}</td><td>${esc(a.sistema) || '<span class="muted">—</span>'}</td>` +
+      return `<tr data-id="${esc(a.id)}" tabindex="0" aria-label="${esc(`Posição ${i+1}: ${a.request||''} ${a.descricao||''}. ${wait ? wait + '. ' : ''}${why}`)}"><td class="rm-pos">${i+1}</td><td class="mono">${esc(a.request)}</td><td class="desc">${esc(a.descricao)}${wait ? `<span class="rm-why"><span class="pwarn">⚠ ${esc(wait)}</span></span>` : ''}<span class="rm-why">${esc(why)}${why?' · ':''}${esc(rmSince(a).l)}</span></td><td>${badge(a.status)}</td><td>${esc(a.sistema) || '<span class="muted">—</span>'}</td>` +
         `<td>${nt ? `<div class="chips">${db.times.filter(t=>a.times[t]).map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>` : '<span class="muted">nenhum</span>'}</td>` +
         `<td>${flagTags(a) ? `<div class="flagset">${flagTags(a)}</div>` : '<span class="muted">—</span>'}</td>` +
         `<td class="money">${retCell(a)}${per!=null && nt>1 ? `<span class="rm-per">${esc(fmtBRL(per))} por time</span>` : ''}</td></tr>`; }).join('') + `</tbody></table>`;
