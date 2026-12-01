@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Tudo roda neste arquivo: sem rede, sem biblioteca externa e sem eval. As expressões de mapeamento passam por um interpretador próprio. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>IRIS ESB Mapper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231d4e89'/%3E%3Cpath d='M3 4h3M3 8h3M3 12h3M10 4h3M10 8h3M10 12h3M6 4l4 4M6 8h4M6 12l4-4' stroke='%23fff' stroke-width='1.3' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f2f4f7;--panel:#fff;--panel2:#f6f8fb;--text:#16202c;--muted:#5f6b7a;--line:#d6dce4;--line2:#e7ebf0;
+  --accent:#1d4e89;--accent-text:#fff;--accent-soft:#e7eef7;--danger:#b3261e;--danger-soft:#fbe9e7;--warn:#8a5a00;--warn-soft:#fdf3dc;--ok:#1f7a3d;--ok-soft:#e3f3e8;
+  --bs:#1f6f5c;--bs-soft:#e1f2ed;--bp:#6b4bb0;--bp-soft:#eeeafa;--bo:#a3500f;--bo-soft:#fcebdc;--hub:#1d4e89;--edge:#7a8794;
+  --mono:ui-monospace,"Cascadia Code","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:8px;color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0f151d;--panel:#161e28;--panel2:#1c2531;--text:#e6ebf1;--muted:#9aa7b6;--line:#2c3846;--line2:#222c38;
+  --accent:#8db4e2;--accent-text:#0b1a2b;--accent-soft:#1a2c44;--danger:#ef8a80;--danger-soft:#3b211f;--warn:#e3b45a;--warn-soft:#352a14;--ok:#6cc98a;--ok-soft:#173022;
+  --bs:#5fcdb2;--bs-soft:#163229;--bp:#b9a2f0;--bp-soft:#2a2342;--bo:#f0a46a;--bo-soft:#3a2617;--hub:#8db4e2;--edge:#8796a6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.45 var(--sans);color:var(--text);background:var(--bg);min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap;min-height:34px}
+button:hover:not(:disabled){border-color:var(--muted);background:var(--panel2)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+button.danger{color:var(--danger)}
+button.sm{padding:3px 9px;min-height:28px;font-size:13px}
+button.link{border:0;background:none;padding:2px 4px;min-height:0;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:34px;width:100%;min-width:0}
+textarea{resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:1.45}
+input.mono,.mono{font-family:var(--mono);font-size:12.5px}
+input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+input[type=checkbox]{width:auto;min-height:0;accent-color:var(--accent)}
+label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);min-width:0}
+label>span.lbl{font-weight:600}
+label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13.5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.muted{color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}
+.err{color:var(--danger)}.warn{color:var(--warn)}.ok{color:var(--ok)}
+
+/* topo */
+.bar{position:sticky;top:0;z-index:20}
+header.top{background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 16px}
+header.top h1{font-size:16px;margin:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+header.top h1 .logo{width:22px;height:22px;border-radius:5px;background:var(--accent);display:inline-grid;place-items:center}
+.file{font-size:12.5px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 160px}
+.file .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:5px;vertical-align:1px}
+.file .dot.dirty{background:var(--warn)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.menu{position:relative}
+.menu>.pop{position:absolute;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:grid;gap:2px;min-width:240px;z-index:30}
+.menu>.pop[hidden]{display:none}
+.menu>.pop button{border:0;text-align:left;width:100%;white-space:normal}
+.menu>.pop button small{display:block;color:var(--muted);font-size:12px}
+#lang{width:auto;min-width:70px}
+
+nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:8px 16px 0;border-bottom:1px solid var(--line);background:var(--panel2);scrollbar-width:thin}
+nav.tabs button{border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;padding:8px 14px;color:var(--muted);font-weight:600}
+nav.tabs button[aria-selected=true]{background:var(--bg);border-color:var(--line);color:var(--text);margin-bottom:-1px}
+nav.tabs .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:11.5px;margin-left:4px;font-weight:700}
+nav.tabs .badge.w{background:var(--warn);color:#fff}
+nav.tabs .badge[hidden]{display:none}
+main{padding:16px;max-width:1500px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.intro{margin:0 0 12px;color:var(--muted);max-width:90ch}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
+.grid .full{grid-column:1/-1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.empty button{margin-top:10px}
+
+/* interfaces */
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.side{position:sticky;top:112px;align-self:start}
+.ilist{display:grid;gap:6px;max-height:calc(100vh - 180px);overflow:auto;padding:2px}
+.icard{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:9px 11px;white-space:normal;min-height:0}
+.icard[aria-current=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.icard b{display:block}
+.icard .route{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.icard .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.tag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;color:var(--muted);background:var(--panel2);white-space:nowrap}
+.tag.e{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+.tag.w{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.tag.ok{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
+.editor{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.sec>summary{padding:10px 14px;cursor:pointer;font-weight:700;display:flex;gap:8px;align-items:center;list-style:none}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+.sec[open]>summary::before{transform:rotate(90deg)}
+.sec>.body{padding:0 14px 14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.out{border:1px solid var(--line);border-left:4px solid var(--bo);border-radius:var(--r);padding:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);background:var(--panel2)}
+.out h4{margin:0;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cfg{border-left:3px solid var(--line);padding-left:10px}
+.cfg .k{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.table-wrap{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td input,td select{min-height:30px;padding:4px 6px}
+td.prev{font-family:var(--mono);font-size:12px;max-width:220px;overflow-wrap:anywhere}
+.exprmsg{font-size:11.5px;margin-top:2px}
+.exprmsg:empty{display:none}
+.req{color:var(--danger);font-weight:700}
+pre.code{margin:0;padding:12px;font:12.5px/1.5 var(--mono);white-space:pre;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);max-height:70vh;tab-size:2}
+.codegrid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;align-items:start}
+.flist{display:grid;gap:2px}
+.flist button{text-align:left;border:0;background:none;white-space:normal;overflow-wrap:anywhere;font-family:var(--mono);font-size:12.5px;min-height:30px}
+.flist button[aria-current=true]{background:var(--accent-soft);color:var(--text);font-weight:700}
+.flist .grp{font-size:11.5px;color:var(--muted);font-weight:700;margin:8px 6px 2px;text-transform:uppercase;letter-spacing:.04em}
+.note{border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:var(--r);padding:10px 12px;font-size:13px}
+.note.info{border-left-color:var(--accent);background:var(--accent-soft)}
+.issues{display:grid;gap:6px}
+.issue{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--panel)}
+.issue .sev{font-weight:700;font-size:12px;white-space:nowrap}
+.issue.e .sev{color:var(--danger)}.issue.w .sev{color:var(--warn)}
+.diagram{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.diagram svg{display:block;min-width:760px;width:100%;height:auto}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:2px solid}
+/* SVG */
+svg .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+svg .sysbox{fill:var(--panel2);stroke:var(--muted);stroke-width:1.5}
+svg .hub{fill:var(--accent-soft);stroke:var(--hub);stroke-width:2}
+svg .bs{fill:var(--bs-soft);stroke:var(--bs);stroke-width:1.8}
+svg .bp{fill:var(--bp-soft);stroke:var(--bp);stroke-width:1.8}
+svg .bo{fill:var(--bo-soft);stroke:var(--bo);stroke-width:1.8}
+svg .edge{fill:none;stroke:var(--edge);stroke-width:1.8}
+svg .edge.hl{stroke:var(--accent);stroke-width:3}
+svg .t{fill:var(--text);font:600 13px var(--sans)}
+svg .ts{fill:var(--muted);font:11.5px var(--sans)}
+svg .tm{fill:var(--muted);font:11px var(--mono)}
+svg .th{fill:var(--text);font:700 14px var(--sans)}
+svg .lbl{fill:var(--accent);font:700 11.5px var(--sans)}
+svg .lblbg{fill:var(--panel);opacity:.92}
+svg .arr{fill:var(--edge)}
+svg g.it{cursor:pointer}
+svg g.it:focus{outline:none}
+svg g.it:focus-visible rect,svg g.it:hover rect.bs,svg g.it:hover rect.bp,svg g.it:hover rect.bo{stroke-width:3}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13.5px;z-index:50;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;max-width:min(720px,calc(100vw - 24px));width:100%}
+dialog::backdrop{background:rgba(10,20,30,.45)}
+dialog .dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+dialog .db{padding:14px 16px;display:grid;gap:10px}
+dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+@media (max-width:960px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .side{position:static}
+  .ilist{max-height:none;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .codegrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:720px){
+  .bar{position:static}
+  .menu>.pop{position:fixed;left:12px;right:12px;top:auto;min-width:0}
+  header.top{padding:8px 12px}
+  main{padding:12px}
+  .file{order:5;flex-basis:100%}
+  nav.tabs{padding:6px 8px 0}
+  nav.tabs button{padding:7px 10px}
+}
+@media (max-width:480px){
+  header.top h1 .full{display:none}
+  .tools button .full{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{
+  header.top,nav.tabs,.toast,button{display:none!important}
+  body{background:#fff;color:#000}
+  .panel,.sec,.out{border-color:#999;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+<header class="top">
+  <h1><span class="logo" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M2 4h3M2 8h3M2 12h3M11 4h3M11 8h3M11 12h3M5 4l6 4M5 8h6M5 12l6-4" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span><span>IRIS ESB Mapper</span></h1>
+  <div class="file" id="fileInfo" aria-live="polite"><span class="dot" id="dot"></span><span id="fileTxt"></span></div>
+  <div class="tools">
+    <div class="menu">
+      <button type="button" id="mFile" aria-haspopup="true" aria-expanded="false" aria-controls="pFile"><span data-i="mFile"></span> ▾</button>
+      <div class="pop" id="pFile" hidden>
+        <button type="button" id="btnNew" data-i-html="btnNew"></button>
+        <button type="button" id="btnOpen" data-i-html="btnOpen"></button>
+        <button type="button" id="btnSave" data-i-html="btnSave"></button>
+        <button type="button" id="btnSample" data-i-html="btnSample"></button>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" id="mExp" aria-haspopup="true" aria-expanded="false" aria-controls="pExp"><span data-i="mExp"></span> ▾</button>
+      <div class="pop" id="pExp" hidden>
+        <button type="button" id="btnZip" data-i-html="btnZip"></button>
+        <button type="button" id="btnDoc" data-i-html="btnDoc"></button>
+        <button type="button" id="btnCsv" data-i-html="btnCsv"></button>
+      </div>
+    </div>
+    <select id="lang" aria-label="Idioma / Language / Lingua / Idioma"><option value="pt">PT</option><option value="en">EN</option><option value="it">IT</option><option value="es">ES</option></select>
+    <button type="button" id="btnTheme" aria-pressed="false"><span aria-hidden="true">◐</span><span class="sr" data-i="theme"></span></button>
+  </div>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</header>
+<nav class="tabs" role="tablist" id="tabs" aria-label="Seções">
+  <button type="button" role="tab" id="tab-ifaces" data-v="ifaces" aria-controls="view"><span data-i="tIfaces"></span></button>
+  <button type="button" role="tab" id="tab-systems" data-v="systems" aria-controls="view"><span data-i="tSystems"></span></button>
+  <button type="button" role="tab" id="tab-msgs" data-v="msgs" aria-controls="view"><span data-i="tMsgs"></span></button>
+  <button type="button" role="tab" id="tab-tables" data-v="tables" aria-controls="view"><span data-i="tTables"></span></button>
+  <button type="button" role="tab" id="tab-map" data-v="map" aria-controls="view"><span data-i="tMap"></span></button>
+  <button type="button" role="tab" id="tab-prod" data-v="prod" aria-controls="view"><span data-i="tProd"></span></button>
+  <button type="button" role="tab" id="tab-code" data-v="code" aria-controls="view"><span data-i="tCode"></span></button>
+  <button type="button" role="tab" id="tab-check" data-v="check" aria-controls="view"><span data-i="tCheck"></span><span class="badge" id="badge" hidden></span></button>
+</nav>
+</div>
+<main id="view" role="tabpanel" tabindex="-1"></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dh"><h3 id="dlgT"></h3></div><div class="db" id="dlgB"></div><div class="df" id="dlgF"></div></dialog>
+<script>
+'use strict';
+/* ========== utilitários ========== */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const xmlText = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const xmlAttr = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+let seq = 0;
+const uid = p => p + Date.now().toString(36) + (++seq).toString(36);
+const LS = 'irismap.';
+const lsGet = k => { try { return localStorage.getItem(LS + k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, v); } catch {} };
+
+/* ========== catálogo de protocolos ==========
+   Classes e nomes de configuração conferidos na referência de classes da InterSystems (docs.intersystems.com, IRIS 2026.1).
+   cfg: [nome da configuração, alvo (A = adaptador, H = host), obrigatória]. tc: nome da configuração de destino do serviço
+   (TargetConfigNames na maioria; TargetConfigName, no singular, nos serviços genéricos HTTP e SOAP).
+   parse/write: o app gera um serviço ou uma operação própria, que converte a mensagem tipada de/para JSON ou XML. */
+const PROTO = {
+  file:  { inCls:'EnsLib.File.PassthroughService', inAd:'EnsLib.File.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['FilePath','A',1],['FileSpec','A'],['ArchivePath','A']],
+           outCls:'EnsLib.File.PassthroughOperation', outAd:'EnsLib.File.OutboundAdapter',
+           outCfg:[['FilePath','A',1],['Filename','H']], parse:1, write:'file' },
+  ftp:   { inCls:'EnsLib.FTP.PassthroughService', inAd:'EnsLib.FTP.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['FTPServer','A',1],['FTPPort','A'],['Credentials','A'],['FilePath','A',1],['FileSpec','A'],['ArchivePath','A']], fixed:{Protocol:'FTP'},
+           outCls:'EnsLib.FTP.PassthroughOperation', outAd:'EnsLib.FTP.OutboundAdapter',
+           outCfg:[['FTPServer','A',1],['FTPPort','A'],['Credentials','A'],['FilePath','A',1],['Filename','H']], parse:1, write:'file' },
+  sftp:  { inCls:'EnsLib.FTP.PassthroughService', inAd:'EnsLib.FTP.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['FTPServer','A',1],['FTPPort','A'],['Credentials','A'],['FilePath','A',1],['FileSpec','A'],['ArchivePath','A']], fixed:{Protocol:'SFTP'},
+           outCls:'EnsLib.FTP.PassthroughOperation', outAd:'EnsLib.FTP.OutboundAdapter',
+           outCfg:[['FTPServer','A',1],['FTPPort','A'],['Credentials','A'],['FilePath','A',1],['Filename','H']], parse:1, write:'file' },
+  http:  { inCls:'EnsLib.HTTP.GenericService', inAd:'EnsLib.HTTP.InboundAdapter', tc:'TargetConfigName',
+           inCfg:[['Port','A',1]],
+           outCls:'EnsLib.HTTP.GenericOperation', outAd:'EnsLib.HTTP.OutboundAdapter',
+           outCfg:[['HTTPServer','A',1],['HTTPPort','A'],['URL','A',1],['SSLConfig','A'],['Credentials','A']], parse:1, write:'http' },
+  soap:  { inCls:'EnsLib.SOAP.GenericService', tc:'TargetConfigName', inCfg:[],
+           outCls:'EnsLib.SOAP.GenericOperation', outAd:'EnsLib.HTTP.OutboundAdapter',
+           outCfg:[['HTTPServer','A',1],['HTTPPort','A'],['URL','A',1],['SSLConfig','A'],['Credentials','A']] },
+  sql:   { inCls:'EnsLib.SQL.Service.GenericService', inAd:'EnsLib.SQL.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['DSN','A',1],['Query','A',1],['KeyFieldName','A'],['Credentials','A']],
+           outCls:'EnsLib.SQL.Operation.GenericOperation', outAd:'EnsLib.SQL.OutboundAdapter',
+           outCfg:[['DSN','A',1],['Query','H',1],['Credentials','A']] },
+  kafka: { inCls:'EnsLib.Kafka.Service', inAd:'EnsLib.Kafka.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['Servers','A',1],['Topic','A',1],['GroupID','A']],
+           outCls:'EnsLib.Kafka.Operation', outAd:'EnsLib.Kafka.OutboundAdapter', outCfg:[['Servers','A',1]] },
+  jms:   { inCls:'EnsLib.JMS.Service', inAd:'EnsLib.JMS.InboundAdapter', tc:'TargetConfigNames',
+           inCfg:[['JMSServer','A',1],['JMSQueue','A',1],['JMSCredentials','A']],
+           outCls:'EnsLib.JMS.Operation', outAd:'EnsLib.JMS.OutboundAdapter',
+           outCfg:[['JMSServer','A',1],['JMSQueue','A',1],['JMSCredentials','A']] },
+  tcp:   { inCls:'EnsLib.TCP.PassthroughService', inAd:'EnsLib.TCP.CountedInboundAdapter', tc:'TargetConfigNames', inCfg:[['Port','A',1]] },
+};
+const PROTO_NAMES = {file:'File', ftp:'FTP', sftp:'SFTP', http:'HTTP / REST', soap:'SOAP', sql:'SQL', kafka:'Kafka', jms:'JMS', tcp:'TCP'};
+const IN_PROTOS = Object.keys(PROTO), OUT_PROTOS = Object.keys(PROTO).filter(k => PROTO[k].outCls);
+const TYPES = ['%String','%Integer','%Numeric','%Boolean','%Date','%TimeStamp'];
+const STATUS = ['draft','review','approved','production','inactive'];
+const FORMATS = ['JSON','XML'];
+
+/* ========== modelo ========== */
+const emptyProject = () => ({ versao:1, projeto:{ nome:'', pacote:'Integra', namespace:'INTEGRA', descricao:'' }, sistemas:[], mensagens:[], tabelas:[], interfaces:[] });
+let P = emptyProject(), fileName = '', dirty = false;
+const sysById = id => P.sistemas.find(s => s.id === id);
+const msgById = id => P.mensagens.find(m => m.id === id);
+const tabByName = n => P.tabelas.find(t => t.nome === n);
+const ifById = id => P.interfaces.find(i => i.id === id);
+function newIface(){
+  const n = P.interfaces.length + 1;
+  return { id:uid('i'), codigo:'INT' + String(n).padStart(3, '0'), nome:'', status:'draft', padrao:'async', frequencia:'', volume:'', responsavel:'', obs:'',
+    origem:'', entrada:{ protocolo:'file', cfg:{} }, msgOrigem:'', saidas:[newOut()], amostra:'' };
+}
+function newOut(){ return { id:uid('o'), destino:'', protocolo:'file', cfg:{}, msgDestino:'', condicao:'', mapa:{} }; }
+function normalize(d){
+  if (!d || typeof d !== 'object' || !Array.isArray(d.interfaces)) throw new Error(t('errJson'));
+  const p = emptyProject();
+  p.projeto = Object.assign(p.projeto, d.projeto || {});
+  p.sistemas = (d.sistemas || []).map(s => ({ id:s.id || uid('s'), nome:String(s.nome || ''), tipo:s.tipo === 'interno' ? 'interno' : 'externo', responsavel:String(s.responsavel || ''), descricao:String(s.descricao || '') }));
+  p.mensagens = (d.mensagens || []).map(m => ({ id:m.id || uid('m'), nome:String(m.nome || ''), formato:FORMATS.includes(m.formato) ? m.formato : 'JSON', raiz:String(m.raiz || ''), descricao:String(m.descricao || ''),
+    campos:(m.campos || []).map(f => ({ id:f.id || uid('f'), nome:String(f.nome || ''), tipo:TYPES.includes(f.tipo) ? f.tipo : '%String', obrigatorio:!!f.obrigatorio, descricao:String(f.descricao || ''), exemplo:String(f.exemplo ?? '') })) }));
+  p.tabelas = (d.tabelas || []).map(tb => ({ id:tb.id || uid('t'), nome:String(tb.nome || ''), entradas:(tb.entradas || []).map(e => ({ k:String(e.k ?? ''), v:String(e.v ?? '') })) }));
+  p.interfaces = d.interfaces.map(i => ({ ...newIface(), ...i, id:i.id || uid('i'),
+    entrada:{ protocolo:PROTO[i.entrada?.protocolo] ? i.entrada.protocolo : 'file', cfg:{ ...(i.entrada?.cfg || {}) } },
+    saidas:(i.saidas || []).map(o => ({ ...newOut(), ...o, id:o.id || uid('o'), protocolo:PROTO[o.protocolo]?.outCls ? o.protocolo : 'file', cfg:{ ...(o.cfg || {}) }, mapa:{ ...(o.mapa || {}) } })) }));
+  return p;
+}
+
+/* ========== nomes no IRIS ==========
+   Nome de classe: partes separadas por ponto, cada uma começa por letra e só tem letras e dígitos (sem sublinhado).
+   Propriedade: começa por letra ou %, só letras e dígitos. Campos com outros caracteres ganham %JSONFIELDNAME / XMLNAME. */
+const isClassPart = s => /^[A-Za-z][A-Za-z0-9]*$/.test(s);
+const isClassName = s => !!s && String(s).split('.').every(isClassPart);
+function propName(n){
+  let s = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+(.)?/g, (m, c) => c ? c.toUpperCase() : '');
+  if (!/^[A-Za-z]/.test(s)) s = 'f' + s;
+  return s || 'campo';
+}
+const itemPart = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '') || 'X';
+const pkg = () => P.projeto.pacote || 'Integra';
+const msgClass = m => m ? `${pkg()}.Msg.${m.nome}` : '';
+
+/* ========== expressões ==========
+   Linguagem das expressões de mapeamento e das condições de roteamento:
+   origem.Campo · "texto" · 12,5 escrito 12.5 · _ (concatena) · = <> < > <= >= · and or not · Funcao(arg, ...)
+   As funções têm os nomes de Ens.Util.FunctionSet, que o DTL e as regras do IRIS chamam. */
+const FN = {
+  ToUpper:{ n:[1,1], f:a => S(a[0]).toUpperCase() },
+  ToLower:{ n:[1,1], f:a => S(a[0]).toLowerCase() },
+  Strip:{ n:[2,4], f:a => strip(S(a[0]), S(a[1]), S(a[2] ?? ''), S(a[3] ?? '')) },
+  // como em Ens.Util.FunctionSet: do início até o fim, inclusive; sem o fim, até o final do texto
+  SubString:{ n:[2,3], f:a => { const s = S(a[0]), st = Math.max(1, Math.trunc(num(a[1]))), en = a[2] == null ? s.length : Math.trunc(num(a[2])); return en < st ? '' : s.slice(st - 1, en); } },
+  ReplaceStr:{ n:[3,3], f:a => S(a[1]) === '' ? S(a[0]) : S(a[0]).split(S(a[1])).join(S(a[2])) },
+  Piece:{ n:[2,4], f:a => { const p = S(a[0]).split(S(a[1])), fr = Math.trunc(num(a[2] ?? 1)), to = a[3] == null ? fr : Math.trunc(num(a[3])); return fr < 1 || to < fr ? '' : p.slice(fr - 1, to).join(S(a[1])); } },
+  Length:{ n:[1,2], f:a => a.length > 1 ? (S(a[0]) === '' ? 0 : S(a[0]).split(S(a[1])).length) : S(a[0]).length },
+  Round:{ n:[1,2], f:a => { const d = Math.trunc(num(a[1] ?? 0)), k = 10 ** d; return canon(Math.round(num(a[0]) * k) / k); } },
+  ConvertDateTime:{ n:[3,3], f:(a, cx) => convDate(S(a[0]), S(a[1]), S(a[2]), cx) },
+  Lookup:{ n:[2,3], f:(a, cx) => { const tb = tabByName(S(a[0])); if (!tb){ cx.warn.push(t('wNoTable', S(a[0]))); return S(a[2] ?? ''); } const e = tb.entradas.find(x => x.k === S(a[1])); return e ? e.v : S(a[2] ?? ''); } },
+  If:{ n:[3,3], f:a => truth(a[0]) ? a[1] : a[2] },
+  Contains:{ n:[2,2], f:a => S(a[0]).includes(S(a[1])) ? 1 : 0 },
+  StartsWith:{ n:[2,2], f:a => S(a[0]).startsWith(S(a[1])) ? 1 : 0 },
+  In:{ n:[2,2], f:a => S(a[1]).split(',').includes(S(a[0])) ? 1 : 0 },
+};
+const S = v => v == null ? '' : typeof v === 'number' ? canon(v) : String(v);
+const canon = n => { if (!isFinite(n)) return '0'; let s = String(+n.toFixed(10)); return s; };
+const num = v => { if (typeof v === 'number') return v; const m = /^\s*[+-]?(\d+\.?\d*|\.\d+)/.exec(String(v ?? '')); return m ? parseFloat(m[0]) : 0; };
+const truth = v => num(v) !== 0;
+function strip(s, action, rem, keep){
+  const cls = { W:'\\s', P:'\\p{P}\\p{S}', N:'0-9', A:'\\p{L}', C:'\\p{Cc}', E:'\\s\\S' };
+  const parts = (action.match(/[WPNACE]/gi) || []).map(c => cls[c.toUpperCase()] || '').join('') + rem.replace(/[\\\]^-]/g, '\\$&');
+  if (!parts) return s;
+  const keepRe = keep ? new RegExp('[' + keep.replace(/[\\\]^-]/g, '\\$&') + ']', 'u') : null;
+  const isRem = ch => new RegExp('[' + parts + ']', 'u').test(ch) && !(keepRe && keepRe.test(ch));
+  let ch = [...s];
+  if (action.includes('*')) ch = ch.filter(c => !isRem(c));
+  else {
+    if (action.includes('<')) while (ch.length && isRem(ch[0])) ch.shift();
+    if (action.includes('>')) while (ch.length && isRem(ch[ch.length - 1])) ch.pop();
+  }
+  if (action.includes('=')) ch = ch.filter((c, i) => !(isRem(c) && i && ch[i - 1] === c));
+  return ch.join('');
+}
+// ConvertDateTime: a prévia entende %Y %m %d %H %M %S e %Q (ODBC, aaaa-mm-dd hh:mm:ss); outros códigos ficam como texto
+function convDate(v, inf, outf, cx){
+  if (v === '') return '';
+  const fmt = f => f === '%Q' || f === '' ? '%Y-%m-%d %H:%M:%S' : f;
+  const re = fmt(inf).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%([YmdHMS])/g, (m, c) => `(?<${c}>\\d{${c === 'Y' ? 4 : '1,2'}})`);
+  let m = new RegExp('^' + re + '$').exec(v);
+  if (!m && (inf === '%Q' || inf === '')) m = /^(?<Y>\d{4})-(?<m>\d{2})-(?<d>\d{2})$/.exec(v);
+  if (!m){ cx.warn.push(t('wDate', v, inf)); return v; }
+  const g = { Y:'0000', m:'01', d:'01', H:'00', M:'00', S:'00', ...m.groups };
+  const p2 = s => String(s).padStart(2, '0');
+  return fmt(outf).replace(/%([YmdHMS])/g, (x, c) => c === 'Y' ? g.Y : p2(g[c]));
+}
+
+function tokenize(src){
+  const out = []; let i = 0;
+  while (i < src.length){
+    const c = src[i];
+    if (/\s/.test(c)){ i++; continue; }
+    if (c === '"'){ let j = i + 1, s = '';
+      for (;;){ if (j >= src.length) throw { pos:i, k:'eStr' }; if (src[j] === '"'){ if (src[j + 1] === '"'){ s += '"'; j += 2; continue; } break; } s += src[j++]; }
+      out.push({ t:'str', v:s, pos:i }); i = j + 1; continue; }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))){ const m = /^\d*\.?\d+(?:[eE][+-]?\d+)?|^\d+\.?/.exec(src.slice(i)); out.push({ t:'num', v:parseFloat(m[0]), pos:i }); i += m[0].length; continue; }
+    if (/[A-Za-z%]/.test(c)){ const m = /^[A-Za-z%][A-Za-z0-9_%]*(\.[A-Za-z_][A-Za-z0-9_\-]*)*/.exec(src.slice(i)); out.push({ t:'id', v:m[0], pos:i }); i += m[0].length; continue; }
+    const two = src.slice(i, i + 2);
+    if (['<>','<=','>='].includes(two)){ out.push({ t:'op', v:two, pos:i }); i += 2; continue; }
+    if ('=<>_(),'.includes(c)){ out.push({ t:'op', v:c, pos:i }); i++; continue; }
+    if (c === '-' && /[0-9.]/.test(src[i + 1] || '')){ const m = /^-\d*\.?\d+/.exec(src.slice(i)); out.push({ t:'num', v:parseFloat(m[0]), pos:i }); i += m[0].length; continue; }
+    throw { pos:i, k:'eChar', a:c };
+  }
+  return out;
+}
+function parse(src){
+  const tk = tokenize(src); let p = 0;
+  const peek = () => tk[p], eat = v => { const x = tk[p]; if (!x || x.v !== v) throw { pos:x ? x.pos : src.length, k:'eExpect', a:v }; p++; return x; };
+  const isKw = (x, w) => x && x.t === 'id' && x.v.toLowerCase() === w;
+  function or(){ let l = and(); while (isKw(peek(), 'or')){ p++; l = { t:'bin', op:'or', l, r:and() }; } return l; }
+  function and(){ let l = not(); while (isKw(peek(), 'and')){ p++; l = { t:'bin', op:'and', l, r:not() }; } return l; }
+  function not(){ if (isKw(peek(), 'not')){ p++; return { t:'not', e:not() }; } return cmp(); }
+  function cmp(){ let l = cat(); const x = peek(); if (x && x.t === 'op' && ['=','<>','<','>','<=','>='].includes(x.v)){ p++; l = { t:'bin', op:x.v, l, r:cat() }; } return l; }
+  function cat(){ let l = prim(); while (peek() && peek().v === '_' && peek().t === 'op'){ p++; l = { t:'bin', op:'_', l, r:prim() }; } return l; }
+  function prim(){
+    const x = tk[p];
+    if (!x) throw { pos:src.length, k:'eEnd' };
+    if (x.t === 'str'){ p++; return { t:'str', v:x.v }; }
+    if (x.t === 'num'){ p++; return { t:'num', v:x.v }; }
+    if (x.t === 'op' && x.v === '('){ p++; const e = or(); eat(')'); return e; }
+    if (x.t === 'id'){
+      p++;
+      if (tk[p] && tk[p].v === '(' && tk[p].t === 'op'){
+        p++; const args = [];
+        if (!(tk[p] && tk[p].v === ')')){ args.push(or()); while (tk[p] && tk[p].v === ','){ p++; args.push(or()); } }
+        eat(')');
+        return { t:'fn', name:x.v, args, pos:x.pos };
+      }
+      const m = /^(origem|source)\.(.+)$/i.exec(x.v);
+      if (m) return { t:'ref', f:m[2], pos:x.pos };
+      throw { pos:x.pos, k:'eId', a:x.v };
+    }
+    throw { pos:x.pos, k:'eTok', a:x.v };
+  }
+  if (!tk.length) return null;
+  const e = or();
+  if (p < tk.length) throw { pos:tk[p].pos, k:'eTok', a:tk[p].v };
+  return e;
+}
+// confere funções, número de argumentos, campos e tabelas; devolve lista de problemas [{k, a}]
+function checkAst(n, srcMsg, out = []){
+  if (!n) return out;
+  if (n.t === 'ref'){ if (srcMsg && !srcMsg.campos.some(f => f.nome === n.f)) out.push({ k:'eField', a:n.f }); if (!srcMsg) out.push({ k:'eNoSrc' }); }
+  else if (n.t === 'fn'){
+    const d = FN[n.name];
+    if (!d){ const near = Object.keys(FN).find(k => k.toLowerCase() === n.name.toLowerCase()); out.push(near ? { k:'eFnCase', a:n.name, b:near } : { k:'eFn', a:n.name }); }
+    else if (n.args.length < d.n[0] || n.args.length > d.n[1]) out.push({ k:'eArgs', a:n.name, b:d.n[0] === d.n[1] ? d.n[0] : d.n[0] + '–' + d.n[1] });
+    if (n.name === 'Lookup' && n.args[0]){ if (n.args[0].t !== 'str') out.push({ k:'eLkLit' }); else if (!tabByName(n.args[0].v)) out.push({ k:'wNoTable', a:n.args[0].v, warn:1 }); }
+    n.args.forEach(a => checkAst(a, srcMsg, out));
+  }
+  else if (n.t === 'bin'){ checkAst(n.l, srcMsg, out); checkAst(n.r, srcMsg, out); }
+  else if (n.t === 'not') checkAst(n.e, srcMsg, out);
+  return out;
+}
+function evalAst(n, cx){
+  switch (n.t){
+    case 'str': return n.v;
+    case 'num': return n.v;
+    case 'ref': return cx.src && n.f in cx.src ? cx.src[n.f] : '';
+    case 'not': return truth(evalAst(n.e, cx)) ? 0 : 1;
+    case 'fn': { const d = FN[n.name]; if (!d) return ''; return d.f(n.args.map(a => evalAst(a, cx)), cx); }
+    case 'bin': {
+      if (n.op === 'and') return truth(evalAst(n.l, cx)) && truth(evalAst(n.r, cx)) ? 1 : 0;
+      if (n.op === 'or') return truth(evalAst(n.l, cx)) || truth(evalAst(n.r, cx)) ? 1 : 0;
+      const l = evalAst(n.l, cx), r = evalAst(n.r, cx);
+      switch (n.op){
+        case '_': return S(l) + S(r);
+        case '=': return S(l) === S(r) ? 1 : 0;
+        case '<>': return S(l) !== S(r) ? 1 : 0;
+        case '<': return num(l) < num(r) ? 1 : 0;
+        case '>': return num(l) > num(r) ? 1 : 0;
+        case '<=': return num(l) <= num(r) ? 1 : 0;
+        case '>=': return num(l) >= num(r) ? 1 : 0;
+      }
+    }
+  }
+  return '';
+}
+const strOS = s => '"' + String(s).replace(/"/g, '""') + '"';
+const numOS = v => canon(v);
+// DTL (ObjectScript): cada operação entre parênteses, porque o ObjectScript avalia da esquerda para a direita, sem precedência
+function toDtl(n, srcMsg){
+  switch (n.t){
+    case 'str': return strOS(n.v);
+    case 'num': return numOS(n.v);
+    case 'ref': { const f = srcMsg && srcMsg.campos.find(x => x.nome === n.f); return 'source.' + propName(f ? f.nome : n.f); }
+    case 'not': return "'(" + toDtl(n.e, srcMsg) + ')';
+    case 'fn': return '..' + n.name + '(' + n.args.map(a => toDtl(a, srcMsg)).join(',') + ')';
+    case 'bin': { const op = { and:'&&', or:'||', '<>':"'=" }[n.op] || n.op; return '(' + toDtl(n.l, srcMsg) + op + toDtl(n.r, srcMsg) + ')'; }
+  }
+}
+// condição de regra: Document é a mensagem que chegou ao roteador; "diferente" vira Not(a=b), função de Ens.Util.FunctionSet
+function toRule(n, srcMsg){
+  switch (n.t){
+    case 'str': return strOS(n.v);
+    case 'num': return numOS(n.v);
+    case 'ref': { const f = srcMsg && srcMsg.campos.find(x => x.nome === n.f); return 'Document.' + propName(f ? f.nome : n.f); }
+    case 'not': return 'Not(' + toRule(n.e, srcMsg) + ')';
+    case 'fn': return n.name + '(' + n.args.map(a => toRule(a, srcMsg)).join(',') + ')';
+    case 'bin':
+      if (n.op === '<>') return 'Not(' + toRule(n.l, srcMsg) + '=' + toRule(n.r, srcMsg) + ')';
+      return '(' + toRule(n.l, srcMsg) + ({ and:'&&', or:'||' }[n.op] || n.op) + toRule(n.r, srcMsg) + ')';
+  }
+}
+const hasConcat = n => !!n && (n.t === 'bin' ? (n.op === '_' || hasConcat(n.l) || hasConcat(n.r)) : n.t === 'fn' ? n.args.some(hasConcat) : n.t === 'not' ? hasConcat(n.e) : false);
+// analisa e explica; devolve {ast, errs:[texto], warns:[texto]}
+function analyze(src, srcMsg){
+  const r = { ast:null, errs:[], warns:[] };
+  if (!String(src || '').trim()) return r;
+  try { r.ast = parse(String(src)); }
+  catch (e){ if (e && e.k){ r.errs.push(t(e.k, e.a ?? '', e.pos + 1)); return r; } throw e; }
+  checkAst(r.ast, srcMsg).forEach(p => (p.warn ? r.warns : r.errs).push(t(p.k, p.a ?? '', p.b ?? '')));
+  return r;
+}
+
+/* ========== entrada de exemplo e prévia ========== */
+// lê o exemplo de entrada (JSON ou XML) e devolve {obj: {campo: valor}, err}
+function readSample(text, m){
+  const s = String(text || '').trim();
+  if (!s) return { obj:null };
+  if (!m || m.formato === 'JSON'){
+    try { const o = JSON.parse(s); if (!o || typeof o !== 'object' || Array.isArray(o)) return { err:t('eSampleObj') }; return { obj:o }; }
+    catch (e){ return { err:t('eSampleJson', e.message) }; }
+  }
+  const d = new DOMParser().parseFromString(s, 'application/xml');
+  if (d.getElementsByTagName('parsererror').length) return { err:t('eSampleXml') };
+  const o = {}; [...d.documentElement.children].forEach(c => { o[c.localName] = c.children.length ? c.innerHTML : c.textContent; });
+  return { obj:o, root:d.documentElement.localName };
+}
+// aplica o tipo do campo destino como o %JSON.Adaptor faria na exportação; devolve {v, warn}
+function typed(v, tp){
+  const s = S(v);
+  if (s === '') return { v:null };
+  if (tp === '%Integer'){ return /^[+-]?\d+$/.test(s) ? { v:parseInt(s, 10) } : { v:s, warn:t('wType', s, tp) }; }
+  if (tp === '%Numeric'){ return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? { v:parseFloat(s) } : { v:s, warn:t('wType', s, tp) }; }
+  if (tp === '%Boolean'){ return ['0','1','true','false'].includes(s.toLowerCase()) ? { v:s === '1' || s.toLowerCase() === 'true' } : { v:s, warn:t('wType', s, tp) }; }
+  if (tp === '%Date'){ return /^\d{4}-\d{2}-\d{2}$/.test(s) ? { v:s } : { v:s, warn:t('wDateType', s) }; }
+  if (tp === '%TimeStamp'){ return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s) ? { v:s.replace('T', ' ') } : { v:s, warn:t('wTsType', s) }; }
+  return { v:s };
+}
+// executa uma saída sobre o objeto de entrada
+function runOut(I, o, src){
+  const sm = msgById(I.msgOrigem), dm = msgById(o.msgDestino) || sm;
+  const res = { cond:true, condErr:'', fields:[], out:null, warns:[] };
+  const cx = { src, warn:res.warns };
+  if (String(o.condicao || '').trim()){
+    const a = analyze(o.condicao, sm);
+    if (a.errs.length){ res.condErr = a.errs[0]; res.cond = false; }
+    else res.cond = truth(evalAst(a.ast, cx));
+  }
+  if (!dm) return res;
+  const out = {};
+  if (!o.msgDestino || o.msgDestino === I.msgOrigem){ dm.campos.forEach(f => { if (src && f.nome in src) out[f.nome] = src[f.nome]; }); res.out = out; return res; }
+  dm.campos.forEach(f => {
+    const ex = o.mapa[f.nome] || '';
+    const r = { campo:f.nome, v:null, err:'', warn:'' };
+    const a = analyze(ex, sm);
+    if (a.errs.length) r.err = a.errs[0];
+    else if (a.ast){ const w = []; const v = evalAst(a.ast, { src, warn:w }); const ty = typed(v, f.tipo); r.v = ty.v; r.warn = [ty.warn, ...w].filter(Boolean).join(' '); if (ty.v !== null) out[f.nome] = ty.v; }
+    if (f.obrigatorio && (r.v === null || r.v === '') && !r.err) r.warn = (r.warn ? r.warn + ' ' : '') + t('wReqEmpty');
+    res.fields.push(r);
+  });
+  res.out = out;
+  return res;
+}
+function fmtOut(obj, m){
+  if (!obj) return '';
+  if (!m || m.formato === 'JSON') return JSON.stringify(obj, null, 2);
+  const root = m.raiz || m.nome || 'root';
+  return '<' + root + '>\n' + Object.entries(obj).map(([k, v]) => `  <${k}>${xmlText(v)}</${k}>`).join('\n') + '\n</' + root + '>';
+}
+// infere campos a partir de um exemplo
+function inferFields(text, fmt){
+  const r = readSample(text, { formato:fmt });
+  if (r.err) return { err:r.err };
+  if (!r.obj) return { err:t('eSampleEmpty') };
+  const skipped = [];
+  const campos = [];
+  Object.entries(r.obj).forEach(([k, v]) => {
+    if (v && typeof v === 'object'){ skipped.push(k); return; }
+    let tipo = '%String';
+    if (typeof v === 'number') tipo = Number.isInteger(v) ? '%Integer' : '%Numeric';
+    else if (typeof v === 'boolean') tipo = '%Boolean';
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(v)) tipo = '%Date';
+    else if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(v)) tipo = '%TimeStamp';
+    campos.push({ id:uid('f'), nome:k, tipo, obrigatorio:false, descricao:'', exemplo:S(v) });
+  });
+  return { campos, skipped, root:r.root };
+}
+
+/* ========== nomes dos itens da produção ========== */
+const itemIn = I => `IN.${itemPart(I.codigo)}.${itemPart(sysById(I.origem)?.nome)}`;
+const itemRt = I => `RT.${itemPart(I.codigo)}`;
+const itemOut = (I, o, k) => `OUT.${itemPart(I.codigo)}.${k + 1}.${itemPart(sysById(o.destino)?.nome)}`;
+const ruleCls = I => `${pkg()}.Rule.${itemPart(I.codigo)}`;
+const dtlCls = (I, k) => `${pkg()}.DTL.${itemPart(I.codigo)}.Out${k + 1}`;
+const bsCls = I => `${pkg()}.BS.${itemPart(I.codigo)}`;
+const boCls = (I, k) => `${pkg()}.BO.${itemPart(I.codigo)}.Out${k + 1}`;
+const prodCls = () => `${pkg()}.Production`;
+// a interface usa serviço próprio (converte a entrada na mensagem tipada)?
+const ownIn = I => { const m = msgById(I.msgOrigem); return !!(m && PROTO[I.entrada.protocolo].parse); };
+const outMsg = (I, o) => msgById(o.msgDestino) || msgById(I.msgOrigem);
+const hasDtl = (I, o) => !!(o.msgDestino && o.msgDestino !== I.msgOrigem && msgById(o.msgDestino) && msgById(I.msgOrigem));
+const ownOut = (I, o) => !!(outMsg(I, o) && PROTO[o.protocolo].write);
+
+/* ========== geração de código ========== */
+function genMsg(m){
+  const xmlName = m.formato === 'XML' && m.raiz && m.raiz !== m.nome ? `\nParameter XMLNAME = "${m.raiz}";\n` : '';
+  const props = m.campos.map(f => {
+    const pn = propName(f.nome), parms = [];
+    if (f.tipo === '%String') parms.push('MAXLEN = ""');
+    if (pn !== f.nome){ parms.push(`%JSONFIELDNAME = "${f.nome}"`); parms.push(`XMLNAME = "${f.nome}"`); }
+    const desc = f.descricao ? `/// ${f.descricao.replace(/\n/g, ' ')}\n` : '';
+    return `${desc}Property ${pn} As ${f.tipo}${parms.length ? '(' + parms.join(', ') + ')' : ''}${f.obrigatorio ? ' [ Required ]' : ''};\n`;
+  }).join('\n');
+  return `/// ${m.descricao || t('cMsg', m.nome)}\n/// ${t('cGenerated')}\nClass ${msgClass(m)} Extends (Ens.Request, %JSON.Adaptor)\n{\n\n/// ${t('cIgnore')}\nParameter %JSONIGNOREINVALIDFIELD = 1;\n${xmlName}\n${props}\n}\n`;
+}
+function genDtl(I, o, k){
+  const sm = msgById(I.msgOrigem), dm = msgById(o.msgDestino);
+  const lines = dm.campos.map(f => {
+    const ex = o.mapa[f.nome] || '';
+    const a = analyze(ex, sm);
+    if (!a.ast) return `<!-- ${xmlText(t('cUnmapped', f.nome))} -->`;
+    if (a.errs.length) return `<!-- ${xmlText(t('cBadExpr', f.nome, a.errs[0]))} -->`;
+    return `<assign value='${xmlAttr(toDtl(a.ast, sm))}' property='target.${propName(f.nome)}' action='set' />`;
+  });
+  return `/// ${t('cDtl', I.codigo, k + 1, sm.nome, dm.nome)}\n/// ${t('cGenerated')}\nClass ${dtlCls(I, k)} Extends Ens.DataTransformDTL [ DependsOn = (${msgClass(sm)}, ${msgClass(dm)}) ]\n{\n\nParameter IGNOREMISSINGSOURCE = 1;\n\nParameter REPORTERRORS = 1;\n\nParameter TREATEMPTYREPEATINGFIELDASNULL = 0;\n\nXData DTL [ XMLNamespace = "http://www.intersystems.com/dtl" ]\n{\n<transform sourceClass='${msgClass(sm)}' targetClass='${msgClass(dm)}' create='new' language='objectscript' >\n${lines.join('\n')}\n</transform>\n}\n\n}\n`;
+}
+function genRule(I){
+  const sm = msgById(I.msgOrigem);
+  const rules = I.saidas.map((o, k) => {
+    let cond = '1';
+    if (String(o.condicao || '').trim()){ const a = analyze(o.condicao, sm); cond = a.ast && !a.errs.length ? toRule(a.ast, sm) : '0'; }
+    const cons = ownIn(I) ? `<constraint name="msgClass" value="${xmlAttr(msgClass(sm))}"></constraint>\n` : '';
+    return `<rule name="${xmlAttr(t('cOut', k + 1) + ' ' + (sysById(o.destino)?.nome || ''))}">\n${cons}<when condition="${xmlAttr(cond)}">\n<send transform="${hasDtl(I, o) ? dtlCls(I, k) : ''}" target="${xmlAttr(itemOut(I, o, k))}"></send>\n</when>\n</rule>`;
+  }).join('\n');
+  return `/// ${t('cRule', I.codigo)}\n/// ${t('cGenerated')}\nClass ${ruleCls(I)} Extends Ens.Rule.Definition\n{\n\nParameter RuleAssistClass = "EnsLib.MsgRouter.RuleAssist";\n\nXData RuleDefinition [ XMLNamespace = "http://www.intersystems.com/rule" ]\n{\n<ruleDefinition alias="" context="EnsLib.MsgRouter.RoutingEngine" production="${xmlAttr(prodCls())}">\n<ruleSet name="" effectiveBegin="" effectiveEnd="">\n${rules}\n</ruleSet>\n</ruleDefinition>\n}\n\n}\n`;
+}
+function genBS(I){
+  const m = msgById(I.msgOrigem), p = PROTO[I.entrada.protocolo];
+  const read = m.formato === 'JSON'
+    ? `  set tMsg = ##class(${msgClass(m)}).%New()\n  set tSC = tMsg.%JSONImport(pInput)\n  quit:$$$ISERR(tSC) tSC`
+    : `  set tReader = ##class(%XML.Reader).%New()\n  set tSC = tReader.OpenStream(pInput)\n  quit:$$$ISERR(tSC) tSC\n  do tReader.Correlate("${m.raiz || m.nome}", "${msgClass(m)}")\n  if 'tReader.Next(.tMsg, .tSC) quit $select($$$ISERR(tSC):tSC, 1:$$$ERROR($$$GeneralError, "${t('cNoRoot', m.raiz || m.nome)}"))`;
+  return `/// ${t('cBS', I.codigo, m.nome)}\n/// ${t('cGenerated')}\nClass ${bsCls(I)} Extends Ens.BusinessService\n{\n\nParameter ADAPTER = "${p.inAd}";\n\n/// ${t('cTargets')}\nProperty TargetConfigNames As %String(MAXLEN = 1000);\n\nParameter SETTINGS = "TargetConfigNames:Basic:selector?multiSelect=1&context={Ens.ContextSearch/ProductionItems?targets=1&productionName=@productionId}";\n\nMethod OnProcessInput(pInput As %Stream.Object, Output pOutput As %RegisteredObject) As %Status\n{\n${read}\n  for i = 1:1:$length(..TargetConfigNames, ",") {\n    set tTarget = $zstrip($piece(..TargetConfigNames, ",", i), "<>W")\n    continue:tTarget=""\n    set tSC = ..SendRequestAsync(tTarget, tMsg)\n    quit:$$$ISERR(tSC)\n  }\n  quit tSC\n}\n\n}\n`;
+}
+function genBO(I, o, k){
+  const m = outMsg(I, o), p = PROTO[o.protocolo];
+  const body = m.formato === 'JSON' ? `  set tSC = pRequest.%JSONExportToString(.tBody)\n  quit:$$$ISERR(tSC) tSC` : `  set tSC = pRequest.XMLExportToString(.tBody)\n  quit:$$$ISERR(tSC) tSC`;
+  const ext = m.formato === 'JSON' ? 'json' : 'xml';
+  const send = p.write === 'http'
+    ? `  set tHttp = ##class(%Net.HttpRequest).%New()\n  set tHttp.ContentType = "${m.formato === 'JSON' ? 'application/json' : 'application/xml'}"\n  do tHttp.EntityBody.Write(tBody)\n  set tSC = ..Adapter.SendFormDataArray(.tResponse, "POST", tHttp, , , ..Adapter.URL)\n  quit:$$$ISERR(tSC) tSC\n  if $isobject($get(tResponse)), tResponse.StatusCode >= 300 quit $$$ERROR($$$GeneralError, "HTTP " _ tResponse.StatusCode)`
+    : `  set tStream = ##class(%Stream.GlobalCharacter).%New()\n  do tStream.Write(tBody)\n  set tFile = ##class(Ens.Util.File).CreateTimestamp("${itemPart(I.codigo)}", ..Filename)\n  set tSC = ..Adapter.PutStream(tFile, tStream)`;
+  const fileProp = p.write === 'file' ? `/// ${t('cFilename')}\nProperty Filename As %String(MAXLEN = 1000) [ InitialExpression = "%f_%Q.${ext}" ];\n\nParameter SETTINGS = "Filename:Basic";\n\n` : '';
+  return `/// ${t('cBO', I.codigo, k + 1, m.nome)}\n/// ${t('cGenerated')}\nClass ${boCls(I, k)} Extends Ens.BusinessOperation\n{\n\nParameter ADAPTER = "${p.outAd}";\n\nParameter INVOCATION = "Queue";\n\n${fileProp}Method Send(pRequest As ${msgClass(m)}, Output pResponse As Ens.Response) As %Status\n{\n${body}\n${send}\n  quit tSC\n}\n\nXData MessageMap\n{\n<MapItems>\n  <MapItem MessageType="${msgClass(m)}">\n    <Method>Send</Method>\n  </MapItem>\n</MapItems>\n}\n\n}\n`;
+}
+// itens da produção: [{nome, classe, tipo:'bs'|'bp'|'bo', iface, out, settings:[[alvo, nome, valor]]}]
+function prodItems(){
+  const items = [];
+  P.interfaces.filter(I => I.status !== 'inactive').forEach(I => {
+    const pi = PROTO[I.entrada.protocolo], own = ownIn(I);
+    const s = [];
+    pi.inCfg.forEach(([n, tg]) => { const v = I.entrada.cfg[n]; if (v) s.push([tg === 'A' ? 'Adapter' : 'Host', n, v]); });
+    Object.entries(pi.fixed || {}).forEach(([n, v]) => s.push(['Adapter', n, v]));
+    s.push(['Host', own ? 'TargetConfigNames' : pi.tc, itemRt(I)]);
+    items.push({ nome:itemIn(I), classe:own ? bsCls(I) : pi.inCls, tipo:'bs', iface:I, settings:s, own });
+    items.push({ nome:itemRt(I), classe:'EnsLib.MsgRouter.RoutingEngine', tipo:'bp', iface:I, settings:[['Host', 'BusinessRuleName', ruleCls(I)]] });
+    I.saidas.forEach((o, k) => {
+      const po = PROTO[o.protocolo], ow = ownOut(I, o), so = [];
+      po.outCfg.forEach(([n, tg]) => { const v = o.cfg[n]; if (v) so.push([tg === 'A' ? 'Adapter' : 'Host', n, v]); });
+      Object.entries(po.fixed || {}).forEach(([n, v]) => so.push(['Adapter', n, v]));
+      items.push({ nome:itemOut(I, o, k), classe:ow ? boCls(I, k) : po.outCls, tipo:'bo', iface:I, out:o, k, settings:so, own:ow });
+    });
+  });
+  return items;
+}
+function genProduction(){
+  const items = prodItems();
+  const x = items.map(it => `  <Item Name="${xmlAttr(it.nome)}" Category="${xmlAttr(it.iface.codigo)}" ClassName="${xmlAttr(it.classe)}"${it.tipo === 'bp' ? '' : ' PoolSize="1"'} Enabled="${it.iface.status === 'production' || it.iface.status === 'approved' ? 'true' : 'false'}" Foreground="false" Comment="${xmlAttr(it.iface.nome)}" LogTraceEvents="false" Schedule="">\n${it.settings.map(([tg, n, v]) => `    <Setting Target="${tg}" Name="${xmlAttr(n)}">${xmlText(v)}</Setting>`).join('\n')}\n  </Item>`).join('\n');
+  return `/// ${P.projeto.nome || t('cProd')}\n/// ${t('cGenerated')}\nClass ${prodCls()} Extends Ens.Production\n{\n\nXData ProductionDefinition\n{\n<Production Name="${xmlAttr(prodCls())}" TestingEnabled="true" LogGeneralTraceEvents="false">\n  <Description>${xmlText(P.projeto.descricao || '')}</Description>\n  <ActorPoolSize>2</ActorPoolSize>\n${x}\n</Production>\n}\n\n}\n`;
+}
+function genLookups(){
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- ${xmlText(t('cLookup'))} -->\n<lookupTable>\n${P.tabelas.flatMap(tb => tb.entradas.filter(e => e.k !== '').map(e => `<entry table="${xmlAttr(tb.nome)}" key="${xmlAttr(e.k)}">${xmlText(e.v)}</entry>`)).join('\n')}\n</lookupTable>\n`;
+}
+// todos os arquivos: [{grp, nome, texto}]
+function genFiles(){
+  const f = [], used = new Set();
+  const add = (grp, nome, texto) => { if (used.has(nome)) return; used.add(nome); f.push({ grp, nome, texto }); };
+  add('prod', prodCls() + '.cls', genProduction());
+  P.mensagens.filter(m => isClassPart(m.nome)).forEach(m => add('msg', msgClass(m) + '.cls', genMsg(m)));
+  P.interfaces.filter(I => I.status !== 'inactive').forEach(I => {
+    if (ownIn(I)) add('bs', bsCls(I) + '.cls', genBS(I));
+    add('rule', ruleCls(I) + '.cls', genRule(I));
+    I.saidas.forEach((o, k) => { if (hasDtl(I, o)) add('dtl', dtlCls(I, k) + '.cls', genDtl(I, o, k)); if (ownOut(I, o)) add('bo', boCls(I, k) + '.cls', genBO(I, o, k)); });
+  });
+  if (P.tabelas.length) add('lut', 'lookup-tables.xml', genLookups());
+  add('doc', 'LEIA-ME.txt', genReadme());
+  return f;
+}
+function genReadme(){
+  return [t('rTitle', P.projeto.nome || prodCls()), '', t('r1'), t('r2', P.projeto.namespace || 'USER'), t('r3'), t('r4'), t('r5'), '', t('rWarn'), '', t('rStamp', new Date().toLocaleString(LOCALE()))].join('\n') + '\n';
+}
+
+/* ========== verificação ========== */
+// protocolos que repassam o arquivo como Ens.StreamContainer: entrada e saída combinam sem mensagem tipada
+const STREAMS = ['file','ftp','sftp','tcp'];
+// [{sev:'e'|'w', txt, go:{v, i, o}}]
+function checks(){
+  const L = [], add = (sev, txt, go) => L.push({ sev, txt, go });
+  if (!isClassName(pkg())) add('e', t('vPkg', pkg()), { v:'ifaces' });
+  const names = new Map();
+  P.mensagens.forEach(m => {
+    if (!isClassPart(m.nome)) add('e', t('vMsgName', m.nome || '—'), { v:'msgs', m:m.id });
+    if (names.has(m.nome)) add('e', t('vMsgDup', m.nome), { v:'msgs', m:m.id }); names.set(m.nome, 1);
+    if (!m.campos.length) add('w', t('vMsgEmpty', m.nome), { v:'msgs', m:m.id });
+    const props = new Map();
+    m.campos.forEach(f => { const pn = propName(f.nome); if (props.has(pn)) add('e', t('vPropDup', m.nome, f.nome, props.get(pn)), { v:'msgs', m:m.id }); props.set(pn, f.nome); });
+  });
+  P.tabelas.forEach(tb => { if (!tb.nome) add('e', t('vTabName'), { v:'tables' }); const ks = tb.entradas.map(e => e.k); if (new Set(ks).size !== ks.length) add('w', t('vTabDup', tb.nome), { v:'tables' }); });
+  const codes = new Map();
+  P.interfaces.forEach(I => {
+    const go = { v:'ifaces', i:I.id };
+    if (!I.codigo) add('e', t('vCode'), go);
+    else if (codes.has(itemPart(I.codigo))) add('e', t('vCodeDup', I.codigo), go);
+    codes.set(itemPart(I.codigo), 1);
+    if (!I.nome) add('w', t('vName', I.codigo), go);
+    if (!I.origem) add('e', t('vOrig', I.codigo), go);
+    const pi = PROTO[I.entrada.protocolo];
+    pi.inCfg.forEach(([n, , req]) => { if (req && !String(I.entrada.cfg[n] || '').trim()) add('w', t('vCfgIn', I.codigo, n), go); });
+    if (!I.msgOrigem) add('w', t('vNoSrcMsg', I.codigo), go);
+    else if (!pi.parse) add('w', t('vNoParse', I.codigo, PROTO_NAMES[I.entrada.protocolo], pi.inCls), go);
+    if (!I.saidas.length) add('e', t('vNoOut', I.codigo), go);
+    const sm = msgById(I.msgOrigem);
+    I.saidas.forEach((o, k) => {
+      const g = { v:'ifaces', i:I.id, o:o.id };
+      if (!o.destino) add('e', t('vDest', I.codigo, k + 1), g);
+      PROTO[o.protocolo].outCfg.forEach(([n, , req]) => { if (req && !String(o.cfg[n] || '').trim()) add('w', t('vCfgOut', I.codigo, k + 1, n), g); });
+      if (!I.msgOrigem && o.protocolo !== I.entrada.protocolo && !(STREAMS.includes(o.protocolo) && STREAMS.includes(I.entrada.protocolo))) add('w', t('vPass', I.codigo, k + 1, pi.inCls, PROTO[o.protocolo].outCls), g);
+      if (o.condicao){ const a = analyze(o.condicao, sm); a.errs.forEach(e => add('e', t('vCond', I.codigo, k + 1, e), g)); if (a.ast && hasConcat(a.ast)) add('w', t('vCondCat', I.codigo, k + 1), g); }
+      if (outMsg(I, o) && !PROTO[o.protocolo].write) add('w', t('vNoWrite', I.codigo, k + 1, PROTO_NAMES[o.protocolo], PROTO[o.protocolo].outCls), g);
+      if (hasDtl(I, o)){
+        msgById(o.msgDestino).campos.forEach(f => {
+          const ex = o.mapa[f.nome] || '';
+          if (!String(ex).trim()){ if (f.obrigatorio) add('e', t('vReq', I.codigo, k + 1, f.nome), { ...g, f:f.nome }); return; }
+          const a = analyze(ex, sm);
+          a.errs.forEach(e => add('e', t('vExpr', I.codigo, k + 1, f.nome, e), { ...g, f:f.nome }));
+          a.warns.forEach(e => add('w', t('vExprW', I.codigo, k + 1, f.nome, e), { ...g, f:f.nome }));
+        });
+      } else if (o.msgDestino && o.msgDestino !== I.msgOrigem && !sm) add('w', t('vDtlNoSrc', I.codigo, k + 1), g);
+    });
+  });
+  const item = new Map();
+  prodItems().forEach(it => { if (item.has(it.nome)) add('e', t('vItemDup', it.nome), { v:'prod' }); item.set(it.nome, 1); });
+  return L;
+}
+
+/* ========== idiomas ========== */
+const LANGS = ['pt','en','it','es'];
+let LANG = 'pt';
+const LOCALE = () => ({ pt:'pt-BR', en:'en-US', it:'it-IT', es:'es-ES' })[LANG];
+const HTML_LANG = () => LOCALE().slice(0, LANG === 'pt' ? 5 : 2);
+function t(key, ...a){ const e = I18N[key]; let s = e ? e[LANGS.indexOf(LANG)] : key; a.forEach((v, i) => { s = s.split('{' + i + '}').join(String(v)); }); return s; }
+// exemplos de valor nos campos de configuração (técnicos, iguais em todos os idiomas)
+const PH = { FilePath:'/dados/entrada/', FileSpec:'*.json', ArchivePath:'/dados/arquivo/', Filename:'%f_%Q.json', FTPServer:'sftp.exemplo.com', FTPPort:'22', Credentials:'MINHA_CREDENCIAL', Port:'9980', HTTPServer:'api.exemplo.com', HTTPPort:'443', URL:'/api/recurso', SSLConfig:'MEU_SSL', DSN:'MEU_DSN', Query:'SELECT * FROM TABELA WHERE …', KeyFieldName:'ID', Servers:'kafka1:9092', Topic:'meu-topico', GroupID:'iris', JMSServer:'tcp://jms:61616', JMSQueue:'FILA.ENTRADA', JMSCredentials:'MINHA_CREDENCIAL' };
+const I18N = {
+  subtitle:['mapeamentos de comunicação','communication mappings','mappature di comunicazione','mapeos de comunicación'],
+  sections:['Seções','Sections','Sezioni','Secciones'],
+  mFile:['Arquivo','File','File','Archivo'],
+  mExp:['Exportar','Export','Esporta','Exportar'],
+  theme:['Tema claro ou escuro','Light or dark theme','Tema chiaro o scuro','Tema claro u oscuro'],
+  btnNew:['Novo projeto|Começa um mapeamento vazio','New project|Starts an empty mapping','Nuovo progetto|Inizia una mappatura vuota','Nuevo proyecto|Empieza un mapeo vacío'],
+  btnOpen:['Abrir JSON…|Um projeto salvo antes por este app','Open JSON…|A project saved earlier by this app','Apri JSON…|Un progetto salvato prima da questa app','Abrir JSON…|Un proyecto guardado antes por esta app'],
+  btnSave:['Salvar JSON|Baixa o projeto (Ctrl+S)','Save JSON|Downloads the project (Ctrl+S)','Salva JSON|Scarica il progetto (Ctrl+S)','Guardar JSON|Descarga el proyecto (Ctrl+S)'],
+  btnSample:['Carregar exemplo|Três interfaces fictícias de pedidos e entregas','Load sample|Three fictitious order and delivery interfaces','Carica esempio|Tre interfacce fittizie di ordini e consegne','Cargar ejemplo|Tres interfaces ficticias de pedidos y entregas'],
+  btnZip:['Código IRIS (.zip)|Produção, mensagens, DTL, regras e lookups','IRIS code (.zip)|Production, messages, DTL, rules and lookups','Codice IRIS (.zip)|Produzione, messaggi, DTL, regole e lookup','Código IRIS (.zip)|Producción, mensajes, DTL, reglas y lookups'],
+  btnDoc:['Documentação (.html)|Especificação das interfaces para revisar e imprimir','Documentation (.html)|Interface specification to review and print','Documentazione (.html)|Specifica delle interfacce da rivedere e stampare','Documentación (.html)|Especificación de las interfaces para revisar e imprimir'],
+  btnCsv:['Mapeamentos (.csv)|Uma linha por campo, para abrir no Excel','Mappings (.csv)|One row per field, to open in Excel','Mappature (.csv)|Una riga per campo, da aprire in Excel','Mapeos (.csv)|Una fila por campo, para abrir en Excel'],
+  tIfaces:['Interfaces','Interfaces','Interfacce','Interfaces'],
+  tSystems:['Sistemas','Systems','Sistemi','Sistemas'],
+  tMsgs:['Mensagens','Messages','Messaggi','Mensajes'],
+  tTables:['Tabelas de lookup','Lookup tables','Tabelle di lookup','Tablas de lookup'],
+  tMap:['Mapa','Map','Mappa','Mapa'],
+  tProd:['Produção','Production','Produzione','Producción'],
+  tCode:['Código','Code','Codice','Código'],
+  tCheck:['Verificação','Check','Verifica','Verificación'],
+  noFile:['Projeto sem arquivo','Project without a file','Progetto senza file','Proyecto sin archivo'],
+  unsaved:['alterações não salvas no arquivo (o navegador guarda um rascunho)','changes not saved to a file (the browser keeps a draft)','modifiche non salvate su file (il browser conserva una bozza)','cambios no guardados en un archivo (el navegador guarda un borrador)'],
+  badgeTip:['Erros: {0}. Avisos: {1}.','Errors: {0}. Warnings: {1}.','Errori: {0}. Avvisi: {1}.','Errores: {0}. Avisos: {1}.'],
+  noIfaces:['Nenhuma interface ainda.','No interfaces yet.','Ancora nessuna interfaccia.','Todavía no hay interfaces.'],
+  addIf:['+ Interface','+ Interface','+ Interfaccia','+ Interfaz'],
+  loadSample:['Carregar exemplo','Load sample','Carica esempio','Cargar ejemplo'],
+  introIfaces:['Cada interface leva uma mensagem de um sistema de origem, pelo IRIS, até um ou mais destinos. Em cada saída você escolhe o protocolo, uma condição opcional e como cada campo do destino é montado a partir da origem.','Each interface carries a message from a source system, through IRIS, to one or more targets. For each output you pick the protocol, an optional condition and how each target field is built from the source.','Ogni interfaccia porta un messaggio da un sistema di origine, attraverso IRIS, a una o più destinazioni. Per ogni uscita scegli il protocollo, una condizione facoltativa e come ogni campo di destinazione si costruisce dall’origine.','Cada interfaz lleva un mensaje de un sistema de origen, a través de IRIS, a uno o más destinos. En cada salida eliges el protocolo, una condición opcional y cómo se arma cada campo del destino a partir del origen.'],
+  unnamed:['(sem nome)','(no name)','(senza nome)','(sin nombre)'],
+  st_draft:['Rascunho','Draft','Bozza','Borrador'],
+  st_review:['Em análise','In review','In revisione','En revisión'],
+  st_approved:['Aprovada','Approved','Approvata','Aprobada'],
+  st_production:['Em produção','In production','In produzione','En producción'],
+  st_inactive:['Desativada','Inactive','Disattivata','Desactivada'],
+  project:['Projeto e produção','Project and production','Progetto e produzione','Proyecto y producción'],
+  pName:['Nome do projeto','Project name','Nome del progetto','Nombre del proyecto'],
+  pPkg:['Pacote das classes','Class package','Pacchetto delle classi','Paquete de las clases'],
+  pNs:['Namespace','Namespace','Namespace','Namespace'],
+  desc:['Descrição','Description','Descrizione','Descripción'],
+  pkgHint:['A produção gerada se chama {0}. O pacote só aceita letras e dígitos, com pontos entre as partes.','The generated production is called {0}. The package only takes letters and digits, with dots between parts.','La produzione generata si chiama {0}. Il pacchetto accetta solo lettere e cifre, con punti tra le parti.','La producción generada se llama {0}. El paquete solo acepta letras y dígitos, con puntos entre las partes.'],
+  noCfg:['Este protocolo não pede configuração aqui.','This protocol needs no settings here.','Questo protocollo non richiede impostazioni qui.','Este protocolo no pide configuración aquí.'],
+  fixedCfg:['Definido pelo protocolo: {0}.','Set by the protocol: {0}.','Definito dal protocollo: {0}.','Definido por el protocolo: {0}.'],
+  cfg_FilePath:['Pasta','Folder','Cartella','Carpeta'],
+  cfg_FileSpec:['Arquivos a ler','Files to read','File da leggere','Archivos a leer'],
+  cfg_ArchivePath:['Pasta de arquivo','Archive folder','Cartella di archivio','Carpeta de archivo'],
+  cfg_Filename:['Nome do arquivo','File name','Nome del file','Nombre del archivo'],
+  cfg_FTPServer:['Servidor','Server','Server','Servidor'],
+  cfg_FTPPort:['Porta','Port','Porta','Puerto'],
+  cfg_Credentials:['Credencial','Credentials','Credenziali','Credencial'],
+  cfg_Port:['Porta de escuta','Listening port','Porta di ascolto','Puerto de escucha'],
+  cfg_HTTPServer:['Servidor','Server','Server','Servidor'],
+  cfg_HTTPPort:['Porta','Port','Porta','Puerto'],
+  cfg_URL:['Caminho (URL)','Path (URL)','Percorso (URL)','Ruta (URL)'],
+  cfg_SSLConfig:['Configuração SSL/TLS','SSL/TLS configuration','Configurazione SSL/TLS','Configuración SSL/TLS'],
+  cfg_DSN:['Fonte de dados (DSN)','Data source (DSN)','Origine dati (DSN)','Fuente de datos (DSN)'],
+  cfg_Query:['Consulta SQL','SQL query','Query SQL','Consulta SQL'],
+  cfg_KeyFieldName:['Campo chave','Key field','Campo chiave','Campo clave'],
+  cfg_Servers:['Servidores','Servers','Server','Servidores'],
+  cfg_Topic:['Tópico','Topic','Topic','Tópico'],
+  cfg_GroupID:['Grupo de consumo','Consumer group','Gruppo di consumo','Grupo de consumo'],
+  cfg_JMSServer:['Servidor JMS','JMS server','Server JMS','Servidor JMS'],
+  cfg_JMSQueue:['Fila','Queue','Coda','Cola'],
+  cfg_JMSCredentials:['Credencial','Credentials','Credenziali','Credencial'],
+  compOwnIn:['Componente: serviço gerado {0}, com o adaptador {1}. Ele lê a entrada e cria a mensagem tipada.','Component: generated service {0}, with adapter {1}. It reads the input and creates the typed message.','Componente: servizio generato {0}, con l’adattatore {1}. Legge l’ingresso e crea il messaggio tipizzato.','Componente: servicio generado {0}, con el adaptador {1}. Lee la entrada y crea el mensaje tipado.'],
+  compStdIn:['Componente: {0}, do próprio IRIS. Ele entrega a mensagem genérica dele, sem a conversão para a mensagem tipada.','Component: {0}, built into IRIS. It delivers its own generic message, without converting to the typed message.','Componente: {0}, incluso in IRIS. Consegna il proprio messaggio generico, senza conversione al messaggio tipizzato.','Componente: {0}, del propio IRIS. Entrega su mensaje genérico, sin la conversión al mensaje tipado.'],
+  compOwnOut:['Componente: operação gerada {0}, com o adaptador {1}. Ela converte a mensagem tipada e envia.','Component: generated operation {0}, with adapter {1}. It converts the typed message and sends it.','Componente: operazione generata {0}, con l’adattatore {1}. Converte il messaggio tipizzato e lo invia.','Componente: operación generada {0}, con el adaptador {1}. Convierte el mensaje tipado y lo envía.'],
+  compStdOut:['Componente: {0}, do próprio IRIS. Ele espera a mensagem genérica dele.','Component: {0}, built into IRIS. It expects its own generic message.','Componente: {0}, incluso in IRIS. Si aspetta il proprio messaggio generico.','Componente: {0}, del propio IRIS. Espera su mensaje genérico.'],
+  duplicate:['Duplicar','Duplicate','Duplica','Duplicar'],
+  delete:['Excluir','Delete','Elimina','Eliminar'],
+  general:['Geral','General','Generale','General'],
+  code:['Código','Code','Codice','Código'],
+  name:['Nome','Name','Nome','Nombre'],
+  status:['Situação','Status','Stato','Situación'],
+  pattern:['Padrão de troca','Exchange pattern','Modello di scambio','Patrón de intercambio'],
+  pat_async:['Assíncrono (envia e segue)','Asynchronous (send and go on)','Asincrono (invia e prosegue)','Asíncrono (envía y sigue)'],
+  pat_sync:['Síncrono (espera resposta)','Synchronous (waits for reply)','Sincrono (attende risposta)','Síncrono (espera respuesta)'],
+  freq:['Frequência','Frequency','Frequenza','Frecuencia'],
+  volume:['Volume','Volume','Volume','Volumen'],
+  owner:['Responsável','Owner','Responsabile','Responsable'],
+  notes:['Observações','Notes','Note','Observaciones'],
+  syncHint:['O padrão síncrono fica registrado na documentação. O código gerado envia de forma assíncrona; a resposta ao sistema de origem precisa ser ajustada no IRIS.','The synchronous pattern is recorded in the documentation. The generated code sends asynchronously; the reply to the source system has to be adjusted in IRIS.','Il modello sincrono è registrato nella documentazione. Il codice generato invia in modo asincrono; la risposta al sistema di origine va adattata in IRIS.','El patrón síncrono queda registrado en la documentación. El código generado envía de forma asíncrona; la respuesta al sistema de origen hay que ajustarla en IRIS.'],
+  input:['Entrada','Input','Ingresso','Entrada'],
+  srcSys:['Sistema de origem','Source system','Sistema di origine','Sistema de origen'],
+  protocol:['Protocolo','Protocol','Protocollo','Protocolo'],
+  srcMsg:['Mensagem de entrada','Input message','Messaggio di ingresso','Mensaje de entrada'],
+  noMsg:['(nenhuma: só repassa)','(none: pass-through)','(nessuno: solo inoltro)','(ninguno: solo reenvía)'],
+  needSys:['Cadastre os sistemas antes, na aba','Register the systems first, in the tab','Registra prima i sistemi, nella scheda','Registra antes los sistemas, en la pestaña'],
+  outputs:['Saídas','Outputs','Uscite','Salidas'],
+  addOut:['+ Saída','+ Output','+ Uscita','+ Salida'],
+  test:['Teste com um exemplo','Test with a sample','Prova con un esempio','Prueba con un ejemplo'],
+  testHint:['Cole uma mensagem de entrada. O app aplica as condições e os mapeamentos e mostra o que cada saída receberia.','Paste an input message. The app applies the conditions and mappings and shows what each output would receive.','Incolla un messaggio di ingresso. L’app applica le condizioni e le mappature e mostra cosa riceverebbe ogni uscita.','Pega un mensaje de entrada. La app aplica las condiciones y los mapeos y muestra lo que recibiría cada salida.'],
+  sample:['Exemplo de entrada','Sample input','Esempio di ingresso','Ejemplo de entrada'],
+  fillSample:['Montar com os exemplos dos campos','Build from the field examples','Componi con gli esempi dei campi','Armar con los ejemplos de los campos'],
+  mapNeedSrc:['Escolha a mensagem de entrada para mapear os campos.','Choose the input message to map the fields.','Scegli il messaggio di ingresso per mappare i campi.','Elige el mensaje de entrada para mapear los campos.'],
+  mapping:['Mapeamento','Mapping','Mappatura','Mapeo'],
+  autoMap:['Mapear campos de mesmo nome','Map fields with the same name','Mappa i campi con lo stesso nome','Mapear campos con el mismo nombre'],
+  tgtField:['Campo de destino','Target field','Campo di destinazione','Campo de destino'],
+  type:['Tipo','Type','Tipo','Tipo'],
+  expr:['Expressão','Expression','Espressione','Expresión'],
+  preview:['Prévia','Preview','Anteprima','Vista previa'],
+  required:['Obrigatório','Required','Obbligatorio','Obligatorio'],
+  exprFor:['Expressão do campo {0}','Expression for field {0}','Espressione del campo {0}','Expresión del campo {0}'],
+  exprHelp:['Use origem.campo, textos entre aspas, _ para juntar textos, = <> < > <= >=, and, or, not e as funções ToUpper, ToLower, Strip, SubString, ReplaceStr, Piece, Length, Round, ConvertDateTime, Lookup, If, Contains, StartsWith e In.','Use origem.field, text in double quotes, _ to join text, = <> < > <= >=, and, or, not and the functions ToUpper, ToLower, Strip, SubString, ReplaceStr, Piece, Length, Round, ConvertDateTime, Lookup, If, Contains, StartsWith and In.','Usa origem.campo, testi tra virgolette, _ per unire testi, = <> < > <= >=, and, or, not e le funzioni ToUpper, ToLower, Strip, SubString, ReplaceStr, Piece, Length, Round, ConvertDateTime, Lookup, If, Contains, StartsWith e In.','Usa origem.campo, textos entre comillas, _ para unir textos, = <> < > <= >=, and, or, not y las funciones ToUpper, ToLower, Strip, SubString, ReplaceStr, Piece, Length, Round, ConvertDateTime, Lookup, If, Contains, StartsWith e In.'],
+  outN:['Saída {0}','Output {0}','Uscita {0}','Salida {0}'],
+  moveUp:['Mover para cima','Move up','Sposta su','Mover arriba'],
+  moveDown:['Mover para baixo','Move down','Sposta giù','Mover abajo'],
+  remove:['Remover','Remove','Rimuovi','Quitar'],
+  dstSys:['Sistema de destino','Target system','Sistema di destinazione','Sistema de destino'],
+  dstMsg:['Mensagem de saída','Output message','Messaggio di uscita','Mensaje de salida'],
+  sameMsg:['(a mesma da entrada)','(same as input)','(lo stesso dell’ingresso)','(el mismo de la entrada)'],
+  cond:['Condição de envio (vazia = sempre)','Send condition (empty = always)','Condizione di invio (vuota = sempre)','Condición de envío (vacía = siempre)'],
+  condPh:['ex.: origem.valor > 5000 or origem.canal = "marketplace"','e.g. origem.valor > 5000 or origem.canal = "marketplace"','es.: origem.valor > 5000 or origem.canal = "marketplace"','ej.: origem.valor > 5000 or origem.canal = "marketplace"'],
+  sampleOk:['Exemplo lido: {0} campos.','Sample read: {0} fields.','Esempio letto: {0} campi.','Ejemplo leído: {0} campos.'],
+  condAlways:['Sempre envia.','Always sends.','Invia sempre.','Siempre envía.'],
+  condTrue:['Com o exemplo: verdadeira, envia.','With the sample: true, sends.','Con l’esempio: vera, invia.','Con el ejemplo: verdadera, envía.'],
+  condFalse:['Com o exemplo: falsa, não envia.','With the sample: false, does not send.','Con l’esempio: falsa, non invia.','Con el ejemplo: falsa, no envía.'],
+  sent:['enviada','sent','inviata','enviada'],
+  notSent:['não enviada','not sent','non inviata','no enviada'],
+  previewNote:['A prévia roda no navegador, com o mesmo significado das funções do IRIS. Em casos-limite, como formatos de data fora de %Y %m %d %H %M %S, o resultado no IRIS pode ser diferente.','The preview runs in the browser, with the same meaning as the IRIS functions. In edge cases, such as date formats outside %Y %m %d %H %M %S, the result in IRIS may differ.','L’anteprima gira nel browser, con lo stesso significato delle funzioni di IRIS. Nei casi limite, come formati di data diversi da %Y %m %d %H %M %S, il risultato in IRIS può essere diverso.','La vista previa corre en el navegador, con el mismo significado de las funciones de IRIS. En casos límite, como formatos de fecha fuera de %Y %m %d %H %M %S, el resultado en IRIS puede ser distinto.'],
+  introSystems:['Os sistemas que enviam ou recebem mensagens. Um sistema em uso por uma interface não pode ser removido.','The systems that send or receive messages. A system in use by an interface cannot be removed.','I sistemi che inviano o ricevono messaggi. Un sistema usato da un’interfaccia non può essere rimosso.','Los sistemas que envían o reciben mensajes. Un sistema en uso por una interfaz no se puede quitar.'],
+  kind:['Tipo','Kind','Tipo','Tipo'],
+  usedBy:['Usado por','Used by','Usato da','Usado por'],
+  actions:['Ações','Actions','Azioni','Acciones'],
+  internal:['Interno','Internal','Interno','Interno'],
+  external:['Externo','External','Esterno','Externo'],
+  inUse:['Em uso por uma interface','In use by an interface','Usato da un’interfaccia','En uso por una interfaz'],
+  noSystems:['Nenhum sistema ainda.','No systems yet.','Ancora nessun sistema.','Todavía no hay sistemas.'],
+  addSys:['+ Sistema','+ System','+ Sistema','+ Sistema'],
+  nFields:['{0} campos','{0} fields','{0} campi','{0} campos'],
+  noMsgs:['Nenhuma mensagem ainda. Crie uma e descreva os campos, ou importe de um exemplo.','No messages yet. Create one and describe the fields, or import from a sample.','Ancora nessun messaggio. Creane uno e descrivi i campi, o importa da un esempio.','Todavía no hay mensajes. Crea uno y describe los campos, o importa de un ejemplo.'],
+  infer:['Importar campos de um exemplo','Import fields from a sample','Importa campi da un esempio','Importar campos de un ejemplo'],
+  msgName:['Nome da classe','Class name','Nome della classe','Nombre de la clase'],
+  msgNameHint:['Só letras e dígitos, começando por letra. Vira a classe Pacote.Msg.Nome.','Letters and digits only, starting with a letter. Becomes the class Package.Msg.Name.','Solo lettere e cifre, iniziando con una lettera. Diventa la classe Pacchetto.Msg.Nome.','Solo letras y dígitos, empezando por letra. Se vuelve la clase Paquete.Msg.Nombre.'],
+  format:['Formato','Format','Formato','Formato'],
+  root:['Elemento raiz do XML','XML root element','Elemento radice XML','Elemento raíz del XML'],
+  fieldName:['Campo (como no JSON/XML)','Field (as in JSON/XML)','Campo (come nel JSON/XML)','Campo (como en el JSON/XML)'],
+  example:['Exemplo','Example','Esempio','Ejemplo'],
+  property:['Propriedade no IRIS','IRIS property','Proprietà in IRIS','Propiedad en IRIS'],
+  noFields:['Nenhum campo.','No fields.','Nessun campo.','Ningún campo.'],
+  addField:['+ Campo','+ Field','+ Campo','+ Campo'],
+  typesHint:['%Date e %TimeStamp guardam a data no formato interno do IRIS. Para receber ou enviar uma data já formatada como texto, como 28/11/2026, use %String. Campos com caracteres que o IRIS não aceita em propriedades, como _ ou -, ganham %JSONFIELDNAME e XMLNAME com o nome original.','%Date and %TimeStamp keep the date in the IRIS internal format. To receive or send a date already formatted as text, such as 28/11/2026, use %String. Fields with characters IRIS does not accept in properties, such as _ or -, get %JSONFIELDNAME and XMLNAME with the original name.','%Date e %TimeStamp memorizzano la data nel formato interno di IRIS. Per ricevere o inviare una data già formattata come testo, come 28/11/2026, usa %String. I campi con caratteri che IRIS non accetta nelle proprietà, come _ o -, ricevono %JSONFIELDNAME e XMLNAME con il nome originale.','%Date y %TimeStamp guardan la fecha en el formato interno de IRIS. Para recibir o enviar una fecha ya formateada como texto, como 28/11/2026, usa %String. Los campos con caracteres que IRIS no acepta en propiedades, como _ o -, reciben %JSONFIELDNAME y XMLNAME con el nombre original.'],
+  introMsgs:['As mensagens descrevem os campos que entram e saem. Cada uma vira uma classe de mensagem do IRIS, que lê e escreve JSON e XML.','Messages describe the fields that come in and go out. Each one becomes an IRIS message class that reads and writes JSON and XML.','I messaggi descrivono i campi che entrano ed escono. Ognuno diventa una classe di messaggio di IRIS, che legge e scrive JSON e XML.','Los mensajes describen los campos que entran y salen. Cada uno se vuelve una clase de mensaje de IRIS, que lee y escribe JSON y XML.'],
+  addMsg:['+ Mensagem','+ Message','+ Messaggio','+ Mensaje'],
+  nEntries:['{0} entradas','{0} entries','{0} voci','{0} entradas'],
+  noTables:['Nenhuma tabela ainda.','No tables yet.','Ancora nessuna tabella.','Todavía no hay tablas.'],
+  pasteTab:['Colar entradas','Paste entries','Incolla voci','Pegar entradas'],
+  tabName:['Nome da tabela','Table name','Nome della tabella','Nombre de la tabla'],
+  tabHint:['Use nas expressões assim: Lookup("{0}", origem.campo, "valor padrão").','Use it in expressions like this: Lookup("{0}", origem.field, "default value").','Usala nelle espressioni così: Lookup("{0}", origem.campo, "valore predefinito").','Úsala en las expresiones así: Lookup("{0}", origem.campo, "valor por defecto").'],
+  key:['Chave','Key','Chiave','Clave'],
+  value:['Valor','Value','Valore','Valor'],
+  noEntries:['Nenhuma entrada.','No entries.','Nessuna voce.','Ninguna entrada.'],
+  addEntry:['+ Entrada','+ Entry','+ Voce','+ Entrada'],
+  introTables:['Tabelas de conversão de códigos, como canal de venda ou filial por estado. Elas viram tabelas de lookup do IRIS (Ens.Util.LookupTable).','Code conversion tables, such as sales channel or branch by state. They become IRIS lookup tables (Ens.Util.LookupTable).','Tabelle di conversione dei codici, come canale di vendita o filiale per stato. Diventano tabelle di lookup di IRIS (Ens.Util.LookupTable).','Tablas de conversión de códigos, como canal de venta o sucursal por estado. Se vuelven tablas de lookup de IRIS (Ens.Util.LookupTable).'],
+  addTab:['+ Tabela','+ Table','+ Tabella','+ Tabla'],
+  mapTitle:['Mapa de comunicação entre os sistemas, pelo IRIS','Communication map between the systems, through IRIS','Mappa di comunicazione tra i sistemi, attraverso IRIS','Mapa de comunicación entre los sistemas, a través de IRIS'],
+  sources:['Origens','Sources','Origini','Orígenes'],
+  targets:['Destinos','Targets','Destinazioni','Destinos'],
+  mapLine:['{0}: de {1} por {2} para {3}.','{0}: from {1} over {2} to {3}.','{0}: da {1} via {2} verso {3}.','{0}: de {1} por {2} a {3}.'],
+  conditional:['com condição','conditional','con condizione','con condición'],
+  introMap:['Quem fala com quem. À esquerda, os sistemas de origem; no meio, o IRIS; à direita, os destinos. Cada linha traz o código da interface e o protocolo. Interfaces desativadas ficam de fora.','Who talks to whom. On the left, the source systems; in the middle, IRIS; on the right, the targets. Each line shows the interface code and the protocol. Inactive interfaces are left out.','Chi parla con chi. A sinistra, i sistemi di origine; al centro, IRIS; a destra, le destinazioni. Ogni linea riporta il codice dell’interfaccia e il protocollo. Le interfacce disattivate restano fuori.','Quién habla con quién. A la izquierda, los sistemas de origen; en el medio, IRIS; a la derecha, los destinos. Cada línea trae el código de la interfaz y el protocolo. Las interfaces desactivadas quedan fuera.'],
+  legSolid:['Linha cheia: envia sempre','Solid line: always sends','Linea piena: invia sempre','Línea llena: envía siempre'],
+  legDash:['Linha tracejada: envia só quando a condição vale','Dashed line: sends only when the condition holds','Linea tratteggiata: invia solo quando la condizione vale','Línea discontinua: envía solo cuando la condición se cumple'],
+  dlSvg:['Baixar SVG','Download SVG','Scarica SVG','Descargar SVG'],
+  prodTitle:['Itens da produção {0}','Items of production {0}','Elementi della produzione {0}','Elementos de la producción {0}'],
+  services:['Serviços','Services','Servizi','Servicios'],
+  processes:['Processos','Processes','Processi','Procesos'],
+  operations:['Operações','Operations','Operazioni','Operaciones'],
+  introProd:['Os itens que a produção {0} vai ter, como no portal de gerenciamento do IRIS: um serviço por entrada, um roteador por interface e uma operação por saída. Clique num item para ver as configurações.','The items production {0} will have, as in the IRIS Management Portal: one service per input, one router per interface and one operation per output. Click an item to see its settings.','Gli elementi che avrà la produzione {0}, come nel portale di gestione di IRIS: un servizio per ingresso, un router per interfaccia e un’operazione per uscita. Fai clic su un elemento per vedere le impostazioni.','Los elementos que tendrá la producción {0}, como en el portal de administración de IRIS: un servicio por entrada, un enrutador por interfaz y una operación por salida. Haz clic en un elemento para ver la configuración.'],
+  items:['Itens e configurações','Items and settings','Elementi e impostazioni','Elementos y configuración'],
+  item:['Item','Item','Elemento','Elemento'],
+  class:['Classe','Class','Classe','Clase'],
+  settings:['Configurações','Settings','Impostazioni','Configuración'],
+  generatedTag:['gerada','generated','generata','generada'],
+  g_prod:['Produção','Production','Produzione','Producción'],
+  g_msg:['Mensagens','Messages','Messaggi','Mensajes'],
+  g_bs:['Serviços','Services','Servizi','Servicios'],
+  g_rule:['Regras de roteamento','Routing rules','Regole di instradamento','Reglas de enrutamiento'],
+  g_dtl:['Transformações (DTL)','Transformations (DTL)','Trasformazioni (DTL)','Transformaciones (DTL)'],
+  g_bo:['Operações','Operations','Operazioni','Operaciones'],
+  g_lut:['Tabelas de lookup','Lookup tables','Tabelle di lookup','Tablas de lookup'],
+  g_doc:['Leia-me','Read me','Leggimi','Léeme'],
+  introCode:['O código que o app gera a partir do projeto, em classes do IRIS (formato UDL, o mesmo do VS Code) e um XML de tabelas de lookup.','The code the app generates from the project, as IRIS classes (UDL format, the same as VS Code) and an XML of lookup tables.','Il codice che l’app genera dal progetto, come classi IRIS (formato UDL, lo stesso di VS Code) e un XML di tabelle di lookup.','El código que la app genera a partir del proyecto, en clases de IRIS (formato UDL, el mismo de VS Code) y un XML de tablas de lookup.'],
+  codeWarn:['Este código não foi compilado num IRIS aqui. Ele segue a referência de classes da InterSystems, mas revise e compile num ambiente de desenvolvimento antes de usar. Componentes do próprio IRIS, como SQL, Kafka, JMS e SOAP, não convertem a mensagem tipada: a Verificação aponta onde falta esse ajuste.','This code was not compiled on an IRIS here. It follows the InterSystems class reference, but review and compile it in a development environment before use. Built-in IRIS components, such as SQL, Kafka, JMS and SOAP, do not convert the typed message: the Check tab points out where that step is missing.','Questo codice non è stato compilato su un IRIS qui. Segue il riferimento delle classi InterSystems, ma rivedilo e compilalo in un ambiente di sviluppo prima dell’uso. I componenti inclusi in IRIS, come SQL, Kafka, JMS e SOAP, non convertono il messaggio tipizzato: la Verifica indica dove manca questo passaggio.','Este código no se compiló en un IRIS aquí. Sigue la referencia de clases de InterSystems, pero revísalo y compílalo en un entorno de desarrollo antes de usarlo. Los componentes del propio IRIS, como SQL, Kafka, JMS y SOAP, no convierten el mensaje tipado: la Verificación señala dónde falta ese ajuste.'],
+  files:['Arquivos','Files','File','Archivos'],
+  copy:['Copiar','Copy','Copia','Copiar'],
+  download:['Baixar','Download','Scarica','Descargar'],
+  dlZip:['Baixar tudo (.zip)','Download all (.zip)','Scarica tutto (.zip)','Descargar todo (.zip)'],
+  introCheck:['Problemas que impedem ou atrapalham a geração do código, de cada interface, mensagem e tabela. Clique em Abrir para ir ao campo.','Problems that block or hinder code generation, for each interface, message and table. Click Open to go to the field.','Problemi che impediscono o ostacolano la generazione del codice, per ogni interfaccia, messaggio e tabella. Fai clic su Apri per andare al campo.','Problemas que impiden o dificultan la generación del código, de cada interfaz, mensaje y tabla. Haz clic en Abrir para ir al campo.'],
+  checkSum:['Erros: {0} · Avisos: {1}','Errors: {0} · Warnings: {1}','Errori: {0} · Avvisi: {1}','Errores: {0} · Avisos: {1}'],
+  error:['Erro','Error','Errore','Error'],
+  warning:['Aviso','Warning','Avviso','Aviso'],
+  open:['Abrir','Open','Apri','Abrir'],
+  allOk:['Nenhum problema encontrado.','No problems found.','Nessun problema trovato.','No se encontró ningún problema.'],
+  choose:['Escolha…','Choose…','Scegli…','Elige…'],
+  copyOf:['cópia','copy','copia','copia'],
+  dupDone:['Interface duplicada.','Interface duplicated.','Interfaccia duplicata.','Interfaz duplicada.'],
+  confDelIf:['Excluir a interface {0}?','Delete interface {0}?','Eliminare l’interfaccia {0}?','¿Eliminar la interfaz {0}?'],
+  deleted:['Excluído.','Deleted.','Eliminato.','Eliminado.'],
+  confLastOut:['Esta é a única saída. Remover mesmo assim?','This is the only output. Remove it anyway?','Questa è l’unica uscita. Rimuoverla comunque?','Esta es la única salida. ¿Quitarla igual?'],
+  autoMapped:['{0} campos mapeados pelo nome.','{0} fields mapped by name.','{0} campi mappati per nome.','{0} campos mapeados por nombre.'],
+  confDelMsgUsed:['A mensagem {0} é usada por {1}. Excluir e limpar os mapeamentos dela?','Message {0} is used by {1}. Delete it and clear its mappings?','Il messaggio {0} è usato da {1}. Eliminarlo e cancellarne le mappature?','El mensaje {0} lo usa {1}. ¿Eliminarlo y limpiar sus mapeos?'],
+  confDelMsg:['Excluir a mensagem {0}?','Delete message {0}?','Eliminare il messaggio {0}?','¿Eliminar el mensaje {0}?'],
+  confDelTab:['Excluir a tabela {0}?','Delete table {0}?','Eliminare la tabella {0}?','¿Eliminar la tabla {0}?'],
+  copied:['Copiado.','Copied.','Copiato.','Copiado.'],
+  copyFail:['Não foi possível copiar. Selecione o texto e use Ctrl+C.','Could not copy. Select the text and use Ctrl+C.','Impossibile copiare. Seleziona il testo e usa Ctrl+C.','No se pudo copiar. Selecciona el texto y usa Ctrl+C.'],
+  cancel:['Cancelar','Cancel','Annulla','Cancelar'],
+  import:['Importar','Import','Importa','Importar'],
+  inferHint:['Cole uma mensagem {0} de exemplo. Cada campo de primeiro nível vira um campo, com o tipo deduzido do valor. Objetos e listas dentro dele ficam de fora.','Paste a sample {0} message. Each top-level field becomes a field, with the type inferred from the value. Objects and lists inside it are left out.','Incolla un messaggio {0} di esempio. Ogni campo di primo livello diventa un campo, con il tipo dedotto dal valore. Oggetti ed elenchi interni restano fuori.','Pega un mensaje {0} de ejemplo. Cada campo de primer nivel se vuelve un campo, con el tipo deducido del valor. Los objetos y listas internos quedan fuera.'],
+  replaceFields:['Substituir os campos atuais','Replace the current fields','Sostituisci i campi attuali','Reemplazar los campos actuales'],
+  inferDone:['{0} campos lidos.','{0} fields read.','{0} campi letti.','{0} campos leídos.'],
+  inferSkip:['Ficaram de fora, por serem objetos ou listas: {0}.','Left out, because they are objects or lists: {0}.','Esclusi, perché sono oggetti o elenchi: {0}.','Quedaron fuera, por ser objetos o listas: {0}.'],
+  pasteHint:['Uma entrada por linha: chave e valor separados por ponto e vírgula ou tabulação, como ao copiar duas colunas do Excel.','One entry per line: key and value separated by a semicolon or a tab, as when copying two columns from Excel.','Una voce per riga: chiave e valore separati da punto e virgola o tabulazione, come copiando due colonne da Excel.','Una entrada por línea: clave y valor separados por punto y coma o tabulación, como al copiar dos columnas de Excel.'],
+  entries:['Entradas','Entries','Voci','Entradas'],
+  replaceEntries:['Substituir as entradas atuais','Replace the current entries','Sostituisci le voci attuali','Reemplazar las entradas actuales'],
+  pasteDone:['{0} entradas importadas.','{0} entries imported.','{0} voci importate.','{0} entradas importadas.'],
+  saved:['Projeto baixado como JSON.','Project downloaded as JSON.','Progetto scaricato come JSON.','Proyecto descargado como JSON.'],
+  zipErr:['Atenção: a Verificação aponta {0} erros, e o código pode não compilar.','Note: the Check tab lists {0} errors, and the code may not compile.','Attenzione: la Verifica segnala {0} errori, e il codice potrebbe non compilare.','Atención: la Verificación señala {0} errores, y el código puede no compilar.'],
+  zipDone:['{0} arquivos no .zip.','{0} files in the .zip.','{0} file nello .zip.','{0} archivos en el .zip.'],
+  yes:['sim','yes','sì','sí'],
+  no:['não','no','no','no'],
+  csvDone:['{0} linhas exportadas.','{0} rows exported.','{0} righe esportate.','{0} filas exportadas.'],
+  catalog:['Catálogo de interfaces','Interface catalog','Catalogo delle interfacce','Catálogo de interfaces'],
+  docDone:['Documentação baixada.','Documentation downloaded.','Documentazione scaricata.','Documentación descargada.'],
+  opened:['Aberto: {0}','Opened: {0}','Aperto: {0}','Abierto: {0}'],
+  openFail:['Não foi possível abrir {0}.','Could not open {0}.','Impossibile aprire {0}.','No se pudo abrir {0}.'],
+  confNew:['Há alterações não salvas no arquivo. Começar um projeto novo?','There are changes not saved to a file. Start a new project?','Ci sono modifiche non salvate su file. Iniziare un nuovo progetto?','Hay cambios no guardados en un archivo. ¿Empezar un proyecto nuevo?'],
+  confOpen:['Há alterações não salvas no arquivo. Abrir outro projeto?','There are changes not saved to a file. Open another project?','Ci sono modifiche non salvate su file. Aprire un altro progetto?','Hay cambios no guardados en un archivo. ¿Abrir otro proyecto?'],
+  confSample:['O exemplo substitui o projeto atual, que tem alterações não salvas. Continuar?','The sample replaces the current project, which has unsaved changes. Continue?','L’esempio sostituisce il progetto attuale, che ha modifiche non salvate. Continuare?','El ejemplo reemplaza el proyecto actual, que tiene cambios sin guardar. ¿Continuar?'],
+  sampleName:['Exemplo fictício','Fictitious sample','Esempio fittizio','Ejemplo ficticio'],
+  sampleLoaded:['Exemplo carregado: 3 interfaces, 5 sistemas, 4 mensagens e 3 tabelas.','Sample loaded: 3 interfaces, 5 systems, 4 messages and 3 tables.','Esempio caricato: 3 interfacce, 5 sistemi, 4 messaggi e 3 tabelle.','Ejemplo cargado: 3 interfaces, 5 sistemas, 4 mensajes y 3 tablas.'],
+  errJson:['O arquivo não é um projeto deste app: falta a lista "interfaces".','The file is not a project of this app: the "interfaces" list is missing.','Il file non è un progetto di questa app: manca l’elenco "interfaces".','El archivo no es un proyecto de esta app: falta la lista "interfaces".'],
+  /* código gerado */
+  cMsg:['Mensagem {0}.','Message {0}.','Messaggio {0}.','Mensaje {0}.'],
+  cGenerated:['Gerado pelo IRIS ESB Mapper. Revise antes de compilar.','Generated by IRIS ESB Mapper. Review before compiling.','Generato da IRIS ESB Mapper. Rivedere prima di compilare.','Generado por IRIS ESB Mapper. Revisar antes de compilar.'],
+  cIgnore:['Campos a mais no JSON recebido são ignorados.','Extra fields in the received JSON are ignored.','I campi in più nel JSON ricevuto vengono ignorati.','Los campos de más en el JSON recibido se ignoran.'],
+  cUnmapped:['{0}: sem mapeamento','{0}: no mapping','{0}: nessuna mappatura','{0}: sin mapeo'],
+  cBadExpr:['{0}: expressão com erro ({1})','{0}: expression with an error ({1})','{0}: espressione con errore ({1})','{0}: expresión con error ({1})'],
+  cDtl:['Interface {0}, saída {1}: {2} para {3}.','Interface {0}, output {1}: {2} to {3}.','Interfaccia {0}, uscita {1}: {2} verso {3}.','Interfaz {0}, salida {1}: {2} a {3}.'],
+  cOut:['Saída {0}','Output {0}','Uscita {0}','Salida {0}'],
+  cRule:['Roteamento da interface {0}: cada regra é uma saída.','Routing for interface {0}: each rule is an output.','Instradamento dell’interfaccia {0}: ogni regola è un’uscita.','Enrutamiento de la interfaz {0}: cada regla es una salida.'],
+  cNoRoot:['XML sem o elemento {0}','XML without element {0}','XML senza l’elemento {0}','XML sin el elemento {0}'],
+  cBS:['Entrada da interface {0}: lê o conteúdo recebido como {1} e envia aos destinos.','Input of interface {0}: reads the received content as {1} and sends it to the targets.','Ingresso dell’interfaccia {0}: legge il contenuto ricevuto come {1} e lo invia alle destinazioni.','Entrada de la interfaz {0}: lee el contenido recibido como {1} y lo envía a los destinos.'],
+  cTargets:['Itens da produção que recebem a mensagem, separados por vírgula.','Production items that receive the message, separated by commas.','Elementi della produzione che ricevono il messaggio, separati da virgole.','Elementos de la producción que reciben el mensaje, separados por comas.'],
+  cFilename:['Nome do arquivo gravado; %f é o código da interface e %Q a data e hora.','Name of the written file; %f is the interface code and %Q the date and time.','Nome del file scritto; %f è il codice dell’interfaccia e %Q data e ora.','Nombre del archivo grabado; %f es el código de la interfaz y %Q la fecha y hora.'],
+  cBO:['Saída {1} da interface {0}: grava {2}.','Output {1} of interface {0}: writes {2}.','Uscita {1} dell’interfaccia {0}: scrive {2}.','Salida {1} de la interfaz {0}: graba {2}.'],
+  cProd:['Produção','Production','Produzione','Producción'],
+  cLookup:['Tabelas de lookup. Importe com ##class(Ens.Util.LookupTable).%Import("arquivo.xml").','Lookup tables. Import with ##class(Ens.Util.LookupTable).%Import("file.xml").','Tabelle di lookup. Importare con ##class(Ens.Util.LookupTable).%Import("file.xml").','Tablas de lookup. Importe con ##class(Ens.Util.LookupTable).%Import("archivo.xml").'],
+  rTitle:['{0} — código gerado pelo IRIS ESB Mapper','{0} — code generated by IRIS ESB Mapper','{0} — codice generato da IRIS ESB Mapper','{0} — código generado por IRIS ESB Mapper'],
+  r1:['1. A pasta src tem as classes em formato UDL (.cls), o mesmo do VS Code com a extensão ObjectScript.','1. The src folder has the classes in UDL format (.cls), the same as VS Code with the ObjectScript extension.','1. La cartella src contiene le classi in formato UDL (.cls), lo stesso di VS Code con l’estensione ObjectScript.','1. La carpeta src tiene las clases en formato UDL (.cls), el mismo de VS Code con la extensión ObjectScript.'],
+  r2:['2. Carregue-as no namespace {0}, pelo VS Code ou com $SYSTEM.OBJ.Import, e compile.','2. Load them into namespace {0}, from VS Code or with $SYSTEM.OBJ.Import, and compile.','2. Caricale nel namespace {0}, da VS Code o con $SYSTEM.OBJ.Import, e compila.','2. Cárgalas en el namespace {0}, desde VS Code o con $SYSTEM.OBJ.Import, y compila.'],
+  r3:['3. Importe as tabelas de lookup/lookup-tables.xml com ##class(Ens.Util.LookupTable).%Import(arquivo).','3. Import lookup/lookup-tables.xml with ##class(Ens.Util.LookupTable).%Import(file).','3. Importa lookup/lookup-tables.xml con ##class(Ens.Util.LookupTable).%Import(file).','3. Importa lookup/lookup-tables.xml con ##class(Ens.Util.LookupTable).%Import(archivo).'],
+  r4:['4. Crie as credenciais e as configurações SSL/TLS citadas nas configurações dos itens.','4. Create the credentials and SSL/TLS configurations named in the item settings.','4. Crea le credenziali e le configurazioni SSL/TLS citate nelle impostazioni degli elementi.','4. Crea las credenciales y las configuraciones SSL/TLS citadas en la configuración de los elementos.'],
+  r5:['5. Abra a produção no portal de gerenciamento, confira os itens e inicie.','5. Open the production in the Management Portal, check the items and start it.','5. Apri la produzione nel portale di gestione, controlla gli elementi e avviala.','5. Abre la producción en el portal de administración, revisa los elementos e iníciala.'],
+  rWarn:['Atenção: este código não foi compilado pelo app. Revise e teste num ambiente de desenvolvimento antes de levar para produção.','Note: this code was not compiled by the app. Review and test it in a development environment before taking it to production.','Attenzione: questo codice non è stato compilato dall’app. Rivedilo e provalo in un ambiente di sviluppo prima di portarlo in produzione.','Atención: este código no lo compiló la app. Revísalo y pruébalo en un entorno de desarrollo antes de llevarlo a producción.'],
+  rStamp:['Gerado em {0}.','Generated on {0}.','Generato il {0}.','Generado el {0}.'],
+  /* verificação */
+  vPkg:['O pacote "{0}" não é um nome de classe válido: só letras e dígitos, com pontos entre as partes.','Package "{0}" is not a valid class name: letters and digits only, with dots between parts.','Il pacchetto "{0}" non è un nome di classe valido: solo lettere e cifre, con punti tra le parti.','El paquete "{0}" no es un nombre de clase válido: solo letras y dígitos, con puntos entre las partes.'],
+  vMsgName:['A mensagem "{0}" tem nome inválido para classe: só letras e dígitos, começando por letra.','Message "{0}" has an invalid class name: letters and digits only, starting with a letter.','Il messaggio "{0}" ha un nome di classe non valido: solo lettere e cifre, iniziando con una lettera.','El mensaje "{0}" tiene un nombre de clase inválido: solo letras y dígitos, empezando por letra.'],
+  vMsgDup:['Duas mensagens se chamam {0}.','Two messages are named {0}.','Due messaggi si chiamano {0}.','Dos mensajes se llaman {0}.'],
+  vMsgEmpty:['A mensagem {0} não tem campos.','Message {0} has no fields.','Il messaggio {0} non ha campi.','El mensaje {0} no tiene campos.'],
+  vPropDup:['Na mensagem {0}, os campos {1} e {2} viram a mesma propriedade no IRIS.','In message {0}, fields {1} and {2} become the same IRIS property.','Nel messaggio {0}, i campi {1} e {2} diventano la stessa proprietà in IRIS.','En el mensaje {0}, los campos {1} y {2} se vuelven la misma propiedad en IRIS.'],
+  vTabName:['Há uma tabela de lookup sem nome.','There is a lookup table without a name.','C’è una tabella di lookup senza nome.','Hay una tabla de lookup sin nombre.'],
+  vTabDup:['A tabela {0} tem chaves repetidas; vale a última.','Table {0} has repeated keys; the last one wins.','La tabella {0} ha chiavi ripetute; vale l’ultima.','La tabla {0} tiene claves repetidas; vale la última.'],
+  vCode:['Há uma interface sem código.','There is an interface without a code.','C’è un’interfaccia senza codice.','Hay una interfaz sin código.'],
+  vCodeDup:['O código {0} se repete; os nomes dos itens da produção ficariam iguais.','Code {0} is repeated; the production item names would collide.','Il codice {0} si ripete; i nomi degli elementi della produzione coinciderebbero.','El código {0} se repite; los nombres de los elementos de la producción coincidirían.'],
+  vName:['{0}: a interface não tem nome.','{0}: the interface has no name.','{0}: l’interfaccia non ha nome.','{0}: la interfaz no tiene nombre.'],
+  vOrig:['{0}: falta o sistema de origem.','{0}: the source system is missing.','{0}: manca il sistema di origine.','{0}: falta el sistema de origen.'],
+  vCfgIn:['{0}: a entrada não tem {1}.','{0}: the input has no {1}.','{0}: l’ingresso non ha {1}.','{0}: la entrada no tiene {1}.'],
+  vNoSrcMsg:['{0}: sem mensagem de entrada, a interface só repassa o conteúdo; não há mapeamento nem condição por campo.','{0}: without an input message, the interface only passes content through; there is no mapping or field condition.','{0}: senza messaggio di ingresso, l’interfaccia inoltra solo il contenuto; non c’è mappatura né condizione per campo.','{0}: sin mensaje de entrada, la interfaz solo reenvía el contenido; no hay mapeo ni condición por campo.'],
+  vNoParse:['{0}: a entrada {1} usa {2}, que não cria a mensagem tipada. Será preciso um serviço próprio ou um processo de conversão.','{0}: the {1} input uses {2}, which does not create the typed message. A custom service or a conversion process will be needed.','{0}: l’ingresso {1} usa {2}, che non crea il messaggio tipizzato. Servirà un servizio proprio o un processo di conversione.','{0}: la entrada {1} usa {2}, que no crea el mensaje tipado. Hará falta un servicio propio o un proceso de conversión.'],
+  vNoOut:['{0}: a interface não tem saídas.','{0}: the interface has no outputs.','{0}: l’interfaccia non ha uscite.','{0}: la interfaz no tiene salidas.'],
+  vDest:['{0}, saída {1}: falta o sistema de destino.','{0}, output {1}: the target system is missing.','{0}, uscita {1}: manca il sistema di destinazione.','{0}, salida {1}: falta el sistema de destino.'],
+  vCfgOut:['{0}, saída {1}: falta {2}.','{0}, output {1}: {2} is missing.','{0}, uscita {1}: manca {2}.','{0}, salida {1}: falta {2}.'],
+  vCond:['{0}, saída {1}, condição: {2}','{0}, output {1}, condition: {2}','{0}, uscita {1}, condizione: {2}','{0}, salida {1}, condición: {2}'],
+  vCondCat:['{0}, saída {1}: a condição junta textos com _; confira no editor de regras do IRIS.','{0}, output {1}: the condition joins text with _; check it in the IRIS rule editor.','{0}, uscita {1}: la condizione unisce testi con _; verificala nell’editor delle regole di IRIS.','{0}, salida {1}: la condición une textos con _; revísala en el editor de reglas de IRIS.'],
+  vNoWrite:['{0}, saída {1}: a saída {2} usa {3}, que não converte a mensagem tipada. Será preciso uma operação própria.','{0}, output {1}: the {2} output uses {3}, which does not convert the typed message. A custom operation will be needed.','{0}, uscita {1}: l’uscita {2} usa {3}, che non converte il messaggio tipizzato. Servirà un’operazione propria.','{0}, salida {1}: la salida {2} usa {3}, que no convierte el mensaje tipado. Hará falta una operación propia.'],
+  vReq:['{0}, saída {1}: o campo obrigatório {2} não tem mapeamento.','{0}, output {1}: required field {2} has no mapping.','{0}, uscita {1}: il campo obbligatorio {2} non ha mappatura.','{0}, salida {1}: el campo obligatorio {2} no tiene mapeo.'],
+  vExpr:['{0}, saída {1}, campo {2}: {3}','{0}, output {1}, field {2}: {3}','{0}, uscita {1}, campo {2}: {3}','{0}, salida {1}, campo {2}: {3}'],
+  vExprW:['{0}, saída {1}, campo {2}: {3}','{0}, output {1}, field {2}: {3}','{0}, uscita {1}, campo {2}: {3}','{0}, salida {1}, campo {2}: {3}'],
+  vDtlNoSrc:['{0}, saída {1}: para transformar a mensagem, escolha a mensagem de entrada.','{0}, output {1}: to transform the message, choose the input message.','{0}, uscita {1}: per trasformare il messaggio, scegli il messaggio di ingresso.','{0}, salida {1}: para transformar el mensaje, elige el mensaje de entrada.'],
+  vPass:['{0}, saída {1}: sem mensagem de entrada, {2} repassa a mensagem genérica dele para {3}, que espera outro tipo. Defina a mensagem de entrada ou use o mesmo protocolo.','{0}, output {1}: without an input message, {2} passes its generic message to {3}, which expects another type. Define the input message or use the same protocol.','{0}, uscita {1}: senza messaggio di ingresso, {2} inoltra il proprio messaggio generico a {3}, che si aspetta un altro tipo. Definisci il messaggio di ingresso o usa lo stesso protocollo.','{0}, salida {1}: sin mensaje de entrada, {2} reenvía su mensaje genérico a {3}, que espera otro tipo. Define el mensaje de entrada o usa el mismo protocolo.'],
+  vItemDup:['O item {0} aparece duas vezes na produção; mude o código de uma das interfaces.','Item {0} appears twice in the production; change the code of one of the interfaces.','L’elemento {0} compare due volte nella produzione; cambia il codice di una delle interfacce.','El elemento {0} aparece dos veces en la producción; cambia el código de una de las interfaces.'],
+  /* expressões */
+  eStr:['Texto sem aspas de fechamento (posição {1}).','Text without a closing quote (position {1}).','Testo senza virgolette di chiusura (posizione {1}).','Texto sin comillas de cierre (posición {1}).'],
+  eChar:['Caractere inesperado "{0}" (posição {1}).','Unexpected character "{0}" (position {1}).','Carattere inatteso "{0}" (posizione {1}).','Carácter inesperado "{0}" (posición {1}).'],
+  eExpect:['Falta "{0}" (posição {1}).','Missing "{0}" (position {1}).','Manca "{0}" (posizione {1}).','Falta "{0}" (posición {1}).'],
+  eEnd:['A expressão termina antes da hora.','The expression ends too early.','L’espressione finisce troppo presto.','La expresión termina antes de tiempo.'],
+  eId:['"{0}" não é um campo nem uma função; campos começam com origem. (posição {1}).','"{0}" is neither a field nor a function; fields start with origem. (position {1}).','"{0}" non è né un campo né una funzione; i campi iniziano con origem. (posizione {1}).','"{0}" no es un campo ni una función; los campos empiezan con origem. (posición {1}).'],
+  eTok:['"{0}" fora do lugar (posição {1}).','"{0}" out of place (position {1}).','"{0}" fuori posto (posizione {1}).','"{0}" fuera de lugar (posición {1}).'],
+  eField:['O campo {0} não existe na mensagem de entrada.','Field {0} does not exist in the input message.','Il campo {0} non esiste nel messaggio di ingresso.','El campo {0} no existe en el mensaje de entrada.'],
+  eNoSrc:['Escolha a mensagem de entrada para usar campos.','Choose the input message to use fields.','Scegli il messaggio di ingresso per usare i campi.','Elige el mensaje de entrada para usar campos.'],
+  eFnCase:['A função se escreve {1}, não {0}.','The function is written {1}, not {0}.','La funzione si scrive {1}, non {0}.','La función se escribe {1}, no {0}.'],
+  eFn:['A função {0} não existe aqui.','Function {0} does not exist here.','La funzione {0} non esiste qui.','La función {0} no existe aquí.'],
+  eArgs:['{0} recebe {1} argumentos.','{0} takes {1} arguments.','{0} riceve {1} argomenti.','{0} recibe {1} argumentos.'],
+  eLkLit:['O nome da tabela no Lookup vai entre aspas.','The table name in Lookup goes in double quotes.','Il nome della tabella nel Lookup va tra virgolette.','El nombre de la tabla en el Lookup va entre comillas.'],
+  wNoTable:['A tabela {0} não está cadastrada.','Table {0} is not registered.','La tabella {0} non è registrata.','La tabla {0} no está registrada.'],
+  wDate:['"{0}" não está no formato {1}.','"{0}" is not in format {1}.','"{0}" non è nel formato {1}.','"{0}" no está en el formato {1}.'],
+  wType:['"{0}" não é um valor {1}.','"{0}" is not a {1} value.','"{0}" non è un valore {1}.','"{0}" no es un valor {1}.'],
+  wDateType:['"{0}" não está no formato aaaa-mm-dd que %Date espera.','"{0}" is not in the yyyy-mm-dd format %Date expects.','"{0}" non è nel formato aaaa-mm-gg che %Date si aspetta.','"{0}" no está en el formato aaaa-mm-dd que espera %Date.'],
+  wTsType:['"{0}" não está no formato aaaa-mm-dd hh:mm:ss que %TimeStamp espera.','"{0}" is not in the yyyy-mm-dd hh:mm:ss format %TimeStamp expects.','"{0}" non è nel formato aaaa-mm-gg hh:mm:ss che %TimeStamp si aspetta.','"{0}" no está en el formato aaaa-mm-dd hh:mm:ss que espera %TimeStamp.'],
+  wReqEmpty:['Campo obrigatório ficou vazio.','Required field came out empty.','Il campo obbligatorio è rimasto vuoto.','El campo obligatorio quedó vacío.'],
+  eSampleObj:['O exemplo precisa ser um objeto JSON, entre chaves.','The sample must be a JSON object, in braces.','L’esempio deve essere un oggetto JSON, tra graffe.','El ejemplo tiene que ser un objeto JSON, entre llaves.'],
+  eSampleJson:['JSON inválido: {0}','Invalid JSON: {0}','JSON non valido: {0}','JSON inválido: {0}'],
+  eSampleXml:['XML inválido.','Invalid XML.','XML non valido.','XML inválido.'],
+  eSampleEmpty:['Cole um exemplo antes.','Paste a sample first.','Incolla prima un esempio.','Pega un ejemplo antes.'],
+};
+
+/* ========== estado da tela ========== */
+let view = 'ifaces', selI = null, selM = null, selT = null, selFile = null;
+const V = $('#view');
+const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
+const sysOpts = cur => opt('', t('choose'), cur) + P.sistemas.map(s => opt(s.id, s.nome || t('unnamed'), cur)).join('');
+const msgOpts = (cur, blank) => opt('', blank, cur) + P.mensagens.map(m => opt(m.id, m.nome + ' (' + m.formato + ')', cur)).join('');
+const field = (k, label, val, extra = '', cls = '') => `<label class="${cls}"><span class="lbl">${esc(label)}</span><input data-k="${k}" value="${esc(val)}" ${extra}></label>`;
+const area = (k, label, val, rows = 2, cls = 'full') => `<label class="${cls}"><span class="lbl">${esc(label)}</span><textarea data-k="${k}" rows="${rows}" style="font-family:var(--sans);font-size:14px">${esc(val)}</textarea></label>`;
+const sel = (k, label, opts, extra = '') => `<label><span class="lbl">${esc(label)}</span><select data-k="${k}" ${extra}>${opts}</select></label>`;
+
+function touch(){ dirty = true; lsSet('projeto', JSON.stringify(P)); fileInfo(); badge(); }
+function fileInfo(){ $('#dot').className = 'dot' + (dirty ? ' dirty' : ''); $('#fileTxt').textContent = (fileName || t('noFile')) + (dirty ? ' — ' + t('unsaved') : ''); }
+function badge(){ const L = checks(), e = L.filter(x => x.sev === 'e').length, w = L.length - e, b = $('#badge'); b.hidden = !L.length; b.className = 'badge' + (e ? '' : ' w'); b.textContent = e || w; b.title = t('badgeTip', e, w); }
+let toastT;
+function toast(m){ const el = $('#toast'); el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+/* ========== abas ========== */
+function setView(v, focus){
+  view = v;
+  $$('#tabs [role=tab]').forEach(b => { const on = b.dataset.v === v; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  V.setAttribute('aria-labelledby', 'tab-' + v);
+  try { history.replaceState(null, '', '#' + LANG + (v === 'ifaces' ? '' : '/' + v)); } catch {}
+  render();
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) setView(b.dataset.v); });
+$('#tabs').addEventListener('keydown', e => {
+  const tabs = $$('#tabs [role=tab]'), i = tabs.findIndex(b => b.dataset.v === view);
+  let j = null;
+  if (e.key === 'ArrowRight') j = (i + 1) % tabs.length; else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length; else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = tabs.length - 1;
+  if (j != null){ e.preventDefault(); setView(tabs[j].dataset.v, true); }
+});
+
+/* ========== renderização ========== */
+function render(){
+  const y = scrollY;
+  ({ ifaces:rIfaces, systems:rSystems, msgs:rMsgs, tables:rTables, map:rMap, prod:rProd, code:rCode, check:rCheck })[view]();
+  badge();
+  scrollTo(0, y);
+}
+function rIfaces(){
+  if (!P.interfaces.length){ V.innerHTML = `<div class="panel empty"><p>${t('noIfaces')}</p><div class="row" style="justify-content:center"><button type="button" class="primary" data-act="addIf">${t('addIf')}</button><button type="button" data-act="sample">${t('loadSample')}</button></div></div>` + projPanel(); return; }
+  if (!ifById(selI)) selI = P.interfaces[0].id;
+  const L = checks();
+  const list = P.interfaces.map(I => {
+    const n = L.filter(x => x.go?.i === I.id), ne = n.filter(x => x.sev === 'e').length, nw = n.length - ne;
+    const dests = I.saidas.map(o => sysById(o.destino)?.nome || '?').join(', ');
+    return `<button type="button" class="icard" data-sel-if="${I.id}" aria-current="${I.id === selI}"><b><span class="mono">${esc(I.codigo)}</span> ${esc(I.nome || t('unnamed'))}</b><span class="route">${esc(sysById(I.origem)?.nome || '?')} → IRIS → ${esc(dests)}</span><span class="meta"><span class="tag">${esc(t('st_' + I.status))}</span><span class="tag">${esc(PROTO_NAMES[I.entrada.protocolo])}</span>${ne ? `<span class="tag e">✖ ${ne}</span>` : ''}${nw ? `<span class="tag w">⚠ ${nw}</span>` : ''}${!ne && !nw ? `<span class="tag ok">✓</span>` : ''}</span></button>`;
+  }).join('');
+  V.innerHTML = `<p class="intro">${t('introIfaces')}</p><div class="split"><div class="side"><div class="row" style="margin-bottom:8px"><button type="button" class="primary" data-act="addIf">${t('addIf')}</button></div><div class="ilist" aria-label="${esc(t('tIfaces'))}">${list}</div></div><div>${ifEditor(ifById(selI))}</div></div>` + projPanel();
+  updPreview(ifById(selI));
+}
+function projPanel(){
+  return `<details class="sec" style="margin-top:14px" data-sc="proj"><summary>${t('project')}</summary><div class="body"><div class="grid">${field('nome', t('pName'), P.projeto.nome)}${field('pacote', t('pPkg'), P.projeto.pacote, 'class="mono" data-chk="pkg" spellcheck="false"')}${field('namespace', t('pNs'), P.projeto.namespace, 'class="mono" spellcheck="false"')}${area('descricao', t('desc'), P.projeto.descricao)}</div><p class="hint" data-live="pkgHint">${t('pkgHint', esc(prodCls()))}</p></div></details>`;
+}
+function cfgInputs(list, cfg, protoKey, scope){
+  if (!list.length) return `<p class="hint">${t('noCfg')}</p>`;
+  return `<div class="cfg grid" data-sc="${scope}">` + list.map(([n, tg, req]) => `<label><span class="lbl">${esc(t('cfg_' + n))}${req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</span><input data-k="${n}" class="mono" value="${esc(cfg[n] || '')}" spellcheck="false" placeholder="${esc(PH[n] || '')}"${req ? ' aria-required="true"' : ''}><span class="k">${n} · ${tg === 'A' ? 'Adapter' : 'Host'}</span></label>`).join('') + `</div>` + (PROTO[protoKey].fixed ? `<p class="hint">${t('fixedCfg', Object.entries(PROTO[protoKey].fixed).map(([k, v]) => k + ' = ' + v).join(', '))}</p>` : '');
+}
+function ifEditor(I){
+  const sm = msgById(I.msgOrigem), pi = PROTO[I.entrada.protocolo];
+  const inComp = ownIn(I) ? t('compOwnIn', bsCls(I), pi.inAd) : t('compStdIn', pi.inCls);
+  return `<div class="editor" data-sc="if">
+  <div class="row"><h2 style="margin:0" data-live="ifTitle">${esc(I.codigo)} · ${esc(I.nome || t('unnamed'))}</h2><span class="spacer"></span><button type="button" data-act="dupIf">${t('duplicate')}</button><button type="button" class="danger" data-act="delIf">${t('delete')}</button></div>
+  <details class="sec" open><summary>${t('general')}</summary><div class="body"><div class="grid">
+    ${field('codigo', t('code'), I.codigo, 'class="mono" spellcheck="false"')}${field('nome', t('name'), I.nome)}
+    ${sel('status', t('status'), STATUS.map(s => opt(s, t('st_' + s), I.status)).join(''), 'data-re="1"')}
+    ${sel('padrao', t('pattern'), ['async', 'sync'].map(s => opt(s, t('pat_' + s), I.padrao)).join(''))}
+    ${field('frequencia', t('freq'), I.frequencia)}${field('volume', t('volume'), I.volume)}${field('responsavel', t('owner'), I.responsavel)}
+    ${area('obs', t('notes'), I.obs)}
+  </div>${I.padrao === 'sync' ? `<p class="hint">${t('syncHint')}</p>` : ''}</div></details>
+  <details class="sec" open><summary>${t('input')} <span class="tag">${esc(sysById(I.origem)?.nome || '?')}</span></summary><div class="body">
+    <div class="grid">
+      ${sel('origem', t('srcSys'), sysOpts(I.origem), 'data-re="1"')}
+      <div data-sc="in" style="display:contents">${sel('protocolo', t('protocol'), IN_PROTOS.map(p => opt(p, PROTO_NAMES[p], I.entrada.protocolo)).join(''), 'data-re="1"')}</div>
+      ${sel('msgOrigem', t('srcMsg'), msgOpts(I.msgOrigem, t('noMsg')), 'data-re="1"')}
+    </div>
+    ${P.sistemas.length ? '' : `<p class="hint">${t('needSys')} <button type="button" class="link" data-go="systems">${t('tSystems')}</button></p>`}
+    ${cfgInputs(pi.inCfg, I.entrada.cfg, I.entrada.protocolo, 'incfg')}
+    <p class="hint">${inComp}</p>
+  </div></details>
+  <details class="sec" open><summary>${t('outputs')} <span class="tag">${I.saidas.length}</span></summary><div class="body">
+    ${I.saidas.map((o, k) => outEditor(I, o, k, sm)).join('')}
+    <div><button type="button" data-act="addOut">${t('addOut')}</button></div>
+  </div></details>
+  <details class="sec" open><summary>${t('test')}</summary><div class="body">
+    <p class="hint">${t('testHint')}</p>
+    <label class="full"><span class="lbl">${t('sample')} (${esc(sm ? sm.formato : 'JSON')})</span><textarea data-k="amostra" id="amostra" rows="8" spellcheck="false" aria-describedby="amostraMsg">${esc(I.amostra)}</textarea></label>
+    <div class="row"><button type="button" data-act="fillSample" ${sm ? '' : 'disabled'}>${t('fillSample')}</button><span class="hint" id="amostraMsg" aria-live="polite"></span></div>
+    <div id="testOut" aria-live="polite"></div>
+  </div></details>
+  </div>`;
+}
+function outEditor(I, o, k, sm){
+  const dm = msgById(o.msgDestino), po = PROTO[o.protocolo], dtl = hasDtl(I, o);
+  const comp = ownOut(I, o) ? t('compOwnOut', boCls(I, k), po.outAd) : t('compStdOut', po.outCls);
+  let map = '';
+  if (o.msgDestino && o.msgDestino !== I.msgOrigem){
+    if (!sm) map = `<p class="note">${t('mapNeedSrc')}</p>`;
+    else if (dm) map = `<div><div class="row" style="margin-bottom:6px"><h3>${t('mapping')} <span class="muted" style="font-weight:400">${esc(sm.nome)} → ${esc(dm.nome)}</span></h3><span class="spacer"></span><button type="button" class="sm" data-act="autoMap" data-o="${o.id}">${t('autoMap')}</button></div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">${t('tgtField')}</th><th scope="col">${t('type')}</th><th scope="col" style="min-width:260px">${t('expr')}</th><th scope="col">${t('preview')}</th></tr></thead><tbody data-sc="map|${o.id}">
+      ${dm.campos.map(f => { const id = `ex-${o.id}-${propName(f.nome)}`; return `<tr><th scope="row" style="background:none;color:var(--text)"><span class="mono">${esc(f.nome)}</span>${f.obrigatorio ? ' <span class="req" title="' + esc(t('required')) + '">*</span><span class="sr">' + esc(t('required')) + '</span>' : ''}</th><td class="mono">${esc(f.tipo)}</td><td><input id="${id}" data-k="${esc(f.nome)}" data-ex="1" class="mono" value="${esc(o.mapa[f.nome] || '')}" spellcheck="false" aria-label="${esc(t('exprFor', f.nome))}" aria-describedby="${id}-m" placeholder="origem.${esc(sm.campos[0]?.nome || 'campo')}"><div class="exprmsg" id="${id}-m"></div></td><td class="prev" data-pv="${o.id}|${esc(f.nome)}"></td></tr>`; }).join('')}
+      </tbody></table></div><p class="hint">${t('exprHelp')}</p></div>`;
+  }
+  const cid = `cond-${o.id}`;
+  return `<div class="out" id="out-${o.id}" data-sc="out|${o.id}">
+    <h4>${t('outN', k + 1)} → ${esc(sysById(o.destino)?.nome || '?')} <span class="tag">${esc(PROTO_NAMES[o.protocolo])}</span>${dtl ? '<span class="tag">DTL</span>' : ''}<span class="spacer"></span>
+      <button type="button" class="sm" data-act="upOut" data-o="${o.id}" ${k ? '' : 'disabled'} aria-label="${esc(t('moveUp'))}">↑</button><button type="button" class="sm" data-act="downOut" data-o="${o.id}" ${k < I.saidas.length - 1 ? '' : 'disabled'} aria-label="${esc(t('moveDown'))}">↓</button><button type="button" class="sm danger" data-act="delOut" data-o="${o.id}">${t('remove')}</button></h4>
+    <div class="grid">
+      ${sel('destino', t('dstSys'), sysOpts(o.destino), 'data-re="1"')}
+      ${sel('protocolo', t('protocol'), OUT_PROTOS.map(p => opt(p, PROTO_NAMES[p], o.protocolo)).join(''), 'data-re="1"')}
+      ${sel('msgDestino', t('dstMsg'), msgOpts(o.msgDestino, t('sameMsg')), 'data-re="1"')}
+      <label class="full"><span class="lbl">${t('cond')}</span><input id="${cid}" data-k="condicao" data-ex="1" class="mono" value="${esc(o.condicao)}" spellcheck="false" placeholder="${esc(t('condPh'))}" aria-describedby="${cid}-m ${cid}-r"><div class="exprmsg" id="${cid}-m"></div><span class="hint" id="${cid}-r" data-pc="${o.id}"></span></label>
+    </div>
+    ${cfgInputs(po.outCfg, o.cfg, o.protocolo, 'outcfg|' + o.id)}
+    <p class="hint">${comp}</p>
+    ${map}
+  </div>`;
+}
+// atualiza mensagens das expressões, prévias e resultado do teste, sem refazer a tela
+function updPreview(I){
+  if (!I || view !== 'ifaces') return;
+  const sm = msgById(I.msgOrigem), r = readSample(I.amostra, sm), am = $('#amostraMsg');
+  if (am) am.textContent = r.err ? r.err : r.obj ? t('sampleOk', Object.keys(r.obj).length) : '';
+  if (am) am.className = r.err ? 'hint err' : 'hint';
+  const ta = $('#amostra'); if (ta) ta.setAttribute('aria-invalid', r.err ? 'true' : 'false');
+  $$('[data-ex]', V).forEach(inp => {
+    const a = analyze(inp.value, sm), m = $('#' + inp.id + '-m');
+    inp.setAttribute('aria-invalid', a.errs.length ? 'true' : 'false');
+    if (m){ m.textContent = a.errs[0] || a.warns[0] || ''; m.className = 'exprmsg ' + (a.errs.length ? 'err' : 'warn'); }
+  });
+  const res = $('#testOut'); const parts = [];
+  I.saidas.forEach((o, k) => {
+    const x = runOut(I, o, r.obj || {});
+    const pc = $(`[data-pc="${o.id}"]`);
+    if (pc) pc.textContent = !String(o.condicao || '').trim() ? t('condAlways') : !r.obj ? '' : x.condErr ? '' : x.cond ? t('condTrue') : t('condFalse');
+    x.fields.forEach(f => { const c = $(`[data-pv="${o.id}|${CSS.escape(f.campo)}"]`); if (c){ c.textContent = r.obj ? (f.v === null ? '—' : typeof f.v === 'string' ? '"' + f.v + '"' : String(f.v)) : ''; c.title = f.warn || ''; c.className = 'prev' + (f.warn && r.obj ? ' warn' : ''); } });
+    if (r.obj) parts.push(`<div class="out" style="border-left-color:${x.cond ? 'var(--ok)' : 'var(--line)'}"><h4>${t('outN', k + 1)} → ${esc(sysById(o.destino)?.nome || '?')} <span class="tag ${x.cond ? 'ok' : ''}">${x.cond ? t('sent') : t('notSent')}</span></h4>${x.condErr ? `<p class="err">${esc(x.condErr)}</p>` : ''}${x.cond && x.out ? `<pre class="code">${esc(fmtOut(x.out, outMsg(I, o)))}</pre>` : ''}${x.warns.length || x.fields.some(f => f.warn) ? `<ul class="warn" style="margin:0;padding-left:18px">${[...new Set([...x.warns, ...x.fields.filter(f => f.warn).map(f => f.campo + ': ' + f.warn)])].map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>`);
+  });
+  if (res) res.innerHTML = parts.join('') + (r.obj ? `<p class="hint">${t('previewNote')}</p>` : '');
+}
+
+/* sistemas */
+function rSystems(){
+  const used = id => P.interfaces.filter(I => I.origem === id || I.saidas.some(o => o.destino === id)).map(I => I.codigo);
+  V.innerHTML = `<p class="intro">${t('introSystems')}</p><div class="table-wrap"><table><thead><tr><th scope="col">${t('name')}</th><th scope="col">${t('kind')}</th><th scope="col">${t('owner')}</th><th scope="col">${t('desc')}</th><th scope="col">${t('usedBy')}</th><th scope="col"><span class="sr">${t('actions')}</span></th></tr></thead><tbody>
+  ${P.sistemas.map(s => { const u = used(s.id); return `<tr data-sc="sys|${s.id}"><td><input data-k="nome" value="${esc(s.nome)}" aria-label="${esc(t('name'))}"></td><td><select data-k="tipo" aria-label="${esc(t('kind'))}">${opt('interno', t('internal'), s.tipo)}${opt('externo', t('external'), s.tipo)}</select></td><td><input data-k="responsavel" value="${esc(s.responsavel)}" aria-label="${esc(t('owner'))}"></td><td><input data-k="descricao" value="${esc(s.descricao)}" aria-label="${esc(t('desc'))}"></td><td class="mono">${esc(u.join(', ') || '—')}</td><td><button type="button" class="sm danger" data-act="delSys" data-id="${s.id}" ${u.length ? `disabled title="${esc(t('inUse'))}"` : ''}>${t('remove')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">${t('noSystems')}</td></tr>`}
+  </tbody></table></div><div class="row" style="margin-top:10px"><button type="button" class="primary" data-act="addSys">${t('addSys')}</button></div>`;
+}
+
+/* mensagens */
+function rMsgs(){
+  if (!msgById(selM)) selM = P.mensagens[0]?.id || null;
+  const m = msgById(selM);
+  const list = P.mensagens.map(x => `<button type="button" class="icard" data-sel-msg="${x.id}" aria-current="${x.id === selM}"><b class="mono">${esc(x.nome || t('unnamed'))}</b><span class="route">${esc(x.formato)} · ${t('nFields', x.campos.length)}</span></button>`).join('');
+  const usedBy = m ? P.interfaces.filter(I => I.msgOrigem === m.id || I.saidas.some(o => o.msgDestino === m.id)).map(I => I.codigo) : [];
+  const ed = !m ? `<div class="panel empty">${t('noMsgs')}</div>` : `<div class="editor" data-sc="msg|${m.id}">
+    <div class="row"><h2 style="margin:0" class="mono" data-live="msgTitle">${esc(msgClass(m))}</h2><span class="spacer"></span><button type="button" data-act="inferMsg">${t('infer')}</button><button type="button" class="danger" data-act="delMsg">${t('delete')}</button></div>
+    <div class="panel grid">
+      <label><span class="lbl">${t('msgName')}</span><input data-k="nome" class="mono" value="${esc(m.nome)}" spellcheck="false" aria-invalid="${!isClassPart(m.nome)}" aria-describedby="mnHint"><span class="hint" id="mnHint">${t('msgNameHint')}</span></label>
+      ${sel('formato', t('format'), FORMATS.map(f => opt(f, f, m.formato)).join(''), 'data-re="1"')}
+      ${m.formato === 'XML' ? field('raiz', t('root'), m.raiz, 'class="mono" spellcheck="false" placeholder="' + esc(m.nome) + '"') : ''}
+      ${area('descricao', t('desc'), m.descricao)}
+      <p class="hint full">${t('usedBy')}: ${esc(usedBy.join(', ') || '—')}</p>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">${t('fieldName')}</th><th scope="col">${t('type')}</th><th scope="col">${t('required')}</th><th scope="col">${t('desc')}</th><th scope="col">${t('example')}</th><th scope="col">${t('property')}</th><th scope="col"><span class="sr">${t('actions')}</span></th></tr></thead><tbody>
+    ${m.campos.map((f, i) => `<tr data-sc="fld|${m.id}|${f.id}"><td><input data-k="nome" class="mono" value="${esc(f.nome)}" spellcheck="false" aria-label="${esc(t('fieldName'))}"></td><td><select data-k="tipo" aria-label="${esc(t('type'))}">${TYPES.map(x => opt(x, x, f.tipo)).join('')}</select></td><td style="text-align:center"><input type="checkbox" data-k="obrigatorio" ${f.obrigatorio ? 'checked' : ''} aria-label="${esc(t('required') + ' ' + f.nome)}"></td><td><input data-k="descricao" value="${esc(f.descricao)}" aria-label="${esc(t('desc'))}"></td><td><input data-k="exemplo" class="mono" value="${esc(f.exemplo)}" aria-label="${esc(t('example'))}"></td><td class="mono muted" data-live="prop">${esc(propName(f.nome))}</td><td style="white-space:nowrap"><button type="button" class="sm" data-act="upFld" data-id="${f.id}" ${i ? '' : 'disabled'} aria-label="${esc(t('moveUp'))}">↑</button> <button type="button" class="sm danger" data-act="delFld" data-id="${f.id}" aria-label="${esc(t('remove') + ' ' + f.nome)}">✕</button></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${t('noFields')}</td></tr>`}
+    </tbody></table></div>
+    <div class="row"><button type="button" data-act="addFld">${t('addField')}</button></div>
+    <p class="hint">${t('typesHint')}</p>
+  </div>`;
+  V.innerHTML = `<p class="intro">${t('introMsgs')}</p><div class="split"><div class="side"><div class="row" style="margin-bottom:8px"><button type="button" class="primary" data-act="addMsg">${t('addMsg')}</button></div><div class="ilist" aria-label="${esc(t('tMsgs'))}">${list}</div></div><div>${ed}</div></div>`;
+}
+
+/* tabelas de lookup */
+function rTables(){
+  if (!P.tabelas.find(x => x.id === selT)) selT = P.tabelas[0]?.id || null;
+  const tb = P.tabelas.find(x => x.id === selT);
+  const list = P.tabelas.map(x => `<button type="button" class="icard" data-sel-tab="${x.id}" aria-current="${x.id === selT}"><b class="mono">${esc(x.nome || t('unnamed'))}</b><span class="route">${t('nEntries', x.entradas.length)}</span></button>`).join('');
+  const ed = !tb ? `<div class="panel empty">${t('noTables')}</div>` : `<div class="editor" data-sc="tab|${tb.id}">
+    <div class="row"><h2 style="margin:0" class="mono" data-live="tabTitle">${esc(tb.nome || t('unnamed'))}</h2><span class="spacer"></span><button type="button" data-act="pasteTab">${t('pasteTab')}</button><button type="button" class="danger" data-act="delTab">${t('delete')}</button></div>
+    <div class="panel grid">${field('nome', t('tabName'), tb.nome, 'class="mono" spellcheck="false"')}<p class="hint full" data-live="tabHint">${t('tabHint', esc(tb.nome || 'Tabela'))}</p></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">${t('key')}</th><th scope="col">${t('value')}</th><th scope="col"><span class="sr">${t('actions')}</span></th></tr></thead><tbody>
+    ${tb.entradas.map((e, i) => `<tr data-sc="ent|${tb.id}|${i}"><td><input data-k="k" class="mono" value="${esc(e.k)}" aria-label="${esc(t('key'))}"></td><td><input data-k="v" class="mono" value="${esc(e.v)}" aria-label="${esc(t('value'))}"></td><td><button type="button" class="sm danger" data-act="delEnt" data-i="${i}" aria-label="${esc(t('remove'))}">✕</button></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${t('noEntries')}</td></tr>`}
+    </tbody></table></div><div class="row"><button type="button" data-act="addEnt">${t('addEntry')}</button></div></div>`;
+  V.innerHTML = `<p class="intro">${t('introTables')}</p><div class="split"><div class="side"><div class="row" style="margin-bottom:8px"><button type="button" class="primary" data-act="addTab">${t('addTab')}</button></div><div class="ilist" aria-label="${esc(t('tTables'))}">${list}</div></div><div>${ed}</div></div>`;
+}
+
+/* mapa de comunicação (SVG) */
+function mapSvg(){
+  const act = P.interfaces.filter(I => I.status !== 'inactive');
+  const srcIds = [...new Set(act.map(I => I.origem).filter(Boolean))], dstIds = [...new Set(act.flatMap(I => I.saidas.map(o => o.destino)).filter(Boolean))];
+  const RH = 58, G = 18, top = 70;
+  const rows = Math.max(srcIds.length, dstIds.length, 1);
+  const H = top + rows * (RH + G) + 40, W = 1000;
+  const yOf = (ids, id) => top + ids.indexOf(id) * (RH + G) + RH / 2 + ((rows - ids.length) * (RH + G)) / 2;
+  const hubY = top, hubH = rows * (RH + G) - G;
+  const box = (x, y, w, nome, sub) => `<rect class="sysbox" x="${x}" y="${y - RH / 2}" width="${w}" height="${RH}" rx="10"/><text class="t" x="${x + w / 2}" y="${y - 3}" text-anchor="middle">${esc(clip(nome, 26))}</text><text class="ts" x="${x + w / 2}" y="${y + 15}" text-anchor="middle">${esc(sub)}</text>`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="mapT mapD"><title id="mapT">${esc(t('mapTitle'))}</title><desc id="mapD">${esc(mapDesc(act))}</desc>`;
+  s += `<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0 10 5 0 10z"/></marker></defs>`;
+  s += `<text class="th" x="140" y="34" text-anchor="middle">${esc(t('sources'))}</text><text class="th" x="500" y="34" text-anchor="middle">InterSystems IRIS</text><text class="th" x="860" y="34" text-anchor="middle">${esc(t('targets'))}</text>`;
+  s += `<rect class="hub" x="420" y="${hubY - 10}" width="160" height="${hubH + 20}" rx="14"/><text class="t" x="500" y="${hubY + hubH / 2 - 4}" text-anchor="middle">${esc(clip(P.projeto.nome || prodCls(), 22))}</text><text class="tm" x="500" y="${hubY + hubH / 2 + 14}" text-anchor="middle">${esc(clip(P.projeto.namespace || '', 22))}</text>`;
+  const lines = [];
+  act.forEach((I, n) => {
+    if (!I.origem) return;
+    const y1 = yOf(srcIds, I.origem), hy = hubY + 14 + (hubH - 28) * ((n + 0.5) / act.length);
+    lines.push(`<g class="ln" data-if="${I.id}"><path class="edge" d="M240 ${y1} C330 ${y1} 330 ${hy} 420 ${hy}" marker-end="url(#ma)"/>`);
+    const lx = 330, ly = (y1 + hy) / 2;
+    lines.push(`<rect class="lblbg" x="${lx - 38}" y="${ly - 10}" width="76" height="18" rx="4"/><text class="lbl" x="${lx}" y="${ly + 3}" text-anchor="middle">${esc(clip(I.codigo, 10))} · ${esc(PROTO_NAMES[I.entrada.protocolo].split(' ')[0])}</text>`);
+    I.saidas.forEach(o => { if (!o.destino) return; const y2 = yOf(dstIds, o.destino); lines.push(`<path class="edge" d="M580 ${hy} C670 ${hy} 670 ${y2} 760 ${y2}" marker-end="url(#ma)"${o.condicao ? ' stroke-dasharray="6 4"' : ''}/><rect class="lblbg" x="632" y="${(hy + y2) / 2 - 10}" width="76" height="18" rx="4"/><text class="lbl" x="670" y="${(hy + y2) / 2 + 3}" text-anchor="middle">${esc(PROTO_NAMES[o.protocolo].split(' ')[0])}</text>`); });
+    lines.push('</g>');
+  });
+  s += lines.join('');
+  srcIds.forEach(id => { const sy = sysById(id); s += box(40, yOf(srcIds, id), 200, sy?.nome || '?', t(sy?.tipo === 'interno' ? 'internal' : 'external')); });
+  dstIds.forEach(id => { const sy = sysById(id); s += box(760, yOf(dstIds, id), 200, sy?.nome || '?', t(sy?.tipo === 'interno' ? 'internal' : 'external')); });
+  return s + '</svg>';
+}
+const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function mapDesc(act){ return act.map(I => t('mapLine', I.codigo, sysById(I.origem)?.nome || '?', PROTO_NAMES[I.entrada.protocolo], I.saidas.map(o => (sysById(o.destino)?.nome || '?') + ' (' + PROTO_NAMES[o.protocolo] + (o.condicao ? ', ' + t('conditional') : '') + ')').join('; '))).join(' ') || t('noIfaces'); }
+function rMap(){
+  V.innerHTML = `<p class="intro">${t('introMap')}</p><div class="diagram" id="mapBox">${mapSvg()}</div><div class="legend"><span>${t('legSolid')}</span><span>${t('legDash')}</span></div><div class="row" style="margin-top:10px"><button type="button" data-act="svgMap">${t('dlSvg')}</button></div>`;
+}
+
+/* produção (SVG) */
+function prodSvg(items){
+  const cols = { bs:[], bp:[], bo:[] }; items.forEach(it => cols[it.tipo].push(it));
+  const RH = 54, G = 12, top = 60, W = 1000, X = { bs:20, bp:360, bo:700 }, BW = 280;
+  const n = Math.max(cols.bs.length, cols.bp.length, cols.bo.length, 1), H = top + n * (RH + G) + 20;
+  const pos = new Map();
+  Object.entries(cols).forEach(([k, arr]) => arr.forEach((it, i) => pos.set(it.nome + '|' + k, { x:X[k], y:top + i * (RH + G) })));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="prT prD"><title id="prT">${esc(t('prodTitle', prodCls()))}</title><desc id="prD">${esc(items.map(it => it.nome + ' (' + it.classe + ')').join(', '))}</desc><defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0 10 5 0 10z"/></marker></defs>`;
+  s += [['bs', t('services')], ['bp', t('processes')], ['bo', t('operations')]].map(([k, l]) => `<text class="th" x="${X[k] + BW / 2}" y="34" text-anchor="middle">${esc(l)}</text>`).join('');
+  items.forEach(it => {
+    if (it.tipo === 'bs'){ const a = pos.get(it.nome + '|bs'), b = pos.get(itemRt(it.iface) + '|bp'); if (a && b) s += `<path class="edge" d="M${a.x + BW} ${a.y + RH / 2} C${a.x + BW + 40} ${a.y + RH / 2} ${b.x - 40} ${b.y + RH / 2} ${b.x} ${b.y + RH / 2}" marker-end="url(#pa)"/>`; }
+    if (it.tipo === 'bo'){ const a = pos.get(itemRt(it.iface) + '|bp'), b = pos.get(it.nome + '|bo'); if (a && b) s += `<path class="edge" d="M${a.x + BW} ${a.y + RH / 2} C${a.x + BW + 40} ${a.y + RH / 2} ${b.x - 40} ${b.y + RH / 2} ${b.x} ${b.y + RH / 2}" marker-end="url(#pa)"${it.out.condicao ? ' stroke-dasharray="6 4"' : ''}/>`; }
+  });
+  items.forEach(it => { const p = pos.get(it.nome + '|' + it.tipo); s += `<g class="it" tabindex="0" role="button" data-item="${esc(it.nome)}" aria-label="${esc(it.nome + ', ' + it.classe)}"><rect class="${it.tipo}" x="${p.x}" y="${p.y}" width="${BW}" height="${RH}" rx="8"/><text class="t" x="${p.x + 12}" y="${p.y + 22}">${esc(clip(it.nome, 34))}</text><text class="tm" x="${p.x + 12}" y="${p.y + 41}">${esc(clip(it.classe, 40))}</text></g>`; });
+  return s + '</svg>';
+}
+function rProd(){
+  const items = prodItems();
+  V.innerHTML = `<p class="intro">${t('introProd', esc(prodCls()))}</p>${items.length ? `<div class="diagram">${prodSvg(items)}</div><div class="legend"><span><i style="border-color:var(--bs);background:var(--bs-soft)"></i>${t('services')}</span><span><i style="border-color:var(--bp);background:var(--bp-soft)"></i>${t('processes')}</span><span><i style="border-color:var(--bo);background:var(--bo-soft)"></i>${t('operations')}</span><span>${t('legDash')}</span></div>
+  <h3 style="margin:16px 0 8px">${t('items')}</h3><div class="table-wrap"><table><thead><tr><th scope="col">${t('item')}</th><th scope="col">${t('class')}</th><th scope="col">${t('settings')}</th><th scope="col">${t('tIfaces')}</th></tr></thead><tbody>${items.map(it => `<tr id="item-${esc(itemPart(it.nome))}-${it.tipo}" data-row-item="${esc(it.nome)}"><td class="mono">${esc(it.nome)}</td><td class="mono">${esc(it.classe)}${it.own ? ` <span class="tag">${t('generatedTag')}</span>` : ''}</td><td class="mono" style="font-size:12px">${it.settings.map(([tg, n, v]) => `<div>${esc(tg)} · ${esc(n)} = ${esc(v)}</div>`).join('') || '—'}</td><td><button type="button" class="link" data-sel-if="${it.iface.id}" data-go="ifaces">${esc(it.iface.codigo)}</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="panel empty">${t('noIfaces')}</div>`}`;
+}
+
+/* código */
+function rCode(){
+  const files = genFiles();
+  if (!files.find(f => f.nome === selFile)) selFile = files[0]?.nome;
+  const f = files.find(x => x.nome === selFile);
+  const groups = ['prod', 'msg', 'bs', 'rule', 'dtl', 'bo', 'lut', 'doc'];
+  const list = groups.map(g => { const fs = files.filter(x => x.grp === g); return fs.length ? `<div class="grp">${t('g_' + g)}</div>` + fs.map(x => `<button type="button" data-file="${esc(x.nome)}" aria-current="${x.nome === selFile}">${esc(x.nome)}</button>`).join('') : ''; }).join('');
+  V.innerHTML = `<p class="intro">${t('introCode')}</p><div class="note" style="margin-bottom:12px">${t('codeWarn')}</div><div class="codegrid"><div class="panel flist" aria-label="${esc(t('files'))}">${list}</div><div><div class="row" style="margin-bottom:8px"><h3 class="mono" style="overflow-wrap:anywhere">${esc(f?.nome || '')}</h3><span class="spacer"></span><button type="button" data-act="copyFile">${t('copy')}</button><button type="button" data-act="dlFile">${t('download')}</button><button type="button" class="primary" data-act="zip">${t('dlZip')}</button></div><pre class="code" tabindex="0" aria-label="${esc(f?.nome || '')}">${esc(f?.texto || '')}</pre></div></div>`;
+}
+
+/* verificação */
+function rCheck(){
+  const L = checks();
+  const e = L.filter(x => x.sev === 'e').length;
+  V.innerHTML = `<p class="intro">${t('introCheck')}</p><p><b>${t('checkSum', e, L.length - e)}</b></p><div class="issues">${L.map((x, i) => `<div class="issue ${x.sev}"><span class="sev">${x.sev === 'e' ? '✖ ' + t('error') : '⚠ ' + t('warning')}</span><span>${esc(x.txt)}</span><button type="button" class="sm" data-goto="${i}">${t('open')}</button></div>`).join('') || `<div class="panel empty ok">✓ ${t('allOk')}</div>`}</div>`;
+  V._checks = L;
+}
+
+/* ========== edição ========== */
+function bindTarget(el){
+  const sc = el.closest('[data-sc]'); if (!sc) return null;
+  const [kind, a, b] = sc.dataset.sc.split('|'), I = ifById(selI), k = el.dataset.k;
+  const out = id => I && I.saidas.find(o => o.id === id);
+  switch (kind){
+    case 'proj': return [P.projeto, k];
+    case 'if': return I && [I, k];
+    case 'in': return I && [I.entrada, k];
+    case 'incfg': return I && [I.entrada.cfg, k];
+    case 'out': return out(a) && [out(a), k];
+    case 'outcfg': return out(a) && [out(a).cfg, k];
+    case 'map': return out(a) && [out(a).mapa, k];
+    case 'sys': return sysById(a) && [sysById(a), k];
+    case 'msg': return msgById(a) && [msgById(a), k];
+    case 'fld': { const m = msgById(a), f = m && m.campos.find(x => x.id === b); return f && [f, k]; }
+    case 'tab': { const tb = P.tabelas.find(x => x.id === a); return tb && [tb, k]; }
+    case 'ent': { const tb = P.tabelas.find(x => x.id === a); return tb && tb.entradas[+b] && [tb.entradas[+b], k]; }
+  }
+  return null;
+}
+let prevT;
+function onEdit(e){
+  const el = e.target; if (!el.dataset || !el.dataset.k) return;
+  const isText = el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox');
+  if (e.type === 'input' && !isText) return;
+  if (e.type === 'change' && isText && !el.dataset.re) return;
+  const tg = bindTarget(el); if (!tg) return;
+  const [o, k] = tg, old = o[k];
+  const v = el.type === 'checkbox' ? el.checked : el.value;
+  if (e.type === 'input' || old !== v || !isText){
+    // renomear um campo leva o mapeamento junto
+    if (k === 'nome' && el.closest('[data-sc^="fld|"]') && e.type === 'input') renameField(el.closest('[data-sc]').dataset.sc.split('|')[1], o.nome, v);
+    if (k === 'nome' && el.closest('[data-sc^="tab|"]') && e.type === 'input') renameTable(o.nome, v);
+    o[k] = v;
+    if (o === ifById(selI)?.entrada && k === 'protocolo') o.cfg = {};
+    if (bindTarget(el)[0] && el.closest('[data-sc^="out|"]') && k === 'protocolo'){ const ou = ifById(selI).saidas.find(x => x.id === el.closest('[data-sc]').dataset.sc.split('|')[1]); ou.cfg = {}; }
+    touch();
+  }
+  if (e.type === 'change' && (el.dataset.re || !isText)) { if (el.dataset.re) rerenderKeep(); return; }
+  if (view === 'ifaces'){ clearTimeout(prevT); prevT = setTimeout(() => { updPreview(ifById(selI)); refreshCards(); }, 120); }
+  liveUpdate(el, o, k);
+}
+function renameField(msgId, from, to){ P.interfaces.forEach(I => I.saidas.forEach(o => { if (o.msgDestino === msgId && from in o.mapa){ o.mapa[to] = o.mapa[from]; delete o.mapa[from]; } })); }
+function renameTable(from, to){ if (!from) return; const re = new RegExp('(Lookup\\(\\s*")' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"', 'g'); P.interfaces.forEach(I => I.saidas.forEach(o => { Object.keys(o.mapa).forEach(f => o.mapa[f] = String(o.mapa[f]).replace(re, '$1' + to.replace(/\$/g, '$$$$') + '"')); o.condicao = String(o.condicao || '').replace(re, '$1' + to.replace(/\$/g, '$$$$') + '"'); })); }
+// textos da tela que dependem do campo editado, sem refazer a tela (refazer perderia o clique em outro controle)
+function liveUpdate(el, o, k){
+  const sc = el.closest('[data-sc]')?.dataset.sc || '';
+  const set = (sel, s, root = V) => { const n = $(sel, root); if (n) n.textContent = s; };
+  if (sc === 'proj' && k === 'pacote'){ el.setAttribute('aria-invalid', !isClassName(el.value)); set('[data-live="pkgHint"]', t('pkgHint', prodCls())); }
+  if (sc === 'if' && (k === 'codigo' || k === 'nome')) set('[data-live="ifTitle"]', o.codigo + ' · ' + (o.nome || t('unnamed')));
+  if (sc.startsWith('msg|') && k === 'nome'){ el.setAttribute('aria-invalid', !isClassPart(el.value)); set('[data-live="msgTitle"]', msgClass(o)); set(`[data-sel-msg="${o.id}"] b`, o.nome || t('unnamed')); }
+  if (sc.startsWith('fld|') && k === 'nome') set('[data-live="prop"]', propName(o.nome), el.closest('tr'));
+  if (sc.startsWith('tab|') && k === 'nome'){ set('[data-live="tabTitle"]', o.nome || t('unnamed')); set('[data-live="tabHint"]', t('tabHint', o.nome || 'Tabela')); set(`[data-sel-tab="${o.id}"] b`, o.nome || t('unnamed')); }
+}
+function refreshCards(){
+  if (view !== 'ifaces') return;
+  const I = ifById(selI); const c = I && $(`[data-sel-if="${I.id}"] b`); if (c) c.innerHTML = `<span class="mono">${esc(I.codigo)}</span> ${esc(I.nome || t('unnamed'))}`;
+}
+// refaz a tela mantendo o foco no mesmo campo
+// refaz a tela e devolve o foco ao controle em que o usuário está agora (que pode ser outro, quando a mudança veio de sair do campo)
+function rerenderKeep(){
+  const a = document.activeElement, inV = a && V.contains(a);
+  const sc = inV && a.closest('[data-sc]')?.dataset.sc, k = inV && a.dataset.k, act = inV && a.dataset.act, o = inV && a.dataset.o;
+  render();
+  let n = null;
+  if (sc && k) n = $$(`[data-sc="${CSS.escape(sc)}"] [data-k="${CSS.escape(k)}"]`, V)[0];
+  else if (act) n = $(`[data-act="${CSS.escape(act)}"]${o ? `[data-o="${CSS.escape(o)}"]` : ''}`, V);
+  if (n) n.focus({ preventScroll:true });
+}
+V.addEventListener('input', onEdit);
+V.addEventListener('change', onEdit);
+
+/* ========== ações ========== */
+V.addEventListener('click', e => {
+  const go = e.target.closest('[data-goto]');
+  if (go){ const x = V._checks[+go.dataset.goto]; return goTo(x.go); }
+  const si = e.target.closest('[data-sel-if]');
+  if (si){ selI = si.dataset.selIf; if (si.dataset.go) return setView('ifaces'); render(); $(`[data-sel-if="${selI}"]`)?.focus(); return; }
+  const sm = e.target.closest('[data-sel-msg]'); if (sm){ selM = sm.dataset.selMsg; render(); $(`[data-sel-msg="${selM}"]`)?.focus(); return; }
+  const st = e.target.closest('[data-sel-tab]'); if (st){ selT = st.dataset.selTab; render(); $(`[data-sel-tab="${selT}"]`)?.focus(); return; }
+  const fl = e.target.closest('[data-file]'); if (fl){ selFile = fl.dataset.file; render(); $(`[data-file="${CSS.escape(selFile)}"]`)?.focus(); return; }
+  const gv = e.target.closest('[data-go]'); if (gv && !gv.dataset.selIf) return setView(gv.dataset.go);
+  const it = e.target.closest('g.it'); if (it) return showItem(it.dataset.item);
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  act(b.dataset.act, b);
+});
+V.addEventListener('keydown', e => { const it = e.target.closest && e.target.closest('g.it'); if (it && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); showItem(it.dataset.item); } });
+function showItem(nome){ const r = $(`[data-row-item="${CSS.escape(nome)}"]`); if (r){ r.scrollIntoView({ block:'center', behavior:'smooth' }); r.style.outline = '2px solid var(--accent)'; setTimeout(() => r.style.outline = '', 1600); } }
+function goTo(g){
+  if (!g) return;
+  if (g.i) selI = g.i; if (g.m) selM = g.m;
+  setView(g.v);
+  const target = g.f && g.o ? $(`#ex-${g.o}-${propName(g.f)}`) : g.o ? $(`#out-${g.o}`) : null;
+  if (target){ target.scrollIntoView({ block:'center' }); (target.matches('input') ? target : target.querySelector('select,input'))?.focus({ preventScroll:true }); }
+}
+function act(a, b){
+  const I = ifById(selI), oid = b.dataset.o;
+  switch (a){
+    case 'addIf': { const n = newIface(); if (P.sistemas[0]) n.origem = P.sistemas[0].id; P.interfaces.push(n); selI = n.id; touch(); setView('ifaces'); $('[data-sc="if"] [data-k="nome"]')?.focus(); break; }
+    case 'dupIf': { const c = JSON.parse(JSON.stringify(I)); c.id = uid('i'); c.codigo = I.codigo + 'B'; c.nome = I.nome + ' (' + t('copyOf') + ')'; c.saidas.forEach(o => o.id = uid('o')); P.interfaces.splice(P.interfaces.indexOf(I) + 1, 0, c); selI = c.id; touch(); render(); toast(t('dupDone')); break; }
+    case 'delIf': if (confirm(t('confDelIf', I.codigo))){ P.interfaces.splice(P.interfaces.indexOf(I), 1); selI = null; touch(); render(); toast(t('deleted')); } break;
+    case 'addOut': { const o = newOut(); I.saidas.push(o); touch(); render(); $(`#out-${o.id} select`)?.focus(); break; }
+    case 'delOut': if (I.saidas.length === 1 && !confirm(t('confLastOut'))) break; I.saidas = I.saidas.filter(o => o.id !== oid); touch(); render(); break;
+    case 'upOut': case 'downOut': { const i = I.saidas.findIndex(o => o.id === oid), j = a === 'upOut' ? i - 1 : i + 1; [I.saidas[i], I.saidas[j]] = [I.saidas[j], I.saidas[i]]; touch(); render(); $(`#out-${oid} [data-act="${a}"]`)?.focus(); break; }
+    case 'autoMap': { const o = I.saidas.find(x => x.id === oid), sm = msgById(I.msgOrigem), dm = msgById(o.msgDestino); let n = 0;
+      dm.campos.forEach(f => { if (String(o.mapa[f.nome] || '').trim()) return; const s = sm.campos.find(x => x.nome.toLowerCase() === f.nome.toLowerCase()) || sm.campos.find(x => propName(x.nome).toLowerCase() === propName(f.nome).toLowerCase()); if (s){ o.mapa[f.nome] = 'origem.' + s.nome; n++; } });
+      touch(); render(); toast(t('autoMapped', n)); break; }
+    case 'fillSample': { const sm = msgById(I.msgOrigem); const obj = {}; sm.campos.forEach(f => { const ex = f.exemplo; obj[f.nome] = ['%Integer', '%Numeric'].includes(f.tipo) && ex !== '' && !isNaN(+ex) ? +ex : f.tipo === '%Boolean' ? ['1', 'true'].includes(String(ex).toLowerCase()) : ex; });
+      I.amostra = sm.formato === 'JSON' ? JSON.stringify(obj, null, 2) : fmtOut(obj, sm); touch(); render(); $('#amostra')?.focus(); break; }
+    case 'addSys': { const s = { id:uid('s'), nome:'', tipo:'externo', responsavel:'', descricao:'' }; P.sistemas.push(s); touch(); render(); $(`[data-sc="sys|${s.id}"] input`)?.focus(); break; }
+    case 'delSys': P.sistemas = P.sistemas.filter(s => s.id !== b.dataset.id); touch(); render(); toast(t('deleted')); break;
+    case 'addMsg': { const m = { id:uid('m'), nome:'Mensagem' + (P.mensagens.length + 1), formato:'JSON', raiz:'', descricao:'', campos:[] }; P.mensagens.push(m); selM = m.id; touch(); render(); $('[data-sc^="msg|"] [data-k="nome"]')?.focus(); break; }
+    case 'delMsg': { const m = msgById(selM); const used = P.interfaces.filter(I2 => I2.msgOrigem === m.id || I2.saidas.some(o => o.msgDestino === m.id));
+      if (!confirm(used.length ? t('confDelMsgUsed', m.nome, used.map(x => x.codigo).join(', ')) : t('confDelMsg', m.nome))) break;
+      used.forEach(I2 => { if (I2.msgOrigem === m.id) I2.msgOrigem = ''; I2.saidas.forEach(o => { if (o.msgDestino === m.id){ o.msgDestino = ''; o.mapa = {}; } }); });
+      P.mensagens = P.mensagens.filter(x => x !== m); selM = null; touch(); render(); toast(t('deleted')); break; }
+    case 'addFld': { const m = msgById(selM), f = { id:uid('f'), nome:'campo' + (m.campos.length + 1), tipo:'%String', obrigatorio:false, descricao:'', exemplo:'' }; m.campos.push(f); touch(); render(); $(`[data-sc="fld|${m.id}|${f.id}"] input`)?.select(); break; }
+    case 'delFld': { const m = msgById(selM); m.campos = m.campos.filter(f => f.id !== b.dataset.id); touch(); render(); break; }
+    case 'upFld': { const m = msgById(selM), i = m.campos.findIndex(f => f.id === b.dataset.id); [m.campos[i - 1], m.campos[i]] = [m.campos[i], m.campos[i - 1]]; touch(); render(); $(`[data-act="upFld"][data-id="${b.dataset.id}"]`)?.focus(); break; }
+    case 'inferMsg': inferDialog(); break;
+    case 'addTab': { const tb = { id:uid('t'), nome:'Tabela' + (P.tabelas.length + 1), entradas:[{ k:'', v:'' }] }; P.tabelas.push(tb); selT = tb.id; touch(); render(); $('[data-sc^="tab|"] [data-k="nome"]')?.focus(); break; }
+    case 'delTab': { const tb = P.tabelas.find(x => x.id === selT); if (confirm(t('confDelTab', tb.nome))){ P.tabelas = P.tabelas.filter(x => x !== tb); selT = null; touch(); render(); toast(t('deleted')); } break; }
+    case 'addEnt': { const tb = P.tabelas.find(x => x.id === selT); tb.entradas.push({ k:'', v:'' }); touch(); render(); $$(`[data-sc^="ent|${tb.id}|"] input`).slice(-2)[0]?.focus(); break; }
+    case 'delEnt': { const tb = P.tabelas.find(x => x.id === selT); tb.entradas.splice(+b.dataset.i, 1); touch(); render(); break; }
+    case 'pasteTab': pasteDialog(); break;
+    case 'svgMap': download(svgForFile(mapSvg()), (P.projeto.nome || 'mapa') + '.svg', 'image/svg+xml'); break;
+    case 'copyFile': { const f = genFiles().find(x => x.nome === selFile); copyText(f.texto); break; }
+    case 'dlFile': { const f = genFiles().find(x => x.nome === selFile); download(f.texto, f.nome, 'text/plain'); break; }
+    case 'zip': exportZip(); break;
+    case 'sample': loadSample(); break;
+  }
+}
+function copyText(s){
+  const ok = () => toast(t('copied'));
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(s).then(ok, () => fallback());
+  else fallback();
+  function fallback(){ const ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch { toast(t('copyFail')); } ta.remove(); }
+}
+
+/* ========== diálogos ========== */
+function dialog(title, bodyHTML, buttons){
+  const d = $('#dlg'); $('#dlgT').textContent = title; $('#dlgB').innerHTML = bodyHTML;
+  $('#dlgF').innerHTML = buttons.map((b, i) => `<button type="button" data-i="${i}" class="${b.primary ? 'primary' : ''}">${esc(b.label)}</button>`).join('');
+  $('#dlgF').onclick = e => { const x = e.target.closest('[data-i]'); if (!x) return; const r = buttons[+x.dataset.i].fn?.(); if (r !== false) d.close(); };
+  d.showModal(); d.querySelector('textarea,input,select')?.focus();
+}
+function inferDialog(){
+  const m = msgById(selM);
+  dialog(t('infer'), `<p class="hint">${t('inferHint', m.formato)}</p><label><span class="lbl">${t('sample')}</span><textarea id="infTxt" rows="10" spellcheck="false"></textarea></label><label class="chk"><input type="checkbox" id="infRep"> ${t('replaceFields')}</label><p class="err" id="infErr" role="alert"></p>`,
+    [{ label:t('cancel') }, { label:t('import'), primary:1, fn:() => {
+      const r = inferFields($('#infTxt').value, m.formato);
+      if (r.err){ $('#infErr').textContent = r.err; return false; }
+      if ($('#infRep').checked) m.campos = [];
+      r.campos.forEach(f => { if (!m.campos.some(x => x.nome === f.nome)) m.campos.push(f); });
+      if (r.root && !m.raiz) m.raiz = r.root;
+      touch(); render(); toast(t('inferDone', r.campos.length) + (r.skipped.length ? ' ' + t('inferSkip', r.skipped.join(', ')) : ''));
+    } }]);
+}
+function pasteDialog(){
+  const tb = P.tabelas.find(x => x.id === selT);
+  dialog(t('pasteTab'), `<p class="hint">${t('pasteHint')}</p><label><span class="lbl">${t('entries')}</span><textarea id="pTxt" rows="10" spellcheck="false" placeholder="site;01&#10;app;02"></textarea></label><label class="chk"><input type="checkbox" id="pRep"> ${t('replaceEntries')}</label>`,
+    [{ label:t('cancel') }, { label:t('import'), primary:1, fn:() => {
+      const rows = $('#pTxt').value.split(/\r?\n/).map(l => l.split(/[;\t]/)).filter(p => p[0] && p[0].trim() !== '').map(p => ({ k:p[0].trim(), v:(p[1] ?? '').trim() }));
+      if ($('#pRep').checked) tb.entradas = [];
+      tb.entradas = tb.entradas.filter(e => e.k !== '' || e.v !== '');
+      rows.forEach(r => { const e = tb.entradas.find(x => x.k === r.k); if (e) e.v = r.v; else tb.entradas.push(r); });
+      touch(); render(); toast(t('pasteDone', rows.length));
+    } }]);
+}
+
+/* ========== arquivos ========== */
+function download(data, name, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type:type + ';charset=utf-8' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const slug = s => itemPart(s).toLowerCase() || 'mapeamento';
+function saveJson(){ download(JSON.stringify({ ...P, salvoEm:new Date().toISOString() }, null, 2), (fileName && fileName.endsWith('.json') ? fileName : 'iris-mapeamento-' + slug(P.projeto.nome || pkg()) + '.json'), 'application/json'); dirty = false; fileInfo(); toast(t('saved')); }
+function svgForFile(svg){
+  const css = `.box{fill:#fff;stroke:#d6dce4;stroke-width:1.5}.sysbox{fill:#f6f8fb;stroke:#5f6b7a;stroke-width:1.5}.hub{fill:#e7eef7;stroke:#1d4e89;stroke-width:2}.edge{fill:none;stroke:#7a8794;stroke-width:1.8}.t{fill:#16202c;font:600 13px 'Segoe UI',Arial,sans-serif}.ts{fill:#5f6b7a;font:11.5px 'Segoe UI',Arial,sans-serif}.tm{fill:#5f6b7a;font:11px Consolas,monospace}.th{fill:#16202c;font:700 14px 'Segoe UI',Arial,sans-serif}.lbl{fill:#1d4e89;font:700 11.5px 'Segoe UI',Arial,sans-serif}.lblbg{fill:#fff;opacity:.92}.arr{fill:#7a8794}`;
+  return svg.replace(/^<svg ([^>]*)>/, (m, a) => `<svg ${a}><style>${css}</style><rect width="100%" height="100%" fill="#f2f4f7"/>`);
+}
+/* .zip sem compressão (o mesmo formato que o Windows e o macOS abrem) */
+const CRC_T = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  for (const f of files){
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, tm, true); c.setUint16(14, dt, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const size = central.reduce((s, p) => s + p.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type:'application/zip' });
+}
+function exportZip(){
+  // sem confirm() antes do download: depois de um diálogo, o navegador pode não tratar o clique como gesto do usuário
+  const e = checks().filter(x => x.sev === 'e').length;
+  const dir = { prod:'src/', msg:'src/', bs:'src/', rule:'src/', dtl:'src/', bo:'src/', lut:'lookup/', doc:'' };
+  const files = genFiles().map(f => ({ name:dir[f.grp] + f.nome, data:f.texto }));
+  download(zipStore(files), 'iris-' + slug(P.projeto.nome || pkg()) + '.zip');
+  toast(t('zipDone', files.length) + (e ? ' ' + t('zipErr', e) : ''));
+}
+function exportCsv(){
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [[t('code'), t('name'), t('srcSys'), t('protocol'), t('outN', '#'), t('dstSys'), t('protocol'), t('cond'), t('srcMsg'), t('dstMsg'), t('tgtField'), t('type'), t('required'), t('expr')]];
+  P.interfaces.forEach(I => I.saidas.forEach((o, k) => {
+    const base = [I.codigo, I.nome, sysById(I.origem)?.nome, PROTO_NAMES[I.entrada.protocolo], k + 1, sysById(o.destino)?.nome, PROTO_NAMES[o.protocolo], o.condicao, msgById(I.msgOrigem)?.nome, outMsg(I, o)?.nome];
+    const dm = hasDtl(I, o) ? msgById(o.msgDestino) : null;
+    if (!dm) rows.push([...base, '', '', '', '']);
+    else dm.campos.forEach(f => rows.push([...base, f.nome, f.tipo, f.obrigatorio ? t('yes') : t('no'), o.mapa[f.nome] || '']));
+  }));
+  download('﻿' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'iris-mapeamentos-' + slug(P.projeto.nome || pkg()) + '.csv', 'text/csv');
+  toast(t('csvDone', rows.length - 1));
+}
+function exportDoc(){
+  const sec = (h, b) => `<section><h2>${esc(h)}</h2>${b}</section>`;
+  const tbl = (head, rows) => `<table><thead><tr>${head.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const L = checks();
+  let b = `<header><p class="k">IRIS ESB Mapper · ${esc(new Date().toLocaleString(LOCALE()))}</p><h1>${esc(P.projeto.nome || prodCls())}</h1><p>${esc(P.projeto.descricao)}</p><p class="k">${t('pPkg')}: <code>${esc(pkg())}</code> · ${t('pNs')}: <code>${esc(P.projeto.namespace)}</code> · ${t('cProd')}: <code>${esc(prodCls())}</code></p></header>`;
+  b += `<figure>${svgForFile(mapSvg())}<figcaption>${esc(t('mapTitle'))}</figcaption></figure>`;
+  b += sec(t('catalog'), tbl([t('code'), t('name'), t('status'), t('srcSys'), t('protocol'), t('targets'), t('freq'), t('volume'), t('owner')], P.interfaces.map(I => [esc(I.codigo), esc(I.nome), esc(t('st_' + I.status)), esc(sysById(I.origem)?.nome), esc(PROTO_NAMES[I.entrada.protocolo]), esc(I.saidas.map(o => (sysById(o.destino)?.nome || '?') + ' (' + PROTO_NAMES[o.protocolo] + ')').join(', ')), esc(I.frequencia), esc(I.volume), esc(I.responsavel)])));
+  P.interfaces.forEach(I => {
+    let x = `<p>${esc(I.obs)}</p><p><b>${t('input')}:</b> ${esc(sysById(I.origem)?.nome || '?')} · ${esc(PROTO_NAMES[I.entrada.protocolo])} · ${t('srcMsg')}: ${esc(msgById(I.msgOrigem)?.nome || '—')}<br>${Object.entries(I.entrada.cfg).filter(([, v]) => v).map(([k, v]) => `<code>${esc(k)}</code> = ${esc(v)}`).join(' · ')}</p>`;
+    I.saidas.forEach((o, k) => {
+      x += `<h3>${t('outN', k + 1)} → ${esc(sysById(o.destino)?.nome || '?')} (${esc(PROTO_NAMES[o.protocolo])})</h3><p>${t('cond')}: <code>${esc(o.condicao || t('condAlways'))}</code> · ${t('dstMsg')}: ${esc(outMsg(I, o)?.nome || '—')}<br>${Object.entries(o.cfg).filter(([, v]) => v).map(([kk, v]) => `<code>${esc(kk)}</code> = ${esc(v)}`).join(' · ')}</p>`;
+      if (hasDtl(I, o)) x += tbl([t('tgtField'), t('type'), t('required'), t('expr')], msgById(o.msgDestino).campos.map(f => [`<code>${esc(f.nome)}</code>`, esc(f.tipo), f.obrigatorio ? t('yes') : t('no'), `<code>${esc(o.mapa[f.nome] || '—')}</code>`]));
+    });
+    b += sec(`${I.codigo} · ${I.nome}`, x);
+  });
+  b += sec(t('tSystems'), tbl([t('name'), t('kind'), t('owner'), t('desc')], P.sistemas.map(s => [esc(s.nome), t(s.tipo === 'interno' ? 'internal' : 'external'), esc(s.responsavel), esc(s.descricao)])));
+  b += sec(t('tMsgs'), P.mensagens.map(m => `<h3><code>${esc(msgClass(m))}</code> (${m.formato})</h3><p>${esc(m.descricao)}</p>` + tbl([t('fieldName'), t('type'), t('required'), t('desc'), t('example')], m.campos.map(f => [`<code>${esc(f.nome)}</code>`, esc(f.tipo), f.obrigatorio ? t('yes') : t('no'), esc(f.descricao), `<code>${esc(f.exemplo)}</code>`]))).join(''));
+  b += sec(t('tTables'), P.tabelas.map(tb => `<h3><code>${esc(tb.nome)}</code></h3>` + tbl([t('key'), t('value')], tb.entradas.map(e => [`<code>${esc(e.k)}</code>`, `<code>${esc(e.v)}</code>`]))).join('') || '—');
+  b += sec(t('tCheck'), L.length ? '<ul>' + L.map(x => `<li>${x.sev === 'e' ? '✖' : '⚠'} ${esc(x.txt)}</li>`).join('') + '</ul>' : '<p>✓ ' + t('allOk') + '</p>');
+  const html = `<!DOCTYPE html><html lang="${HTML_LANG()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(P.projeto.nome || prodCls())}</title><style>body{font:15px/1.5 'Segoe UI',Arial,sans-serif;color:#16202c;max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:26px;margin:4px 0}h2{font-size:20px;border-bottom:2px solid #1d4e89;padding-bottom:4px;margin-top:32px}h3{font-size:16px;margin:18px 0 6px}.k{color:#5f6b7a;font-size:13px}code{font:13px Consolas,monospace;background:#f2f4f7;padding:1px 4px;border-radius:4px}table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}th,td{border:1px solid #d6dce4;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f2f4f7}figure{margin:16px 0;overflow-x:auto}figure svg{width:100%;min-width:700px;height:auto}figcaption{font-size:13px;color:#5f6b7a}@media print{section{break-inside:avoid}}</style></head><body>${b}</body></html>`;
+  download(html, 'iris-documentacao-' + slug(P.projeto.nome || pkg()) + '.html', 'text/html');
+  toast(t('docDone'));
+}
+function openJson(file){
+  const r = new FileReader();
+  r.onload = () => {
+    try { const d = normalize(JSON.parse(r.result)); P = d; fileName = file.name; dirty = false; selI = selM = selT = selFile = null; lsSet('projeto', JSON.stringify(P)); fileInfo(); setView('ifaces'); toast(t('opened', file.name)); }
+    catch (e){ alert(t('openFail', file.name) + '\n\n' + e.message); }
+  };
+  r.readAsText(file);
+}
+
+/* ========== topo ========== */
+function closeMenus(except){ $$('.menu').forEach(m => { if (m === except) return; m.querySelector('.pop').hidden = true; m.querySelector('[aria-expanded]').setAttribute('aria-expanded', 'false'); }); }
+$$('.menu > button').forEach(btn => btn.addEventListener('click', e => {
+  const m = btn.parentElement, pop = m.querySelector('.pop'), open = pop.hidden;
+  closeMenus(m); pop.hidden = !open; btn.setAttribute('aria-expanded', open);
+  if (open) pop.querySelector('button')?.focus();
+}));
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) closeMenus(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ const m = $$('.menu').find(x => !x.querySelector('.pop').hidden); if (m){ closeMenus(); m.querySelector('button').focus(); } }
+  const pop = e.target.closest && e.target.closest('.pop');
+  if (pop && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){ e.preventDefault(); const bs = $$('button', pop), i = bs.indexOf(e.target); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); saveJson(); }
+});
+$('#btnNew').onclick = () => { closeMenus(); if (dirty && !confirm(t('confNew'))) return; P = emptyProject(); fileName = ''; dirty = false; selI = selM = selT = selFile = null; lsSet('projeto', JSON.stringify(P)); fileInfo(); setView('ifaces'); };
+$('#btnOpen').onclick = () => { closeMenus(); if (dirty && !confirm(t('confOpen'))) return; $('#fileIn').value = ''; $('#fileIn').click(); };
+$('#fileIn').onchange = e => { const f = e.target.files[0]; if (f) openJson(f); };
+$('#btnSave').onclick = () => { closeMenus(); saveJson(); };
+$('#btnSample').onclick = () => { closeMenus(); loadSample(); };
+$('#btnZip').onclick = () => { closeMenus(); exportZip(); };
+$('#btnDoc').onclick = () => { closeMenus(); exportDoc(); };
+$('#btnCsv').onclick = () => { closeMenus(); exportCsv(); };
+$('#btnTheme').onclick = () => { const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(d); lsSet('theme', d); };
+function setTheme(d){ document.documentElement.dataset.theme = d; $('#btnTheme').setAttribute('aria-pressed', d === 'dark'); }
+$('#lang').onchange = e => { setLang(e.target.value); lsSet('lang', LANG); };
+window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('hashchange', () => { const h = parseHash(); if (h.lang && h.lang !== LANG) setLang(h.lang); if (h.view && h.view !== view) setView(h.view); });
+function parseHash(){ const [l, v] = location.hash.slice(1).split('/'); return { lang:LANGS.includes(l) ? l : null, view:['ifaces','systems','msgs','tables','map','prod','code','check'].includes(v) ? v : null }; }
+
+/* ========== exemplo ========== */
+function loadSample(){
+  if (dirty && P.interfaces.length && !confirm(t('confSample'))) return;
+  const L = LANGS.indexOf(LANG), tr = a => a[L];
+  const s = (id, nome, tipo, desc) => ({ id, nome, tipo, responsavel:'', descricao:desc });
+  const f = (nome, tipo, obrigatorio, exemplo, descricao = '') => ({ id:uid('f'), nome, tipo, obrigatorio, exemplo, descricao });
+  P = emptyProject();
+  P.projeto = { nome:tr(['Integrações de pedidos e entregas', 'Order and delivery integrations', 'Integrazioni di ordini e consegne', 'Integraciones de pedidos y entregas']), pacote:'Integra', namespace:'INTEGRA', descricao:tr(['Exemplo fictício: pedidos da loja virtual para o ERP e a análise antifraude, e rastreio da transportadora para o WMS.', 'Fictitious example: online store orders to the ERP and the anti-fraud check, and carrier tracking to the WMS.', 'Esempio fittizio: ordini del negozio online verso l’ERP e l’antifrode, e tracciamento del corriere verso il WMS.', 'Ejemplo ficticio: pedidos de la tienda virtual al ERP y al antifraude, y seguimiento del transportista al WMS.']) };
+  P.sistemas = [
+    s('sLoja', tr(['Loja virtual', 'Online store', 'Negozio online', 'Tienda virtual']), 'externo', tr(['Plataforma de e-commerce', 'E-commerce platform', 'Piattaforma e-commerce', 'Plataforma de comercio electrónico'])),
+    s('sErp', 'ERP', 'interno', tr(['Faturamento e estoque', 'Billing and stock', 'Fatturazione e magazzino', 'Facturación e inventario'])),
+    s('sFraude', tr(['Antifraude', 'Anti-fraud', 'Antifrode', 'Antifraude']), 'externo', tr(['Análise de risco de pedidos', 'Order risk analysis', 'Analisi del rischio degli ordini', 'Análisis de riesgo de pedidos'])),
+    s('sTransp', tr(['Transportadora', 'Carrier', 'Corriere', 'Transportista']), 'externo', tr(['Eventos de entrega', 'Delivery events', 'Eventi di consegna', 'Eventos de entrega'])),
+    s('sWms', 'WMS', 'interno', tr(['Gestão do armazém', 'Warehouse management', 'Gestione del magazzino', 'Gestión del almacén'])),
+  ];
+  P.mensagens = [
+    { id:'mLoja', nome:'PedidoLoja', formato:'JSON', raiz:'', descricao:tr(['Pedido como a loja envia', 'Order as the store sends it', 'Ordine come lo invia il negozio', 'Pedido tal como lo envía la tienda']), campos:[f('numero', '%String', true, 'PV-10293'), f('cliente', '%String', true, '  maria da silva '), f('cpf', '%String', false, '123.456.789-09'), f('uf', '%String', true, 'RS'), f('valor', '%Numeric', true, '7450.5'), f('dataPedido', '%String', true, '2026-11-28'), f('canal', '%String', false, 'app')] },
+    { id:'mErp', nome:'PedidoERP', formato:'XML', raiz:'Pedido', descricao:tr(['Pedido no formato do ERP', 'Order in the ERP format', 'Ordine nel formato dell’ERP', 'Pedido en el formato del ERP']), campos:[f('NumeroPedido', '%String', true, 'PV-10293'), f('NomeCliente', '%String', true, 'MARIA DA SILVA'), f('Documento', '%String', false, '12345678909'), f('Estado', '%String', true, 'RS'), f('ValorTotal', '%Numeric', true, '7450.5'), f('DataEmissao', '%String', true, '28/11/2026'), f('CanalVenda', '%String', true, '02'), f('Filial', '%String', true, '1002')] },
+    { id:'mRastreio', nome:'Rastreio', formato:'JSON', raiz:'', descricao:tr(['Evento da transportadora', 'Carrier event', 'Evento del corriere', 'Evento del transportista']), campos:[f('codigo_rastreio', '%String', true, 'BR123456789'), f('pedido', '%String', true, 'PV-10293'), f('status', '%String', true, 'em_transito'), f('data_hora', '%String', true, '2026-11-29T14:05:00'), f('cidade', '%String', false, 'Porto Alegre')] },
+    { id:'mEvento', nome:'EventoEntrega', formato:'XML', raiz:'Evento', descricao:tr(['Evento no formato do WMS', 'Event in the WMS format', 'Evento nel formato del WMS', 'Evento en el formato del WMS']), campos:[f('Pedido', '%String', true, 'PV-10293'), f('Situacao', '%String', true, '20'), f('Momento', '%String', true, '29/11/2026 14:05'), f('Local', '%String', false, 'PORTO ALEGRE')] },
+  ];
+  P.tabelas = [
+    { id:'tCanal', nome:'CanalVenda', entradas:[{ k:'site', v:'01' }, { k:'app', v:'02' }, { k:'marketplace', v:'03' }] },
+    { id:'tFilial', nome:'FilialPorUF', entradas:[{ k:'SP', v:'1001' }, { k:'RS', v:'1002' }, { k:'SC', v:'1003' }] },
+    { id:'tSit', nome:'SituacaoEntrega', entradas:[{ k:'COLETADO', v:'10' }, { k:'EM_TRANSITO', v:'20' }, { k:'ENTREGUE', v:'30' }] },
+  ];
+  const I1 = { ...newIface(), id:'iPed', codigo:'INT001', nome:tr(['Pedidos da loja para o ERP', 'Store orders to the ERP', 'Ordini del negozio verso l’ERP', 'Pedidos de la tienda al ERP']), status:'production', padrao:'async', frequencia:tr(['Contínua, a cada pedido', 'Continuous, per order', 'Continua, a ogni ordine', 'Continua, en cada pedido']), volume:tr(['cerca de 3.000 por dia', 'about 3,000 a day', 'circa 3.000 al giorno', 'cerca de 3.000 por día']), responsavel:tr(['Equipe de integração', 'Integration team', 'Team di integrazione', 'Equipo de integración']), obs:'',
+    origem:'sLoja', entrada:{ protocolo:'http', cfg:{ Port:'9980' } }, msgOrigem:'mLoja',
+    saidas:[
+      { id:'oErp', destino:'sErp', protocolo:'http', cfg:{ HTTPServer:'erp.exemplo.local', HTTPPort:'443', URL:'/api/pedidos', SSLConfig:'ERP_SSL' }, msgDestino:'mErp', condicao:'', mapa:{ NumeroPedido:'origem.numero', NomeCliente:'ToUpper(Strip(origem.cliente, "<>W"))', Documento:'Strip(origem.cpf, "*P")', Estado:'origem.uf', ValorTotal:'Round(origem.valor, 2)', DataEmissao:'ConvertDateTime(origem.dataPedido, "%Y-%m-%d", "%d/%m/%Y")', CanalVenda:'Lookup("CanalVenda", origem.canal, "99")', Filial:'Lookup("FilialPorUF", origem.uf, "1000")' } },
+      { id:'oFraude', destino:'sFraude', protocolo:'sftp', cfg:{ FTPServer:'sftp.antifraude.exemplo', FTPPort:'22', Credentials:'ANTIFRAUDE_SFTP', FilePath:'/entrada', Filename:'%f_%Q.json' }, msgDestino:'', condicao:'origem.valor > 5000 or origem.canal = "marketplace"', mapa:{} },
+    ],
+    amostra:JSON.stringify({ numero:'PV-10293', cliente:'  maria da silva ', cpf:'123.456.789-09', uf:'RS', valor:7450.5, dataPedido:'2026-11-28', canal:'app' }, null, 2) };
+  const I2 = { ...newIface(), id:'iRas', codigo:'INT002', nome:tr(['Rastreio de entregas para o WMS', 'Delivery tracking to the WMS', 'Tracciamento delle consegne verso il WMS', 'Seguimiento de entregas al WMS']), status:'approved', frequencia:tr(['A cada 5 minutos', 'Every 5 minutes', 'Ogni 5 minuti', 'Cada 5 minutos']), volume:tr(['cerca de 8.000 eventos por dia', 'about 8,000 events a day', 'circa 8.000 eventi al giorno', 'cerca de 8.000 eventos por día']), responsavel:tr(['Equipe de logística', 'Logistics team', 'Team logistica', 'Equipo de logística']),
+    origem:'sTransp', entrada:{ protocolo:'sftp', cfg:{ FTPServer:'sftp.transportadora.exemplo', FTPPort:'22', Credentials:'TRANSP_SFTP', FilePath:'/saida', FileSpec:'*.json', ArchivePath:'/arquivo' } }, msgOrigem:'mRastreio',
+    saidas:[{ id:'oWms', destino:'sWms', protocolo:'file', cfg:{ FilePath:'/wms/entrada', Filename:'%f_%Q.xml' }, msgDestino:'mEvento', condicao:'origem.status <> "cancelado"', mapa:{ Pedido:'origem.pedido', Situacao:'Lookup("SituacaoEntrega", ToUpper(origem.status), "00")', Momento:'ConvertDateTime(origem.data_hora, "%Y-%m-%dT%H:%M:%S", "%d/%m/%Y %H:%M")', Local:'ToUpper(origem.cidade)' } }],
+    amostra:JSON.stringify({ codigo_rastreio:'BR123456789', pedido:'PV-10293', status:'em_transito', data_hora:'2026-11-29T14:05:00', cidade:'Porto Alegre' }, null, 2) };
+  const I3 = { ...newIface(), id:'iProd', codigo:'INT003', nome:tr(['Cadastro de produtos do ERP para a loja', 'Product catalog from the ERP to the store', 'Anagrafica prodotti dall’ERP al negozio', 'Catálogo de productos del ERP a la tienda']), status:'draft', frequencia:tr(['A cada hora', 'Every hour', 'Ogni ora', 'Cada hora']), responsavel:tr(['Equipe de integração', 'Integration team', 'Team di integrazione', 'Equipo de integración']),
+    origem:'sErp', entrada:{ protocolo:'sql', cfg:{ DSN:'ERP_DSN', Query:'SELECT * FROM PRODUTO WHERE ALTERADO = 1' } }, msgOrigem:'',
+    saidas:[{ id:'oLoja', destino:'sLoja', protocolo:'http', cfg:{ HTTPServer:'api.loja.exemplo', URL:'/v1/produtos' }, msgDestino:'', condicao:'', mapa:{} }], amostra:'' };
+  P.interfaces = [I1, I2, I3];
+  fileName = t('sampleName'); dirty = false; selI = 'iPed'; selM = selT = selFile = null;
+  lsSet('projeto', JSON.stringify(P)); fileInfo(); setView('ifaces'); toast(t('sampleLoaded'));
+}
+
+/* ========== início ========== */
+function setLang(l){
+  LANG = LANGS.includes(l) ? l : 'pt';
+  document.documentElement.lang = HTML_LANG();
+  $('#lang').value = LANG;
+  $$('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  $$('[data-i-html]').forEach(e => { const [a, b] = t(e.dataset.iHtml).split('|'); e.innerHTML = esc(a) + (b ? `<small>${esc(b)}</small>` : ''); });
+  $('#tabs').setAttribute('aria-label', t('sections'));
+  document.title = 'IRIS ESB Mapper — ' + t('subtitle');
+  fileInfo();
+  setView(view);
+}
+(function init(){
+  const h = parseHash();
+  const nav = (navigator.language || 'pt').slice(0, 2);
+  LANG = h.lang || lsGet('lang') || (LANGS.includes(nav) ? nav : 'pt');
+  setTheme(lsGet('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const saved = lsGet('projeto');
+  if (saved){ try { P = normalize(JSON.parse(saved)); fileName = ''; } catch { P = emptyProject(); } }
+  if (h.view) view = h.view;
+  setLang(LANG);
+})();
+</script>
+</body>
+</html>
