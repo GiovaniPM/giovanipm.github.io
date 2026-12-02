@@ -39,7 +39,7 @@ input,select,textarea{background:var(--panel);border:1px solid var(--line);borde
 textarea{resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:1.45}
 input.mono,.mono{font-family:var(--mono);font-size:12.5px}
 input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
-input[type=checkbox]{width:auto;min-height:0;accent-color:var(--accent)}
+input[type=checkbox],input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
 label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);min-width:0}
 label>span.lbl{font-weight:600}
 label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13.5px}
@@ -157,6 +157,11 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);c
 dialog::backdrop{background:rgba(10,20,30,.45)}
 dialog .dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
 dialog .db{padding:14px 16px;display:grid;gap:10px}
+.oa-ops{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:6px 10px;display:grid;gap:4px}
+.oa-ops label{flex-direction:row;align-items:baseline;gap:8px;color:var(--text);font-size:13px}
+.oa-ops .m{font-family:var(--mono);font-size:11.5px;font-weight:700;min-width:52px;color:var(--accent)}
+fieldset.oa{border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;display:grid;gap:6px;margin:0}
+fieldset.oa legend{font-size:12.5px;font-weight:700;color:var(--muted);padding:0 4px}
 dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 
 @media (max-width:960px){
@@ -197,6 +202,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       <div class="pop" id="pFile" hidden>
         <button type="button" id="btnNew" data-i-html="btnNew"></button>
         <button type="button" id="btnOpen" data-i-html="btnOpen"></button>
+        <button type="button" id="btnOaImport" data-i-html="btnOaImport"></button>
         <button type="button" id="btnSave" data-i-html="btnSave"></button>
         <button type="button" id="btnSample" data-i-html="btnSample"></button>
       </div>
@@ -214,6 +220,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <button type="button" id="btnTheme" aria-pressed="false"><span aria-hidden="true">◐</span><span class="sr" data-i="theme"></span></button>
   </div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
+  <input type="file" id="oaIn" accept=".json,application/json" hidden>
 </header>
 <nav class="tabs" role="tablist" id="tabs" aria-label="Seções">
   <button type="button" role="tab" id="tab-ifaces" data-v="ifaces" aria-controls="view"><span data-i="tIfaces"></span></button>
@@ -764,6 +771,30 @@ const I18N = {
   theme:['Tema claro ou escuro','Light or dark theme','Tema chiaro o scuro','Tema claro u oscuro'],
   btnNew:['Novo projeto|Começa um mapeamento vazio','New project|Starts an empty mapping','Nuovo progetto|Inizia una mappatura vuota','Nuevo proyecto|Empieza un mapeo vacío'],
   btnOpen:['Abrir JSON…|Um projeto salvo antes por este app','Open JSON…|A project saved earlier by this app','Apri JSON…|Un progetto salvato prima da questa app','Abrir JSON…|Un proyecto guardado antes por esta app'],
+  btnOaImport:['Importar OpenAPI…|Operações de um OpenAPI 3 ou do API Docs viram mensagens e interfaces','Import OpenAPI…|Operations from an OpenAPI 3 file or from API Docs become messages and interfaces','Importa OpenAPI…|Le operazioni di un OpenAPI 3 o di API Docs diventano messaggi e interfacce','Importar OpenAPI…|Las operaciones de un OpenAPI 3 o del API Docs se vuelven mensajes e interfaces'],
+  oaTitle:['Importar {0}','Import {0}','Importa {0}','Importar {0}'],
+  oaFound:['{0} operações encontradas ({1}).','{0} operations found ({1}).','{0} operazioni trovate ({1}).','{0} operaciones encontradas ({1}).'],
+  oaMode:['Como o IRIS usa esta API','How IRIS uses this API','Come IRIS usa questa API','Cómo usa IRIS esta API'],
+  oaCall:['O IRIS chama a API: cada operação vira uma interface com saída HTTP para ela','IRIS calls the API: each operation becomes an interface with an HTTP output to it','IRIS chiama l’API: ogni operazione diventa un’interfaccia con uscita HTTP verso di essa','IRIS llama a la API: cada operación se vuelve una interfaz con salida HTTP hacia ella'],
+  oaExpose:['O IRIS expõe a API: cada operação vira uma interface com entrada HTTP','IRIS exposes the API: each operation becomes an interface with an HTTP input','IRIS espone l’API: ogni operazione diventa un’interfaccia con ingresso HTTP','IRIS expone la API: cada operación se vuelve una interfaz con entrada HTTP'],
+  oaServer:['Servidor da API','API server','Server dell’API','Servidor de la API'],
+  oaOps:['Operações','Operations','Operazioni','Operaciones'],
+  oaAll:['Todas','All','Tutte','Todas'],
+  oaNone2:['Nenhuma','None','Nessuna','Ninguna'],
+  oaHint:['Cada operação com corpo vira uma mensagem: com o schema, os campos levam tipo e obrigatoriedade; sem ele, saem do exemplo. As interfaces entram como rascunho, para você completar a origem ou o destino.','Each operation with a body becomes a message: with a schema, fields get type and required flag; without one, they come from the example. Interfaces come in as drafts, for you to complete the source or the target.','Ogni operazione con corpo diventa un messaggio: con lo schema, i campi hanno tipo e obbligatorietà; senza, derivano dall’esempio. Le interfacce entrano come bozza, da completare con origine o destinazione.','Cada operación con cuerpo se vuelve un mensaje: con el schema, los campos llevan tipo y obligatoriedad; sin él, salen del ejemplo. Las interfaces entran como borrador, para que completes el origen o el destino.'],
+  oaPick:['Escolha ao menos uma operação.','Choose at least one operation.','Scegli almeno un’operazione.','Elige al menos una operación.'],
+  oaBadJson:['JSON inválido: {0}','Invalid JSON: {0}','JSON non valido: {0}','JSON inválido: {0}'],
+  oaUnknown:['Formato não reconhecido: esperado OpenAPI 3 em JSON ou documento do API Docs.','Unrecognized format: expected OpenAPI 3 in JSON or an API Docs document.','Formato non riconosciuto: atteso OpenAPI 3 in JSON o documento di API Docs.','Formato no reconocido: se esperaba OpenAPI 3 en JSON o un documento del API Docs.'],
+  oaSwagger:['Swagger 2 não é lido aqui. Abra o arquivo no API Docs e exporte como OpenAPI 3.','Swagger 2 is not read here. Open the file in API Docs and export it as OpenAPI 3.','Swagger 2 non viene letto qui. Apri il file in API Docs ed esportalo come OpenAPI 3.','Swagger 2 no se lee aquí. Abre el archivo en el API Docs y expórtalo como OpenAPI 3.'],
+  oaFail:['Não foi possível importar {0}.','Could not import {0}.','Impossibile importare {0}.','No se pudo importar {0}.'],
+  oaNoOps:['O arquivo não tem operações.','The file has no operations.','Il file non ha operazioni.','El archivo no tiene operaciones.'],
+  oaSysDesc:['Importado de {0}, versão {1}.','Imported from {0}, version {1}.','Importato da {0}, versione {1}.','Importado de {0}, versión {1}.'],
+  oaMsgDesc:['Corpo de {0} {1}.','Body of {0} {1}.','Corpo di {0} {1}.','Cuerpo de {0} {1}.'],
+  oaIfObs:['Importado de {0}: {1} {2}.','Imported from {0}: {1} {2}.','Importato da {0}: {1} {2}.','Importado de {0}: {1} {2}.'],
+  oaPathParam:['O caminho tem parâmetros entre chaves; a operação gerada usa o caminho fixo.','The path has parameters in braces; the generated operation uses a fixed path.','Il percorso ha parametri tra graffe; l’operazione generata usa un percorso fisso.','La ruta tiene parámetros entre llaves; la operación generada usa una ruta fija.'],
+  oaMethod:['A API usa {0}; a operação gerada envia POST: ajuste no IRIS.','The API uses {0}; the generated operation sends POST: adjust it in IRIS.','L’API usa {0}; l’operazione generata invia POST: adattala in IRIS.','La API usa {0}; la operación generada envía POST: ajústala en IRIS.'],
+  oaDone:['Importado: {0} interfaces, {1} mensagens novas e {2} reaproveitadas.','Imported: {0} interfaces, {1} new messages and {2} reused.','Importato: {0} interfacce, {1} messaggi nuovi e {2} riutilizzati.','Importado: {0} interfaces, {1} mensajes nuevos y {2} reutilizados.'],
+  oaSkipped:['{0} operações sem corpo ficaram de fora: {1}.','{0} operations without a body were left out: {1}.','{0} operazioni senza corpo sono rimaste fuori: {1}.','{0} operaciones sin cuerpo quedaron fuera: {1}.'],
   btnSave:['Salvar JSON|Baixa o projeto (Ctrl+S)','Save JSON|Downloads the project (Ctrl+S)','Salva JSON|Scarica il progetto (Ctrl+S)','Guardar JSON|Descarga el proyecto (Ctrl+S)'],
   btnSample:['Carregar exemplo|Três interfaces fictícias de pedidos e entregas','Load sample|Three fictitious order and delivery interfaces','Carica esempio|Tre interfacce fittizie di ordini e consegne','Cargar ejemplo|Tres interfaces ficticias de pedidos y entregas'],
   btnZip:['Código IRIS (.zip)|Produção, mensagens, DTL, regras e lookups','IRIS code (.zip)|Production, messages, DTL, rules and lookups','Codice IRIS (.zip)|Produzione, messaggi, DTL, regole e lookup','Código IRIS (.zip)|Producción, mensajes, DTL, reglas y lookups'],
@@ -1659,6 +1690,112 @@ function exportApiDocs(){
   download(JSON.stringify(doc, null, 2), 'iris-apidocs-' + slug(P.projeto.nome || pkg()) + '.json', 'application/json');
   toast(t('adDone', doc.endpoints.length, doc.schemas.length));
 }
+/* ---------- importação de OpenAPI ----------
+   Aceita OpenAPI 3 em JSON (inclusive o que o API Docs exporta) e o documento nativo do API Docs.
+   Cada operação com corpo vira uma mensagem; o servidor da API vira um sistema; cada operação escolhida vira uma interface
+   em rascunho: com saída HTTP para a API (o IRIS chama) ou com entrada HTTP (o IRIS expõe). */
+function oaParse(text){
+  let o; try { o = JSON.parse(text); } catch (e){ throw new Error(t('oaBadJson', e.message)); }
+  if (!o || typeof o !== 'object') throw new Error(t('oaUnknown'));
+  if (o.swagger) throw new Error(t('oaSwagger'));
+  const ops = [];
+  if (o.info && Array.isArray(o.endpoints)){ // documento do API Docs
+    const schemas = (o.schemas || []).map(s => { let j = null; try { j = JSON.parse(s.json); } catch {} return { name:s.name, schema:j }; }).filter(s => s.schema);
+    (o.endpoints || []).forEach(e => { const rb = e.requestBody || {}; let ex = rb.example; try { ex = JSON.parse(ex); } catch {}
+      ops.push({ method:String(e.method || 'get').toLowerCase(), path:e.path || '/', summary:e.summary || '', description:e.description || '', opId:'', ct:rb.contentType || 'application/json', schema:null, schemaName:'', example:ex === '' ? undefined : ex }); });
+    return { title:o.info.title || 'API', version:o.info.version || '', origem:'API Docs', servers:(o.servers || []).filter(s => s.url), ops, named:schemas };
+  }
+  if (!o.openapi || !o.paths) throw new Error(t('oaUnknown'));
+  const comp = (o.components && o.components.schemas) || {};
+  const deref = (s, depth = 0) => { if (!s || typeof s !== 'object' || depth > 8) return s; if (s.$ref){ const n = String(s.$ref).split('/').pop(); return { ...deref(comp[n], depth + 1), __name:n }; } if (s.allOf){ const m = { type:'object', properties:{}, required:[] }; s.allOf.map(x => deref(x, depth + 1)).forEach(x => { Object.assign(m.properties, x.properties || {}); m.required.push(...(x.required || [])); if (x.__name && !m.__name) m.__name = x.__name; }); return m; } return s; };
+  Object.entries(o.paths).forEach(([path, item]) => Object.entries(item || {}).forEach(([method, op]) => {
+    if (!['get','post','put','patch','delete'].includes(method) || !op) return;
+    const content = op.requestBody && op.requestBody.content || {};
+    const ct = Object.keys(content).find(k => /json/.test(k)) || Object.keys(content).find(k => /xml/.test(k)) || Object.keys(content)[0] || '';
+    const c = content[ct] || {};
+    const schema = deref(c.schema);
+    let ex = c.example !== undefined ? c.example : c.examples ? Object.values(c.examples)[0]?.value : schema && schema.example;
+    ops.push({ method, path, summary:op.summary || '', description:op.description || '', opId:op.operationId || '', ct, schema:schema && schema.properties ? schema : null, schemaName:schema && schema.__name || '', example:ex, server:(op.servers && op.servers[0] && op.servers[0].url) || (item.servers && item.servers[0] && item.servers[0].url) || '' });
+  }));
+  return { title:o.info && o.info.title || 'API', version:o.info && o.info.version || '', origem:'OpenAPI ' + o.openapi, servers:(o.servers || []).filter(s => s.url), ops, named:Object.entries(comp).map(([name, schema]) => ({ name, schema:deref(schema) })) };
+}
+const pascal = s => { const w = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[A-Za-z0-9]+/g) || []; let r = w.map(x => x[0].toUpperCase() + x.slice(1)).join(''); if (!/^[A-Za-z]/.test(r)) r = 'Msg' + r; return r.slice(0, 60) || 'Mensagem'; };
+const OA_TYPE = { integer:'%Integer', number:'%Numeric', boolean:'%Boolean' };
+// campos de uma operação: do schema (com tipos e obrigatórios) ou do exemplo; objetos e listas ficam de fora
+function oaFields(op, named){
+  const skipped = [];
+  let schema = op.schema, name = op.schemaName;
+  let exObj = op.example && typeof op.example === 'object' && !Array.isArray(op.example) ? op.example : null;
+  let xmlRoot = '';
+  if (!exObj && typeof op.example === 'string' && /xml/.test(op.ct)){ const r = readSample(op.example, { formato:'XML' }); if (r.obj){ exObj = r.obj; xmlRoot = r.root; } }
+  if (!schema && exObj){ const keys = Object.keys(exObj).sort().join(); const m = named.find(n => n.schema && n.schema.properties && Object.keys(n.schema.properties).sort().join() === keys); if (m){ schema = m.schema; name = m.name; } }
+  if (schema){
+    const req = new Set(schema.required || []), campos = [];
+    Object.entries(schema.properties).forEach(([k, p]) => { if (!p || p.type === 'object' || p.type === 'array' || p.properties || p.items){ skipped.push(k); return; }
+      const ex = exObj && k in exObj ? exObj[k] : p.example; campos.push({ id:uid('f'), nome:k, tipo:OA_TYPE[p.type] || '%String', obrigatorio:req.has(k), descricao:p.description || '', exemplo:ex == null ? '' : S(ex) }); });
+    return { campos, skipped, name, xmlRoot:(schema.xml && schema.xml.name) || xmlRoot };
+  }
+  if (exObj){ const r = inferFields(JSON.stringify(exObj), 'JSON'); return { campos:r.campos || [], skipped:r.skipped || [], name, xmlRoot }; }
+  if (typeof op.example === 'string' && /xml/.test(op.ct)){ const r = inferFields(op.example, 'XML'); return { campos:r.campos || [], skipped:r.skipped || [], name, xmlRoot:r.root }; }
+  return null;
+}
+function importOpenApi(text, fname){
+  let A; try { A = oaParse(text); } catch (e){ alert(t('oaFail', fname) + '\n\n' + e.message); return; }
+  if (!A.ops.length){ toast(t('oaNoOps')); return; }
+  const srvOpts = A.servers.map((s, i) => opt(String(i), s.url + (s.description ? ' — ' + s.description : ''), '0')).join('');
+  dialog(t('oaTitle', A.title), `<p class="hint">${t('oaFound', A.ops.length, esc(A.origem))}</p>
+    <fieldset class="oa"><legend>${t('oaMode')}</legend><label class="chk"><input type="radio" name="oaMode" value="call" checked> ${t('oaCall')}</label><label class="chk"><input type="radio" name="oaMode" value="expose"> ${t('oaExpose')}</label></fieldset>
+    ${A.servers.length > 1 ? `<label><span class="lbl">${t('oaServer')}</span><select id="oaSrv">${srvOpts}</select></label>` : ''}
+    <div class="row"><b style="font-size:13px">${t('oaOps')}</b><span class="spacer"></span><button type="button" class="sm" id="oaAll">${t('oaAll')}</button><button type="button" class="sm" id="oaNone">${t('oaNone2')}</button></div>
+    <div class="oa-ops">${A.ops.map((op, i) => `<label><input type="checkbox" data-oa="${i}" checked><span class="m">${esc(op.method.toUpperCase())}</span><span><span class="mono">${esc(op.path)}</span> ${esc(op.summary)}</span></label>`).join('')}</div>
+    <p class="hint">${t('oaHint')}</p>`,
+    [{ label:t('cancel') }, { label:t('import'), primary:1, fn:() => {
+      const mode = $('#dlgB input[name=oaMode]:checked').value, sel = $$('#dlgB [data-oa]').filter(x => x.checked).map(x => A.ops[+x.dataset.oa]);
+      if (!sel.length){ toast(t('oaPick')); return false; }
+      oaApply(A, sel, mode, A.servers[+($('#oaSrv')?.value || 0)]);
+    } }]);
+  $('#oaAll').onclick = () => $$('#dlgB [data-oa]').forEach(x => x.checked = true);
+  $('#oaNone').onclick = () => $$('#dlgB [data-oa]').forEach(x => x.checked = false);
+}
+function oaApply(A, ops, mode, server){
+  // servidor: endereço, porta e caminho base; o da operação ou do caminho vale mais que o escolhido no diálogo
+  const srv = url => { try { const u = new URL(url), https = u.protocol === 'https:'; return { host:u.hostname, port:u.port || (https ? '443' : ''), base:u.pathname.replace(/\/+$/, '') }; } catch { return { host:'', port:'', base:'' }; } };
+  const sysName = clip(A.title, 60);
+  let sys = P.sistemas.find(s => s.nome === sysName);
+  if (!sys){ sys = { id:uid('s'), nome:sysName, tipo:'externo', responsavel:'', descricao:t('oaSysDesc', A.origem, A.version) }; P.sistemas.push(sys); }
+  let nIf = 0, nMsg = 0, reused = 0; const semCorpo = [], firstNew = [];
+  const nextCode = () => { let n = P.interfaces.length + 1, c; do c = 'INT' + String(n++).padStart(3, '0'); while (P.interfaces.some(I => itemPart(I.codigo) === c)); return c; };
+  ops.forEach(op => {
+    const f = /^(get|delete)$/.test(op.method) && op.example === undefined && !op.schema ? null : oaFields(op, A.named);
+    if (!f || !f.campos.length){ semCorpo.push(op.method.toUpperCase() + ' ' + op.path); return; }
+    const fmt = /xml/.test(op.ct) ? 'XML' : 'JSON';
+    let nome = pascal(f.name || op.opId || op.summary || op.method + ' ' + op.path);
+    const sig = f.campos.map(x => x.nome).sort().join();
+    let m = P.mensagens.find(x => x.nome === nome);
+    if (m && m.campos.map(x => x.nome).sort().join() === sig) reused++;
+    else {
+      if (m){ let k = 2; while (P.mensagens.some(x => x.nome === nome + k)) k++; nome += k; }
+      m = { id:uid('m'), nome, formato:fmt, raiz:fmt === 'XML' ? (f.xmlRoot || nome) : '', descricao:t('oaMsgDesc', op.method.toUpperCase(), op.path), campos:f.campos };
+      P.mensagens.push(m); nMsg++;
+    }
+    const { host, port, base } = srv(op.server || (server && server.url) || '');
+    const I = { ...newIface(), codigo:nextCode(), nome:op.summary || op.method.toUpperCase() + ' ' + op.path, status:'draft', saidas:[] };
+    I.obs = t('oaIfObs', A.origem, op.method.toUpperCase(), op.path) + (/\{[^}]+\}/.test(op.path) ? ' ' + t('oaPathParam') : '') + (op.method !== 'post' ? ' ' + t('oaMethod', op.method.toUpperCase()) : '') + (f.skipped.length ? ' ' + t('inferSkip', f.skipped.join(', ')) : '');
+    if (mode === 'call'){
+      I.saidas = [{ ...newOut(), destino:sys.id, protocolo:'http', msgDestino:m.id, cfg:{ ...(host ? { HTTPServer:host } : {}), ...(port ? { HTTPPort:port } : {}), URL:base + op.path } }];
+    } else {
+      I.entrada = { protocolo:'http', cfg:port && !['80', '443'].includes(port) ? { Port:port } : {} };
+      I.msgOrigem = m.id; I.saidas = [newOut()];
+      const ex = op.example && typeof op.example === 'object' ? JSON.stringify(op.example, null, 2) : typeof op.example === 'string' ? op.example : '';
+      I.amostra = ex || (fmt === 'JSON' ? JSON.stringify(msgExample(m), null, 2) : fmtOut(msgExample(m), m));
+    }
+    P.interfaces.push(I); nIf++; firstNew.push(I.id);
+  });
+  touch();
+  if (firstNew.length) selI = firstNew[0];
+  setView('ifaces');
+  toast(t('oaDone', nIf, nMsg, reused) + (semCorpo.length ? ' ' + t('oaSkipped', semCorpo.length, semCorpo.slice(0, 3).join(', ') + (semCorpo.length > 3 ? '…' : '')) : ''));
+}
 function openJson(file){
   const r = new FileReader();
   r.onload = () => {
@@ -1686,6 +1823,8 @@ $('#btnNew').onclick = () => { closeMenus(); if (dirty && !confirm(t('confNew'))
 $('#btnOpen').onclick = () => { closeMenus(); if (dirty && !confirm(t('confOpen'))) return; $('#fileIn').value = ''; $('#fileIn').click(); };
 $('#fileIn').onchange = e => { const f = e.target.files[0]; if (f) openJson(f); };
 $('#btnSave').onclick = () => { closeMenus(); saveJson(); };
+$('#btnOaImport').onclick = () => { closeMenus(); $('#oaIn').value = ''; $('#oaIn').click(); };
+$('#oaIn').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(tx => importOpenApi(tx, f.name)); };
 $('#btnSample').onclick = () => { closeMenus(); loadSample(); };
 $('#btnZip').onclick = () => { closeMenus(); exportZip(); };
 $('#btnDoc').onclick = () => { closeMenus(); exportDoc(); };
