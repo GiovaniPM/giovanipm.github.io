@@ -1,0 +1,3038 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>Abrigo na neve · Giovani Perotto Mesquita</title>
+<meta name="description" content="Jogo de sobrevivência em um único arquivo: junte madeira, pedra e fibra, construa o abrigo peça por peça, mantenha o fogo aceso, afaste os lobos e sobreviva à nevasca. Mapa e clima gerados por semente. Em português, inglês, italiano e espanhol.">
+<meta name="author" content="Giovani Perotto Mesquita">
+<style>
+:root{
+  --bg:#FFF7EC; --surface:#FFFFFF; --surface-2:#FBF1E3; --ink:#2B1B3D; --text:#3E3350; --muted:#756986; --line:#F1E2CF;
+  --accent:#0E8074; --accent-ink:#FFFFFF; --accent-soft:#E2F6F2; --gold:#FFB703; --gold-ink:#B35300; --gold-soft:#FFF1C9;
+  --bad:#B3261E; --bad-soft:#FBE0DD; --ok:#0E8074;
+  --sans:"Hanken Grotesk","Segoe UI","Helvetica Neue",Arial,sans-serif; --serif:"Source Serif 4",Georgia,"Times New Roman",serif; --radius:14px;
+}
+:root[data-theme="dark"]{
+  --bg:#1A1328; --surface:#241A36; --surface-2:#2D2244; --ink:#F7F0FF; --text:#E2D8F0; --muted:#A898C0; --line:#3A2D52;
+  --accent:#5FD3C4; --accent-ink:#10231F; --accent-soft:#1D3A38; --gold:#FFC94D; --gold-ink:#FFC94D; --gold-soft:#3A2E12;
+  --bad:#FF8A80; --bad-soft:#4A1E24; --ok:#5FD3C4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;padding:.5rem 1rem;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:.6rem;min-width:0}
+.brand svg{width:38px;height:38px;flex:none}
+.brand h1{font-family:var(--serif);font-size:1.3rem;margin:0;color:var(--ink);line-height:1.1}
+.brand p{margin:0;font-size:.82rem;color:var(--muted)}
+.tools{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.45rem .8rem;min-height:40px;color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.primary:disabled{background:var(--surface-2);border-color:var(--line);color:var(--muted);opacity:1}
+.btn.big{min-height:48px;font-size:1.05rem;padding:.6rem 1.2rem}
+select,input[type="text"]{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.4rem .5rem;min-height:40px;color:var(--ink);max-width:100%}
+
+.game{flex:1;display:flex;flex-direction:column;gap:.5rem;width:100%;max-width:1400px;margin:0 auto;padding:.5rem;min-height:0}
+.stage{position:relative;flex:1;min-height:340px;border-radius:var(--radius);overflow:hidden;background:#101828;border:1px solid var(--line)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:pointer}
+.hud{position:absolute;background:rgba(20,16,38,.78);color:#F4F1FA;border-radius:12px;padding:.45rem .6rem;font-size:.85rem;line-height:1.25;pointer-events:none}
+.hud-l{left:.5rem;top:.5rem;width:min(210px,46%)}
+.hud-r{right:.5rem;top:.5rem;width:min(230px,50%);text-align:right}
+.bar{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:.35rem;margin:.12rem 0}
+.bar svg{width:16px;height:16px}
+.bar .track{height:9px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;transition:width .2s}
+.bar b{font-variant-numeric:tabular-nums;font-size:.8rem;min-width:2.2em;text-align:right}
+.bar.low .track{outline:2px solid #FF6B6B}
+.bar .name{grid-column:2/4;font-size:.72rem;color:#CFC6E2;margin-bottom:-.15rem}
+.hud-r .day{font-weight:700;font-size:.95rem}
+.hud-r .temp{font-variant-numeric:tabular-nums}
+.hud-r .fc{display:flex;gap:.3rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.15rem;font-size:.75rem;color:#CFC6E2}
+.hud-r .fc span{background:rgba(255,255,255,.1);border-radius:6px;padding:0 .3rem}
+.hud-r .blz{margin-top:.2rem;font-weight:700;color:#FFD166}
+.hud-r .blz.now{color:#FF8A8A}
+.hud-r .inside{color:#9FE6D8;font-size:.78rem}
+.goal{position:absolute;left:.5rem;bottom:.5rem;max-width:min(560px,calc(100% - 1rem));background:rgba(20,16,38,.82);color:#F4F1FA;border-radius:12px;padding:.45rem .7rem;font-size:.86rem;pointer-events:none;border-left:4px solid #FFB703}
+.goal small{display:block;color:#CFC6E2;font-size:.78rem;margin-top:.1rem}
+.prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:4.2rem;background:#FFF1C9;color:#2B1B3D;border-radius:999px;padding:.35rem .9rem;font-weight:700;font-size:.9rem;white-space:nowrap;max-width:calc(100% - 1rem);overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.prompt kbd{background:#2B1B3D;color:#FFF;border-radius:5px;padding:0 .35rem;margin-right:.35rem;font-family:inherit}
+.toasts{position:absolute;left:50%;transform:translateX(-50%);top:6.6rem;width:min(440px,calc(100% - 1rem));display:flex;flex-direction:column;gap:.3rem;pointer-events:none}
+.toast{background:rgba(255,255,255,.94);color:#2B1B3D;border-radius:10px;padding:.35rem .7rem;font-size:.86rem;box-shadow:0 2px 8px rgba(0,0,0,.25);animation:tin .25s ease-out}
+.toast.warn{background:#FFE3E0;color:#7A1410;font-weight:700}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+.dock{display:flex;flex-direction:column;gap:.45rem}
+.inv{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.inv h2{font-size:.8rem;margin:0 .2rem 0 0;color:var(--muted);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:.3rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.2rem .6rem;font-size:.88rem;color:var(--ink)}
+.chip svg{width:18px;height:18px}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.tool{background:var(--accent-soft)}
+.chip.pop{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.15)}}
+.actions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}
+.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-height:56px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:.3rem .2rem;font-size:.85rem;line-height:1.1;text-align:center}
+.act svg{width:22px;height:22px}
+.act:hover:not(:disabled){border-color:var(--accent)}
+.act:disabled{opacity:.42}
+.act.hot{border-color:var(--gold);background:var(--gold-soft)}
+.act kbd{font-size:.68rem;color:var(--muted);font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0 .25rem}
+.foot{font-size:.75rem;color:var(--muted);text-align:center;padding:.2rem .5rem .5rem}
+
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,8,24,.66);display:flex;padding:1rem;overflow:auto}
+.box{background:var(--surface);color:var(--text);border-radius:var(--radius);max-width:620px;width:100%;padding:1.2rem;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.box h2{font-family:var(--serif);color:var(--ink);margin:.1rem 0 .5rem;font-size:1.45rem}
+.box p{margin:.4rem 0;line-height:1.45}
+.box .muted{color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.8rem}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:1rem;align-items:center}
+.hero svg{width:100%;height:auto}
+.ad{display:inline-block;background:var(--gold-soft);color:var(--gold-ink);border-radius:999px;padding:.15rem .7rem;font-size:.8rem;font-weight:700}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;margin:.7rem 0 0}
+legend{font-weight:700;color:var(--ink);padding:0 .3rem}
+.modes{display:flex;gap:.4rem;flex-wrap:wrap}
+.modes label{display:flex;align-items:center;gap:.35rem;border:1px solid var(--line);border-radius:10px;padding:.35rem .6rem;cursor:pointer}
+.modes input{accent-color:var(--accent)}
+.opts{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}
+.opts label{display:flex;align-items:center;gap:.35rem}
+#seedIn{width:8.5em}
+.list{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-direction:column;gap:.45rem}
+.item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:.6rem;align-items:center;border:1px solid var(--line);border-radius:12px;padding:.5rem .6rem}
+.item.done{background:var(--accent-soft)}
+.item.next{border-color:var(--gold);background:var(--gold-soft)}
+.item .num{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--surface-2);color:var(--ink)}
+.item.done .num{background:var(--ok);color:var(--accent-ink)}
+.item h3{margin:0;font-size:1rem;color:var(--ink)}
+.item p{margin:.1rem 0 .25rem;font-size:.86rem;color:var(--muted)}
+.costs{display:flex;flex-wrap:wrap;gap:.3rem}
+.cost{display:inline-flex;align-items:center;gap:.25rem;border-radius:999px;padding:.05rem .5rem;font-size:.82rem;border:1px solid var(--line)}
+.cost svg{width:15px;height:15px}
+.cost.ok{background:var(--accent-soft);color:var(--ink)}
+.cost.no{background:var(--bad-soft);color:var(--ink)}
+.state{font-size:.85rem;color:var(--muted);text-align:right}
+.note{border-radius:10px;padding:.45rem .7rem;background:var(--surface-2);font-size:.9rem}
+.note.ok{background:var(--accent-soft)}
+.evbtns{display:grid;gap:.5rem;margin-top:.8rem}
+.evbtn{text-align:left;border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:.7rem .9rem;color:var(--ink);font-size:1rem;display:flex;gap:.6rem;align-items:center}
+.evbtn:hover:not(:disabled){border-color:var(--accent)}
+.evbtn:disabled{opacity:.5}
+.evbtn kbd{background:var(--ink);color:var(--surface);border-radius:6px;padding:.05rem .45rem;font-family:inherit;font-weight:700}
+.evbtn small{display:block;color:var(--bad);font-size:.8rem}
+.endicon{font-size:2.4rem;line-height:1}
+.box ul{padding-left:1.2rem;margin:.4rem 0}
+.box li{margin:.25rem 0;line-height:1.4}
+
+@media (max-width:960px){ .actions{grid-template-columns:repeat(7,minmax(0,1fr))} }
+@media (max-width:720px){
+  .actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .stage{min-height:300px}
+  .hud{font-size:.78rem;padding:.35rem .45rem}
+  .hero{grid-template-columns:1fr}
+  .hero svg{max-width:120px;margin:0 auto}
+  .prompt{bottom:4.6rem;font-size:.82rem}
+  .toasts{top:auto;bottom:7rem}
+}
+@media (max-width:480px){
+  .brand p{display:none}
+  .act kbd{display:none}
+  .act{font-size:.78rem;min-height:52px}
+  .hud-r .fc{display:none}
+  .bar .name{display:none}
+  .goal{font-size:.78rem}
+}
+@media (prefers-reduced-motion:reduce){ .toast,.chip.pop{animation:none} .bar .fill{transition:none} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="9" fill="#1E2A4A"/><circle cx="30" cy="10" r="4" fill="#F4F1FA"/><path d="M3 31 Q12 26 20 29 T37 28 V39 H3Z" fill="#EEF3F8"/><path d="M10 29 V20 L20 12 L30 20 V29Z" fill="#8B5A2B"/><path d="M7.5 21 L20 10.5 L32.5 21" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/><rect x="17" y="21" width="6" height="8" fill="#FFB703"/><path d="M13 17 v-4 h3 v1.5" fill="#6B7280"/></svg>
+    <div><h1 data-t="title"></h1><p data-t="subtitle"></p></div>
+  </div>
+  <div class="tools">
+    <button type="button" class="btn primary" id="bNew" data-t="btn.new"></button>
+    <button type="button" class="btn" id="bHelp" data-t="btn.help"></button>
+    <label class="sr" for="lang" data-t="lang"></label>
+    <select id="lang"><option value="pt">PT</option><option value="en">EN</option><option value="it">IT</option><option value="es">ES</option></select>
+    <button type="button" class="btn" id="bTheme" data-ta="btn.theme">◐</button>
+  </div>
+</header>
+
+<main class="game">
+  <div class="stage" id="stage">
+    <canvas id="cv" tabindex="-1"></canvas>
+    <div class="hud hud-l" id="hudL">
+      <div class="bar" id="barLife"><span class="name" data-t="hud.life"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14 L2 8 A3.2 3.2 0 0 1 8 3.6 A3.2 3.2 0 0 1 14 8Z" fill="#FF6B6B"/></svg><div class="track" role="meter" aria-valuemin="0" aria-valuemax="100" data-ta="hud.life"><div class="fill" style="background:#FF6B6B"></div></div><b></b></div>
+      <div class="bar" id="barWarm"><span class="name" data-t="hud.warm"></span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="6.5" y="1.5" width="3" height="9" rx="1.5" fill="#FFFFFF"/><circle cx="8" cy="12" r="3" fill="#FFB703"/><rect x="7.3" y="5" width="1.4" height="6" fill="#FFB703"/></svg><div class="track" role="meter" aria-valuemin="0" aria-valuemax="100" data-ta="hud.warm"><div class="fill" style="background:linear-gradient(90deg,#6FA8FF,#FFB703)"></div></div><b></b></div>
+      <div class="bar" id="barFood"><span class="name" data-t="hud.food"></span><svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="9.5" cy="6.5" rx="4.5" ry="4" fill="#C8553D"/><rect x="3" y="9.5" width="5" height="2.2" rx="1" transform="rotate(-45 5.5 10.6)" fill="#F4F1FA"/></svg><div class="track" role="meter" aria-valuemin="0" aria-valuemax="100" data-ta="hud.food"><div class="fill" style="background:#2A9D8F"></div></div><b></b></div>
+    </div>
+    <div class="hud hud-r" id="hudR"><div class="day" id="hDay"></div><div class="temp" id="hTemp"></div><div class="temp" id="hFelt"></div><div class="inside" id="hIn"></div><div class="fc" id="hFc"></div><div class="blz" id="hBlz"></div></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="prompt" id="prompt" hidden></div>
+    <div class="goal" id="goal"></div>
+  </div>
+  <div class="dock">
+    <div class="inv" id="inv"><h2 data-t="inv.h"></h2></div>
+    <div class="actions">
+      <button type="button" class="act" id="aAct"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v8c0 4-2.5 7-6 7-2.5 0-4-1.2-5.2-3L4.5 13a1.5 1.5 0 0 1 2.4-1.8L9 13.5" fill="#FFE0B5" stroke="#6B4226" stroke-width="1.4" stroke-linejoin="round"/></svg><span data-t="b.act"></span><kbd>E</kbd></button>
+      <button type="button" class="act" id="aEat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="4" fill="#D62839"/><circle cx="15" cy="15" r="4" fill="#B5172B"/><circle cx="12" cy="9.5" r="4" fill="#E63946"/><path d="M12 6 q1-3 4-3" stroke="#2A9D8F" stroke-width="2" fill="none"/></svg><span data-t="b.eat"></span><kbd>Q</kbd></button>
+      <button type="button" class="act" id="aFuel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 2 1 3 2 3-4z" fill="#FF7A00"/><path d="M12 11c.5 2 2.5 2.5 2.5 5a2.5 2.5 0 0 1-5 0c0-1.5 1-2 1-3z" fill="#FFD166"/><rect x="4" y="19" width="16" height="3" rx="1.5" fill="#8B5A2B"/></svg><span data-t="b.fuel"></span><kbd>F</kbd></button>
+      <button type="button" class="act" id="aBuild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 L12 4 L21 12 V20 H3Z" fill="#A0703F"/><path d="M2 12.5 L12 3.5 L22 12.5" fill="none" stroke="#5B3A1A" stroke-width="2" stroke-linecap="round"/><rect x="10" y="14" width="4" height="6" fill="#FFB703"/></svg><span data-t="b.build"></span><kbd>B</kbd></button>
+      <button type="button" class="act" id="aCraft"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10.6" y="7" width="2.8" height="15" rx="1.2" fill="#8B5A2B" transform="rotate(35 12 14)"/><path d="M8 3 h7 a3 3 0 0 1 0 6 h-7z" fill="#9AA3AF" transform="rotate(35 12 14)"/></svg><span data-t="b.craft"></span><kbd>C</kbd></button>
+      <button type="button" class="act" id="aSleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a8.5 8.5 0 1 0 6 13A7 7 0 0 1 15 3z" fill="#6FA8FF"/></svg><span data-t="b.sleep"></span><kbd>Z</kbd></button>
+      <button type="button" class="act" id="aPause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="#756986"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#756986"/></svg><span data-t="b.pause"></span><kbd>Esc</kbd></button>
+    </div>
+  </div>
+</main>
+<p class="foot" id="foot"></p>
+
+<!-- Abertura -->
+<div class="overlay" id="oStart" role="dialog" aria-modal="true" aria-labelledby="hStart">
+  <div class="box">
+    <div class="hero">
+      <div>
+        <span class="ad" data-t="start.ad"></span>
+        <h2 id="hStart" data-t="title"></h2>
+        <p data-t="start.pitch"></p>
+      </div>
+      <svg viewBox="0 0 150 150" aria-hidden="true"><rect width="150" height="150" rx="18" fill="#1E2A4A"/><g fill="#FFFFFF" opacity=".85"><circle cx="20" cy="22" r="1.6"/><circle cx="48" cy="40" r="1.3"/><circle cx="80" cy="18" r="1.8"/><circle cx="120" cy="34" r="1.4"/><circle cx="35" cy="70" r="1.2"/><circle cx="100" cy="60" r="1.5"/></g><path d="M0 112 Q40 98 75 106 T150 102 V150 H0Z" fill="#EEF3F8"/><path d="M28 112 V84 L58 60 L88 84 V112Z" fill="#8B5A2B"/><path d="M22 86 L58 56 L94 86" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/><rect x="50" y="90" width="16" height="22" fill="#FFB703"/><rect x="106" y="40" width="14" height="70" rx="7" fill="#FFFFFF"/><circle cx="113" cy="114" r="12" fill="#3A86FF"/><rect x="109.5" y="82" width="7" height="30" fill="#3A86FF"/><text x="113" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="#FF8A8A" font-family="Arial,sans-serif">-30°</text></svg>
+    </div>
+    <fieldset><legend data-t="start.len"></legend>
+      <div class="modes" id="modes">
+        <label><input type="radio" name="mode" value="3"><span data-t="mode.3"></span></label>
+        <label><input type="radio" name="mode" value="5"><span data-t="mode.5"></span></label>
+        <label><input type="radio" name="mode" value="7"><span data-t="mode.7"></span></label>
+      </div>
+    </fieldset>
+    <div class="opts" style="margin-top:.7rem">
+      <label><span data-t="start.seed"></span> <input type="text" id="seedIn" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+      <button type="button" class="btn" id="bSeedRand" data-t="start.rand"></button>
+      <label><span data-t="start.speed"></span> <select id="speedIn"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option></select></label>
+      <label><input type="checkbox" id="guideIn"> <span data-t="start.guide"></span></label>
+    </div>
+    <p class="muted" id="seedErr" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="btn primary big" id="bPlay" data-t="start.play"></button>
+      <button type="button" class="btn big" id="bCont" hidden></button>
+    </div>
+    <p class="muted" id="recs"></p>
+    <p class="muted" data-t="start.keys"></p>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div class="overlay" id="oPause" role="dialog" aria-modal="true" aria-labelledby="hPause" hidden>
+  <div class="box">
+    <h2 id="hPause" data-t="pause.h"></h2>
+    <p class="muted" id="pauseInfo"></p>
+    <div class="opts">
+      <label><span data-t="start.speed"></span> <select id="speedIn2"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option></select></label>
+      <label><input type="checkbox" id="guideIn2"> <span data-t="start.guide"></span></label>
+    </div>
+    <div class="row">
+      <button type="button" class="btn primary big" id="bResume" data-t="pause.resume"></button>
+      <button type="button" class="btn" id="bRestart" data-t="pause.restart"></button>
+      <button type="button" class="btn" id="bMenu" data-t="pause.menu"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Construir -->
+<div class="overlay" id="oBuild" role="dialog" aria-modal="true" aria-labelledby="hBuild" hidden>
+  <div class="box">
+    <h2 id="hBuild" data-t="build.h"></h2>
+    <p class="muted" data-t="build.intro"></p>
+    <p class="note" id="buildNote"></p>
+    <ol class="list" id="buildList"></ol>
+    <div class="row"><button type="button" class="btn" data-close data-t="close"></button></div>
+  </div>
+</div>
+
+<!-- Fabricar -->
+<div class="overlay" id="oCraft" role="dialog" aria-modal="true" aria-labelledby="hCraft" hidden>
+  <div class="box">
+    <h2 id="hCraft" data-t="craft.h"></h2>
+    <p class="muted" data-t="craft.intro"></p>
+    <ul class="list" id="craftList"></ul>
+    <div class="row"><button type="button" class="btn" data-close data-t="close"></button></div>
+  </div>
+</div>
+
+<!-- Acontecimento da manhã -->
+<div class="overlay" id="oEvent" role="dialog" aria-modal="true" aria-labelledby="hEvent" hidden>
+  <div class="box">
+    <p class="muted" id="evDay"></p>
+    <h2 id="hEvent"></h2>
+    <p id="evText"></p>
+    <div class="evbtns">
+      <button type="button" class="evbtn" id="evA"><kbd>1</kbd><span></span></button>
+      <button type="button" class="evbtn" id="evB"><kbd>2</kbd><span></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Fim -->
+<div class="overlay" id="oEnd" role="dialog" aria-modal="true" aria-labelledby="hEnd" hidden>
+  <div class="box">
+    <div class="endicon" id="endIcon" aria-hidden="true"></div>
+    <h2 id="hEnd"></h2>
+    <p id="endCause"></p>
+    <p id="endStats"></p>
+    <p class="muted" id="endSeed"></p>
+    <p class="muted" id="endRecs"></p>
+    <div class="row">
+      <button type="button" class="btn primary big" id="bSame" data-t="end.same"></button>
+      <button type="button" class="btn big" id="bNew2" data-t="end.new"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Ajuda -->
+<div class="overlay" id="oHelp" role="dialog" aria-modal="true" aria-labelledby="hHelp" hidden>
+  <div class="box">
+    <h2 id="hHelp" data-t="help.h"></h2>
+    <ul id="helpList"></ul>
+    <p class="muted" data-t="start.keys"></p>
+    <p class="muted" data-t="help.credit"></p>
+    <div class="row"><button type="button" class="btn primary" data-close data-t="close"></button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ===================== Textos ===================== */
+const LANGS = ['pt', 'en', 'it', 'es'];
+const HTML_LANG = { pt: 'pt-BR', en: 'en', it: 'it', es: 'es' };
+const I18N = {
+"title": [
+"Abrigo na neve",
+"Snow Shelter",
+"Rifugio nella neve",
+"Refugio en la nieve"
+],
+"subtitle": [
+"Junte recursos, levante o abrigo e sobreviva à nevasca.",
+"Gather resources, build the shelter and survive the blizzard.",
+"Raccogli risorse, costruisci il rifugio e sopravvivi alla bufera.",
+"Reúne recursos, levanta el refugio y sobrevive a la ventisca."
+],
+"lang": [
+"Idioma",
+"Language",
+"Lingua",
+"Idioma"
+],
+"btn.new": [
+"Novo jogo",
+"New game",
+"Nuova partita",
+"Nueva partida"
+],
+"btn.help": [
+"Ajuda",
+"Help",
+"Aiuto",
+"Ayuda"
+],
+"btn.theme": [
+"Tema claro ou escuro",
+"Light or dark theme",
+"Tema chiaro o scuro",
+"Tema claro u oscuro"
+],
+"cv.label": [
+"Mapa do jogo: floresta nevada, lago e o lote do abrigo",
+"Game map: snowy forest, lake and the shelter plot",
+"Mappa del gioco: foresta innevata, lago e il lotto del rifugio",
+"Mapa del juego: bosque nevado, lago y el terreno del refugio"
+],
+"hud.life": [
+"Vida",
+"Health",
+"Salute",
+"Salud"
+],
+"hud.warm": [
+"Calor",
+"Warmth",
+"Calore",
+"Calor"
+],
+"hud.food": [
+"Fome",
+"Hunger",
+"Fame",
+"Hambre"
+],
+"hud.day": [
+"Dia {0}/{1}",
+"Day {0}/{1}",
+"Giorno {0}/{1}",
+"Día {0}/{1}"
+],
+"hud.out": [
+"Fora {0}",
+"Outside {0}",
+"Fuori {0}",
+"Fuera {0}"
+],
+"hud.felt": [
+"Você sente {0}",
+"You feel {0}",
+"Percepiti {0}",
+"Sientes {0}"
+],
+"hud.forecast": [
+"Previsão",
+"Forecast",
+"Previsioni",
+"Pronóstico"
+],
+"hud.blzIn": [
+"Nevasca em {0}",
+"Blizzard in {0}",
+"Bufera tra {0}",
+"Ventisca en {0}"
+],
+"hud.blzNow": [
+"Nevasca! Amanhecer em {0}",
+"Blizzard! Dawn in {0}",
+"Bufera! Alba tra {0}",
+"¡Ventisca! Amanece en {0}"
+],
+"hud.dh": [
+"{0} d {1} h",
+"{0} d {1} h",
+"{0} g {1} h",
+"{0} d {1} h"
+],
+"hud.hm": [
+"{0} h {1} min",
+"{0} h {1} min",
+"{0} h {1} min",
+"{0} h {1} min"
+],
+"hud.inside": [
+"Dentro do abrigo",
+"In the shelter",
+"Nel rifugio",
+"En el refugio"
+],
+"hud.sleeping": [
+"Dormindo… o tempo passa mais rápido",
+"Sleeping… time runs faster",
+"Dormi… il tempo scorre più veloce",
+"Durmiendo… el tiempo pasa más rápido"
+],
+"res.wood": [
+"Madeira",
+"Wood",
+"Legna",
+"Madera"
+],
+"res.stone": [
+"Pedra",
+"Stone",
+"Pietra",
+"Piedra"
+],
+"res.fiber": [
+"Fibra",
+"Fiber",
+"Fibra",
+"Fibra"
+],
+"res.berry": [
+"Frutas",
+"Berries",
+"Bacche",
+"Bayas"
+],
+"res.fish": [
+"Peixe",
+"Fish",
+"Pesce",
+"Pescado"
+],
+"res.meat": [
+"Carne",
+"Meat",
+"Carne",
+"Carne"
+],
+"res.fur": [
+"Casaco de pele",
+"Fur coat",
+"Cappotto di pelliccia",
+"Abrigo de piel"
+],
+"tool.axe": [
+"Machado",
+"Axe",
+"Ascia",
+"Hacha"
+],
+"tool.pick": [
+"Picareta",
+"Pickaxe",
+"Piccone",
+"Pico"
+],
+"tool.rod": [
+"Vara de pesca",
+"Fishing rod",
+"Canna da pesca",
+"Caña de pescar"
+],
+"tool.cloak": [
+"Manta de fibra",
+"Fiber cloak",
+"Mantello di fibra",
+"Manta de fibra"
+],
+"toold.axe": [
+"Corta árvores duas vezes mais rápido e rende mais madeira. Golpe mais forte nos lobos.",
+"Chops trees twice as fast and yields more wood. Hits wolves harder.",
+"Taglia gli alberi due volte più in fretta e dà più legna. Colpisce più forte i lupi.",
+"Tala árboles el doble de rápido y da más madera. Golpea más fuerte a los lobos."
+],
+"toold.pick": [
+"Quebra rochas grandes: 3 ou 4 pedras por vez.",
+"Breaks big rocks: 3 or 4 stones at a time.",
+"Spacca le rocce grandi: 3 o 4 pietre alla volta.",
+"Rompe rocas grandes: 3 o 4 piedras cada vez."
+],
+"toold.rod": [
+"Pesca no lago. Peixe precisa ser assado no fogo.",
+"Fish in the lake. Fish must be cooked on the fire.",
+"Pesca nel lago. Il pesce va cotto sul fuoco.",
+"Pesca en el lago. El pescado hay que asarlo en el fuego."
+],
+"toold.cloak": [
+"Você perde calor 20% mais devagar.",
+"You lose warmth 20% more slowly.",
+"Perdi calore il 20% più lentamente.",
+"Pierdes calor un 20% más despacio."
+],
+"st.fire": [
+"Fogueira",
+"Campfire",
+"Falò",
+"Fogata"
+],
+"st.floor": [
+"Piso",
+"Floor",
+"Pavimento",
+"Suelo"
+],
+"st.walls": [
+"Paredes",
+"Walls",
+"Pareti",
+"Paredes"
+],
+"st.roof": [
+"Telhado",
+"Roof",
+"Tetto",
+"Tejado"
+],
+"st.door": [
+"Porta",
+"Door",
+"Porta",
+"Puerta"
+],
+"st.bed": [
+"Cama",
+"Bed",
+"Letto",
+"Cama"
+],
+"st.hearth": [
+"Lareira",
+"Hearth",
+"Camino",
+"Chimenea"
+],
+"std.fire": [
+"Aquece quem está perto e afasta os lobos. Gasta lenha.",
+"Warms whoever is close and keeps wolves away. Burns wood.",
+"Scalda chi è vicino e tiene lontani i lupi. Consuma legna.",
+"Calienta a quien está cerca y aleja a los lobos. Gasta leña."
+],
+"std.floor": [
+"Tira você de cima da neve: +3 °C dentro do abrigo.",
+"Gets you off the snow: +3 °C inside the shelter.",
+"Ti solleva dalla neve: +3 °C dentro il rifugio.",
+"Te separa de la nieve: +3 °C dentro del refugio."
+],
+"std.walls": [
+"+10 °C dentro e cortam o vento da nevasca.",
+"+10 °C inside, and they block the blizzard wind.",
+"+10 °C dentro e fermano il vento della bufera.",
+"+10 °C dentro y cortan el viento de la ventisca."
+],
+"std.roof": [
+"+9 °C dentro.",
+"+9 °C inside.",
+"+9 °C dentro.",
+"+9 °C dentro."
+],
+"std.door": [
+"+6 °C dentro, e os lobos não entram.",
+"+6 °C inside, and wolves can't get in.",
+"+6 °C dentro, e i lupi non entrano.",
+"+6 °C dentro, y los lobos no entran."
+],
+"std.bed": [
+"Permite dormir à noite: o tempo passa mais rápido e a vida se recupera.",
+"Lets you sleep at night: time runs faster and health recovers.",
+"Permette di dormire di notte: il tempo scorre più veloce e la salute si recupera.",
+"Permite dormir de noche: el tiempo pasa más rápido y la salud se recupera."
+],
+"std.hearth": [
+"O fogo passa para dentro: +20 °C no abrigo e gasta menos lenha.",
+"The fire moves inside: +20 °C in the shelter, and it burns less wood.",
+"Il fuoco passa dentro: +20 °C nel rifugio e consuma meno legna.",
+"El fuego pasa adentro: +20 °C en el refugio y gasta menos leña."
+],
+"w.clear": [
+"Céu limpo",
+"Clear",
+"Sereno",
+"Despejado"
+],
+"w.cloudy": [
+"Nublado",
+"Cloudy",
+"Nuvoloso",
+"Nublado"
+],
+"w.snow": [
+"Neve",
+"Snow",
+"Neve",
+"Nieve"
+],
+"w.blizzard": [
+"Nevasca",
+"Blizzard",
+"Bufera",
+"Ventisca"
+],
+"act.tree": [
+"Cortar árvore",
+"Chop tree",
+"Taglia l’albero",
+"Talar árbol"
+],
+"act.bush": [
+"Colher frutas",
+"Pick berries",
+"Raccogli bacche",
+"Recoger bayas"
+],
+"act.grass": [
+"Colher fibra",
+"Gather fiber",
+"Raccogli fibra",
+"Recoger fibra"
+],
+"act.stone": [
+"Pegar pedra",
+"Pick up stone",
+"Raccogli la pietra",
+"Recoger piedra"
+],
+"act.boulder": [
+"Quebrar rocha",
+"Break rock",
+"Spacca la roccia",
+"Romper roca"
+],
+"act.water": [
+"Pescar",
+"Fish",
+"Pesca",
+"Pescar"
+],
+"act.fire": [
+"Pôr lenha (fogo: {0} s)",
+"Add wood (fire: {0} s)",
+"Aggiungi legna (fuoco: {0} s)",
+"Echar leña (fuego: {0} s)"
+],
+"act.bed": [
+"Dormir",
+"Sleep",
+"Dormi",
+"Dormir"
+],
+"act.wake": [
+"Acordar",
+"Wake up",
+"Svegliati",
+"Despertar"
+],
+"act.plot": [
+"Construir: {0}",
+"Build: {0}",
+"Costruisci: {0}",
+"Construir: {0}"
+],
+"act.plotNeed": [
+"Lote do abrigo: {0} ({1})",
+"Shelter plot: {0} ({1})",
+"Lotto del rifugio: {0} ({1})",
+"Terreno del refugio: {0} ({1})"
+],
+"act.wolf": [
+"Golpear o lobo",
+"Hit the wolf",
+"Colpisci il lupo",
+"Golpear al lobo"
+],
+"need.pick": [
+"precisa de picareta",
+"needs a pickaxe",
+"serve un piccone",
+"necesitas un pico"
+],
+"need.rod": [
+"precisa de vara de pesca",
+"needs a fishing rod",
+"serve una canna da pesca",
+"necesitas una caña de pescar"
+],
+"b.act": [
+"Interagir",
+"Interact",
+"Interagisci",
+"Interactuar"
+],
+"b.eat": [
+"Comer",
+"Eat",
+"Mangia",
+"Comer"
+],
+"b.fuel": [
+"Lenha no fogo",
+"Fuel the fire",
+"Legna al fuoco",
+"Leña al fuego"
+],
+"b.build": [
+"Construir",
+"Build",
+"Costruisci",
+"Construir"
+],
+"b.craft": [
+"Fabricar",
+"Craft",
+"Fabbrica",
+"Fabricar"
+],
+"b.sleep": [
+"Dormir",
+"Sleep",
+"Dormi",
+"Dormir"
+],
+"b.pause": [
+"Pausa",
+"Pause",
+"Pausa",
+"Pausa"
+],
+"build.h": [
+"Construir o abrigo",
+"Build the shelter",
+"Costruisci il rifugio",
+"Construir el refugio"
+],
+"build.intro": [
+"As peças vão em ordem. Cada uma deixa o interior mais quente.",
+"Pieces go in order. Each one makes the inside warmer.",
+"I pezzi vanno in ordine. Ognuno rende l’interno più caldo.",
+"Las piezas van en orden. Cada una hace el interior más cálido."
+],
+"build.near": [
+"Você está no lote: pode construir.",
+"You are at the plot: you can build.",
+"Sei al lotto: puoi costruire.",
+"Estás en el terreno: puedes construir."
+],
+"build.far": [
+"Vá até o lote do abrigo (contorno azul, no centro do mapa) para construir.",
+"Go to the shelter plot (blue outline, in the middle of the map) to build.",
+"Vai al lotto del rifugio (contorno blu, al centro della mappa) per costruire.",
+"Ve al terreno del refugio (contorno azul, en el centro del mapa) para construir."
+],
+"build.do": [
+"Construir",
+"Build",
+"Costruisci",
+"Construir"
+],
+"build.done": [
+"Feito",
+"Done",
+"Fatto",
+"Hecho"
+],
+"build.locked": [
+"Depois de: {0}",
+"After: {0}",
+"Dopo: {0}",
+"Después de: {0}"
+],
+"craft.h": [
+"Fabricar",
+"Craft",
+"Fabbrica",
+"Fabricar"
+],
+"craft.intro": [
+"Ferramentas servem para a partida inteira. Fabrique em qualquer lugar.",
+"Tools last the whole game. Craft them anywhere.",
+"Gli attrezzi durano tutta la partita. Fabbricali ovunque.",
+"Las herramientas duran toda la partida. Fabrícalas en cualquier lugar."
+],
+"craft.do": [
+"Fabricar",
+"Craft",
+"Fabbrica",
+"Fabricar"
+],
+"craft.have": [
+"Você tem",
+"You have it",
+"Ce l’hai",
+"La tienes"
+],
+"close": [
+"Fechar",
+"Close",
+"Chiudi",
+"Cerrar"
+],
+"inv.h": [
+"Mochila",
+"Backpack",
+"Zaino",
+"Mochila"
+],
+"msg.start": [
+"Dia 1. A nevasca chega no dia {0}. Comece pela fogueira: {1}.",
+"Day 1. The blizzard arrives on day {0}. Start with the campfire: {1}.",
+"Giorno 1. La bufera arriva il giorno {0}. Inizia dal falò: {1}.",
+"Día 1. La ventisca llega el día {0}. Empieza por la fogata: {1}."
+],
+"msg.got": [
+"+{0} {1}",
+"+{0} {1}",
+"+{0} {1}",
+"+{0} {1}"
+],
+"msg.fishMiss": [
+"O peixe escapou.",
+"The fish got away.",
+"Il pesce è scappato.",
+"El pez se escapó."
+],
+"msg.needPick": [
+"Você precisa de uma picareta (Fabricar) para quebrar esta rocha.",
+"You need a pickaxe (Craft) to break this rock.",
+"Ti serve un piccone (Fabbrica) per spaccare questa roccia.",
+"Necesitas un pico (Fabricar) para romper esta roca."
+],
+"msg.needRod": [
+"Você precisa de uma vara de pesca (Fabricar) para pescar.",
+"You need a fishing rod (Craft) to fish.",
+"Ti serve una canna da pesca (Fabbrica) per pescare.",
+"Necesitas una caña de pescar (Fabricar) para pescar."
+],
+"msg.noWood": [
+"Sem madeira para o fogo.",
+"No wood for the fire.",
+"Niente legna per il fuoco.",
+"No tienes madera para el fuego."
+],
+"msg.fireFull": [
+"O fogo já está cheio.",
+"The fire is already full.",
+"Il fuoco è già pieno.",
+"El fuego ya está lleno."
+],
+"msg.farFire": [
+"Chegue perto do fogo.",
+"Get close to the fire.",
+"Avvicinati al fuoco.",
+"Acércate al fuego."
+],
+"msg.noFire": [
+"Construa a fogueira primeiro (Construir).",
+"Build the campfire first (Build).",
+"Costruisci prima il falò (Costruisci).",
+"Construye primero la fogata (Construir)."
+],
+"msg.fed": [
+"Mais lenha: o fogo dura {0} s.",
+"More wood: the fire lasts {0} s.",
+"Altra legna: il fuoco dura {0} s.",
+"Más leña: el fuego dura {0} s."
+],
+"msg.fireOut": [
+"O fogo apagou!",
+"The fire went out!",
+"Il fuoco si è spento!",
+"¡El fuego se apagó!"
+],
+"msg.fireLow": [
+"O fogo está acabando: ponha lenha.",
+"The fire is dying: add wood.",
+"Il fuoco si sta spegnendo: aggiungi legna.",
+"El fuego se acaba: echa leña."
+],
+"msg.ate": [
+"Você comeu: {0}.",
+"You ate: {0}.",
+"Hai mangiato: {0}.",
+"Comiste: {0}."
+],
+"food.berry": [
+"frutas silvestres",
+"wild berries",
+"bacche selvatiche",
+"bayas silvestres"
+],
+"food.fish": [
+"peixe assado",
+"cooked fish",
+"pesce arrosto",
+"pescado asado"
+],
+"food.meat": [
+"carne assada",
+"cooked meat",
+"carne arrosto",
+"carne asada"
+],
+"msg.notHungry": [
+"Você não está com fome.",
+"You are not hungry.",
+"Non hai fame.",
+"No tienes hambre."
+],
+"msg.noFood": [
+"Sem comida. Colha frutas nos arbustos.",
+"No food. Pick berries from the bushes.",
+"Niente cibo. Raccogli bacche dai cespugli.",
+"Sin comida. Recoge bayas de los arbustos."
+],
+"msg.needCook": [
+"Peixe e carne precisam de fogo aceso para assar.",
+"Fish and meat need a lit fire to cook.",
+"Pesce e carne hanno bisogno di un fuoco acceso per cuocere.",
+"El pescado y la carne necesitan fuego encendido para asarse."
+],
+"msg.built": [
+"Construído: {0}!",
+"Built: {0}!",
+"Costruito: {0}!",
+"Construido: {0}!"
+],
+"msg.farPlot": [
+"Vá até o lote do abrigo (contorno azul) para construir.",
+"Go to the shelter plot (blue outline) to build.",
+"Vai al lotto del rifugio (contorno blu) per costruire.",
+"Ve al terreno del refugio (contorno azul) para construir."
+],
+"msg.missing": [
+"Faltam: {0}.",
+"Missing: {0}.",
+"Mancano: {0}.",
+"Faltan: {0}."
+],
+"msg.allBuilt": [
+"Abrigo completo! Mantenha a lareira acesa.",
+"Shelter complete! Keep the hearth burning.",
+"Rifugio completo! Tieni acceso il camino.",
+"¡Refugio completo! Mantén la chimenea encendida."
+],
+"msg.crafted": [
+"Novo: {0}.",
+"New: {0}.",
+"Nuovo: {0}.",
+"Nuevo: {0}."
+],
+"msg.night": [
+"A noite chegou e a temperatura cai. Fique perto do fogo.",
+"Night has fallen and the temperature drops. Stay close to the fire.",
+"È scesa la notte e la temperatura cala. Resta vicino al fuoco.",
+"Llegó la noche y la temperatura baja. Quédate cerca del fuego."
+],
+"msg.wolves": [
+"Uivos na floresta… lobos chegando: {0}.",
+"Howling in the forest… wolves coming: {0}.",
+"Ululati nella foresta… arrivano lupi: {0}.",
+"Aullidos en el bosque… llegan lobos: {0}."
+],
+"msg.morning": [
+"Amanheceu: dia {0} de {1}.",
+"Dawn: day {0} of {1}.",
+"È l’alba: giorno {0} di {1}.",
+"Amanece: día {0} de {1}."
+],
+"msg.wolvesGone": [
+"Os lobos voltaram para a floresta.",
+"The wolves went back to the forest.",
+"I lupi sono tornati nella foresta.",
+"Los lobos volvieron al bosque."
+],
+"msg.blzTomorrow": [
+"Previsão: nevasca amanhã! Termine o abrigo.",
+"Forecast: blizzard tomorrow! Finish the shelter.",
+"Previsioni: bufera domani! Finisci il rifugio.",
+"Pronóstico: ¡ventisca mañana! Termina el refugio."
+],
+"msg.blzToday": [
+"A nevasca chegou! Sobreviva até o amanhecer.",
+"The blizzard is here! Survive until dawn.",
+"La bufera è arrivata! Sopravvivi fino all’alba.",
+"¡Llegó la ventisca! Sobrevive hasta el amanecer."
+],
+"msg.cold": [
+"Você está congelando! Vá para o fogo ou para o abrigo.",
+"You are freezing! Go to the fire or the shelter.",
+"Stai congelando! Vai al fuoco o al rifugio.",
+"¡Te estás congelando! Ve al fuego o al refugio."
+],
+"msg.hungry": [
+"Você está com fome. Coma (Q).",
+"You are hungry. Eat (Q).",
+"Hai fame. Mangia (Q).",
+"Tienes hambre. Come (Q)."
+],
+"msg.bitten": [
+"Um lobo mordeu você!",
+"A wolf bit you!",
+"Un lupo ti ha morso!",
+"¡Un lobo te mordió!"
+],
+"msg.hitWolf": [
+"Você acertou o lobo e ele recuou.",
+"You hit the wolf and it backed off.",
+"Hai colpito il lupo e si è ritirato.",
+"Golpeaste al lobo y retrocedió."
+],
+"msg.killWolf": [
+"Você venceu o lobo: +2 carne.",
+"You beat the wolf: +2 meat.",
+"Hai battuto il lupo: +2 carne.",
+"Venciste al lobo: +2 carne."
+],
+"msg.sleepNo": [
+"Para dormir: cama construída, dentro do abrigo, a partir do anoitecer.",
+"To sleep: a built bed, inside the shelter, from dusk on.",
+"Per dormire: letto costruito, dentro il rifugio, dal tramonto in poi.",
+"Para dormir: cama construida, dentro del refugio, desde el anochecer."
+],
+"msg.sleep": [
+"Você dormiu. O tempo passa seis vezes mais rápido.",
+"You fell asleep. Time runs six times faster.",
+"Ti sei addormentato. Il tempo scorre sei volte più veloce.",
+"Te dormiste. El tiempo pasa seis veces más rápido."
+],
+"msg.wake": [
+"Você acordou.",
+"You woke up.",
+"Ti sei svegliato.",
+"Te despertaste."
+],
+"msg.wakeCold": [
+"Você acordou com frio.",
+"You woke up cold.",
+"Ti sei svegliato per il freddo.",
+"Te despertaste con frío."
+],
+"msg.wakeHungry": [
+"Você acordou com fome.",
+"You woke up hungry.",
+"Ti sei svegliato per la fame.",
+"Te despertaste con hambre."
+],
+"msg.wakeWolf": [
+"Um lobo por perto acordou você!",
+"A wolf nearby woke you up!",
+"Un lupo vicino ti ha svegliato!",
+"¡Un lobo cerca te despertó!"
+],
+"msg.noPath": [
+"Não dá para chegar lá.",
+"You can't get there.",
+"Non ci si arriva.",
+"No se puede llegar allí."
+],
+"msg.nothing": [
+"Nada aqui. Chegue perto de um recurso ou toque nele.",
+"Nothing here. Walk up to a resource or tap it.",
+"Niente qui. Avvicinati a una risorsa o toccala.",
+"Nada aquí. Acércate a un recurso o tócalo."
+],
+"msg.stakes": [
+"Estacas fincadas: nenhum lobo esta noite.",
+"Stakes set: no wolves tonight.",
+"Paletti piantati: niente lupi stanotte.",
+"Estacas clavadas: ningún lobo esta noche."
+],
+"msg.fur": [
+"Casaco de pele: você perde calor 30% mais devagar.",
+"Fur coat: you lose warmth 30% more slowly.",
+"Cappotto di pelliccia: perdi calore il 30% più lentamente.",
+"Abrigo de piel: pierdes calor un 30% más despacio."
+],
+"msg.ignored": [
+"Você seguiu em frente.",
+"You moved on.",
+"Sei andato avanti.",
+"Seguiste adelante."
+],
+"goal.next": [
+"Próximo: {0}",
+"Next: {0}",
+"Prossimo: {0}",
+"Siguiente: {0}"
+],
+"goal.missing": [
+"faltam {0}",
+"need {0}",
+"mancano {0}",
+"faltan {0}"
+],
+"goal.ready": [
+"tudo pronto: vá ao lote e toque em Construir (B)",
+"all set: go to the plot and tap Build (B)",
+"tutto pronto: vai al lotto e tocca Costruisci (B)",
+"todo listo: ve al terreno y toca Construir (B)"
+],
+"goal.done": [
+"Abrigo completo. Mantenha a lareira acesa até o fim da nevasca.",
+"Shelter complete. Keep the hearth burning until the blizzard ends.",
+"Rifugio completo. Tieni acceso il camino fino alla fine della bufera.",
+"Refugio completo. Mantén la chimenea encendida hasta que pase la ventisca."
+],
+"goal.axe": [
+"Dica: com um machado (Fabricar) a madeira vem duas vezes mais rápido.",
+"Tip: with an axe (Craft) wood comes twice as fast.",
+"Consiglio: con un’ascia (Fabbrica) la legna arriva due volte più in fretta.",
+"Consejo: con un hacha (Fabricar) la madera sale el doble de rápido."
+],
+"goal.food": [
+"Fome alta: coma (Q) ou colha frutas.",
+"Very hungry: eat (Q) or pick berries.",
+"Molta fame: mangia (Q) o raccogli bacche.",
+"Mucha hambre: come (Q) o recoge bayas."
+],
+"goal.cold": [
+"Frio! Vá para perto do fogo.",
+"Cold! Go close to the fire.",
+"Freddo! Avvicinati al fuoco.",
+"¡Frío! Acércate al fuego."
+],
+"goal.fire": [
+"O fogo está fraco: ponha lenha (F).",
+"The fire is low: add wood (F).",
+"Il fuoco è debole: aggiungi legna (F).",
+"El fuego está bajo: echa leña (F)."
+],
+"start.ad": [
+"Inspirado nos anúncios de jogos de sobrevivência, só que este dá para jogar de verdade.",
+"Inspired by survival game ads, except this one you can actually play.",
+"Ispirato alle pubblicità dei giochi di sopravvivenza, solo che a questo si può giocare davvero.",
+"Inspirado en los anuncios de juegos de supervivencia, solo que a este se puede jugar de verdad."
+],
+"start.pitch": [
+"A nevasca chega no último dia. Junte madeira, pedra e fibra, levante o abrigo peça por peça e mantenha o fogo aceso para ver o amanhecer.",
+"The blizzard arrives on the last day. Gather wood, stone and fiber, build the shelter piece by piece and keep the fire burning to see the dawn.",
+"La bufera arriva l’ultimo giorno. Raccogli legna, pietra e fibra, costruisci il rifugio pezzo per pezzo e tieni acceso il fuoco per vedere l’alba.",
+"La ventisca llega el último día. Reúne madera, piedra y fibra, levanta el refugio pieza a pieza y mantén el fuego encendido para ver el amanecer."
+],
+"start.len": [
+"Duração",
+"Length",
+"Durata",
+"Duración"
+],
+"mode.3": [
+"Curta · 3 dias",
+"Short · 3 days",
+"Breve · 3 giorni",
+"Corta · 3 días"
+],
+"mode.5": [
+"Normal · 5 dias",
+"Normal · 5 days",
+"Normale · 5 giorni",
+"Normal · 5 días"
+],
+"mode.7": [
+"Longa · 7 dias",
+"Long · 7 days",
+"Lunga · 7 giorni",
+"Larga · 7 días"
+],
+"start.seed": [
+"Semente",
+"Seed",
+"Seme",
+"Semilla"
+],
+"start.rand": [
+"Sortear",
+"Random",
+"Casuale",
+"Sortear"
+],
+"start.speed": [
+"Velocidade",
+"Speed",
+"Velocità",
+"Velocidad"
+],
+"start.guide": [
+"Mostrar seta de guia",
+"Show guide arrow",
+"Mostra la freccia guida",
+"Mostrar flecha guía"
+],
+"start.play": [
+"Jogar",
+"Play",
+"Gioca",
+"Jugar"
+],
+"start.cont": [
+"Continuar partida salva (dia {0} de {1})",
+"Continue saved game (day {0} of {1})",
+"Continua la partita salvata (giorno {0} di {1})",
+"Continuar partida guardada (día {0} de {1})"
+],
+"start.rec": [
+"Partidas: {0} · vitórias em 3, 5 e 7 dias: {1}, {2} e {3}",
+"Games: {0} · wins in 3, 5 and 7 days: {1}, {2} and {3}",
+"Partite: {0} · vittorie in 3, 5 e 7 giorni: {1}, {2} e {3}",
+"Partidas: {0} · victorias en 3, 5 y 7 días: {1}, {2} y {3}"
+],
+"start.keys": [
+"Teclado: WASD ou setas andam, E interage, Q come, F põe lenha, B constrói, C fabrica, Z dorme, Esc pausa. Mouse ou toque: toque no chão para andar e num recurso para colher.",
+"Keyboard: WASD or arrows to walk, E interacts, Q eats, F adds wood, B builds, C crafts, Z sleeps, Esc pauses. Mouse or touch: tap the ground to walk and a resource to gather it.",
+"Tastiera: WASD o frecce per camminare, E interagisce, Q mangia, F aggiunge legna, B costruisce, C fabbrica, Z dorme, Esc mette in pausa. Mouse o tocco: tocca il terreno per camminare e una risorsa per raccoglierla.",
+"Teclado: WASD o flechas para andar, E interactúa, Q come, F echa leña, B construye, C fabrica, Z duerme, Esc pausa. Ratón o toque: toca el suelo para andar y un recurso para recogerlo."
+],
+"seed.bad": [
+"Semente inválida: use um número de 0 a 999999.",
+"Invalid seed: use a number from 0 to 999999.",
+"Seme non valido: usa un numero da 0 a 999999.",
+"Semilla no válida: usa un número de 0 a 999999."
+],
+"pause.h": [
+"Pausado",
+"Paused",
+"In pausa",
+"En pausa"
+],
+"pause.info": [
+"Semente {0} · {1} dias · dia {2}",
+"Seed {0} · {1} days · day {2}",
+"Seme {0} · {1} giorni · giorno {2}",
+"Semilla {0} · {1} días · día {2}"
+],
+"pause.resume": [
+"Continuar",
+"Resume",
+"Riprendi",
+"Continuar"
+],
+"pause.restart": [
+"Recomeçar com a mesma semente",
+"Restart with the same seed",
+"Ricomincia con lo stesso seme",
+"Reiniciar con la misma semilla"
+],
+"pause.menu": [
+"Menu inicial",
+"Main menu",
+"Menu iniziale",
+"Menú inicial"
+],
+"confirm.restart": [
+"Recomeçar? O progresso desta partida será perdido.",
+"Restart? Progress in this game will be lost.",
+"Ricominciare? I progressi di questa partita andranno persi.",
+"¿Reiniciar? Se perderá el progreso de esta partida."
+],
+"end.win": [
+"Você sobreviveu à nevasca!",
+"You survived the blizzard!",
+"Sei sopravvissuto alla bufera!",
+"¡Sobreviviste a la ventisca!"
+],
+"end.lose": [
+"Fim de jogo",
+"Game over",
+"Partita finita",
+"Fin de la partida"
+],
+"cause.cold": [
+"Você morreu de frio.",
+"You froze to death.",
+"Sei morto di freddo.",
+"Moriste de frío."
+],
+"cause.hunger": [
+"Você morreu de fome.",
+"You starved.",
+"Sei morto di fame.",
+"Moriste de hambre."
+],
+"cause.wolf": [
+"Os lobos pegaram você.",
+"The wolves got you.",
+"I lupi ti hanno preso.",
+"Los lobos te atraparon."
+],
+"end.winText": [
+"O sol nasceu e a tempestade passou.",
+"The sun rose and the storm is over.",
+"Il sole è sorto e la tempesta è passata.",
+"Salió el sol y la tormenta pasó."
+],
+"end.stats": [
+"Dia {0} de {1} · abrigo {2}/7 · {3} lobo(s) vencido(s) · {4} madeira(s) coletada(s)",
+"Day {0} of {1} · shelter {2}/7 · {3} wolf/wolves beaten · {4} wood gathered",
+"Giorno {0} di {1} · rifugio {2}/7 · {3} lupo/i battuto/i · {4} legna raccolta",
+"Día {0} de {1} · refugio {2}/7 · {3} lobo(s) vencido(s) · {4} madera(s) recogida(s)"
+],
+"end.seed": [
+"Semente {0}: a mesma semente gera o mesmo mapa, o mesmo clima e os mesmos acontecimentos.",
+"Seed {0}: the same seed gives the same map, weather and events.",
+"Seme {0}: lo stesso seme dà la stessa mappa, lo stesso clima e gli stessi eventi.",
+"Semilla {0}: la misma semilla da el mismo mapa, el mismo clima y los mismos sucesos."
+],
+"end.same": [
+"Mesma semente",
+"Same seed",
+"Stesso seme",
+"Misma semilla"
+],
+"end.new": [
+"Nova partida",
+"New game",
+"Nuova partita",
+"Nueva partida"
+],
+"help.h": [
+"Como jogar",
+"How to play",
+"Come si gioca",
+"Cómo jugar"
+],
+"help.r1": [
+"Sobreviva até o amanhecer depois da nevasca do último dia. Vida zero é fim de jogo.",
+"Survive until dawn after the blizzard on the last day. Zero health ends the game.",
+"Sopravvivi fino all’alba dopo la bufera dell’ultimo giorno. Salute a zero è la fine.",
+"Sobrevive hasta el amanecer tras la ventisca del último día. Salud cero es el fin."
+],
+"help.r2": [
+"O calor cai no frio e sobe perto do fogo ou dentro do abrigo. Sem calor, você perde vida.",
+"Warmth drops in the cold and rises near the fire or inside the shelter. With no warmth, you lose health.",
+"Il calore cala al freddo e sale vicino al fuoco o dentro il rifugio. Senza calore perdi salute.",
+"El calor baja con el frío y sube cerca del fuego o dentro del refugio. Sin calor, pierdes salud."
+],
+"help.r3": [
+"A barra de fome esvazia com o tempo. Frutas se comem cruas; peixe e carne precisam de fogo aceso.",
+"The hunger bar empties over time. Berries are eaten raw; fish and meat need a lit fire.",
+"La barra della fame si svuota col tempo. Le bacche si mangiano crude; pesce e carne vogliono un fuoco acceso.",
+"La barra de hambre se vacía con el tiempo. Las bayas se comen crudas; el pescado y la carne necesitan fuego encendido."
+],
+"help.r4": [
+"Colha madeira, pedra e fibra. Árvores, arbustos e capim voltam a crescer depois de alguns dias.",
+"Gather wood, stone and fiber. Trees, bushes and grass grow back after a few days.",
+"Raccogli legna, pietra e fibra. Alberi, cespugli ed erba ricrescono dopo qualche giorno.",
+"Recoge madera, piedra y fibra. Los árboles, arbustos y la hierba vuelven a crecer tras unos días."
+],
+"help.r5": [
+"Construa no lote, em ordem: fogueira, piso, paredes, telhado, porta, cama e lareira.",
+"Build on the plot, in order: campfire, floor, walls, roof, door, bed and hearth.",
+"Costruisci nel lotto, in ordine: falò, pavimento, pareti, tetto, porta, letto e camino.",
+"Construye en el terreno, en orden: fogata, suelo, paredes, tejado, puerta, cama y chimenea."
+],
+"help.r6": [
+"O fogo gasta lenha: ponha madeira antes que apague. À noite, lobos rondam; o fogo e a porta os mantêm longe.",
+"The fire burns wood: add more before it goes out. At night wolves prowl; the fire and the door keep them away.",
+"Il fuoco consuma legna: aggiungine prima che si spenga. Di notte i lupi si aggirano; il fuoco e la porta li tengono lontani.",
+"El fuego gasta leña: echa más antes de que se apague. De noche rondan lobos; el fuego y la puerta los mantienen lejos."
+],
+"help.r7": [
+"Toda manhã acontece algo com duas escolhas. A mesma semente gera o mesmo mapa, o mesmo clima e os mesmos acontecimentos.",
+"Every morning something happens with two choices. The same seed gives the same map, weather and events.",
+"Ogni mattina succede qualcosa con due scelte. Lo stesso seme dà la stessa mappa, lo stesso clima e gli stessi eventi.",
+"Cada mañana pasa algo con dos opciones. La misma semilla da el mismo mapa, el mismo clima y los mismos sucesos."
+],
+"help.credit": [
+"Jogo de Giovani Perotto Mesquita. Roda inteiro neste arquivo, sem internet; a partida fica salva neste navegador.",
+"Game by Giovani Perotto Mesquita. It runs entirely from this file, offline; the game is saved in this browser.",
+"Gioco di Giovani Perotto Mesquita. Funziona tutto da questo file, senza internet; la partita resta salvata in questo browser.",
+"Juego de Giovani Perotto Mesquita. Funciona entero desde este archivo, sin internet; la partida queda guardada en este navegador."
+],
+"ev.morning": [
+"Manhã do dia {0}",
+"Morning of day {0}",
+"Mattina del giorno {0}",
+"Mañana del día {0}"
+],
+"ev.need": [
+"Faltam materiais para esta escolha.",
+"Not enough materials for this choice.",
+"Mancano materiali per questa scelta.",
+"Faltan materiales para esta opción."
+],
+"ev.sled.t": [
+"Trenó abandonado",
+"Abandoned sled",
+"Slitta abbandonata",
+"Trineo abandonado"
+],
+"ev.sled.d": [
+"Meio enterrado na neve, um trenó velho. Dá para aproveitar uma coisa só.",
+"Half buried in the snow, an old sled. You can only salvage one thing.",
+"Mezza sepolta nella neve, una vecchia slitta. Puoi recuperare una cosa sola.",
+"Medio enterrado en la nieve, un trineo viejo. Solo puedes aprovechar una cosa."
+],
+"ev.sled.a": [
+"Desmontar as tábuas (+6 madeira)",
+"Take the planks (+6 wood)",
+"Smonta le assi (+6 legna)",
+"Desarmar las tablas (+6 madera)"
+],
+"ev.sled.b": [
+"Pegar o casaco de pele (perde calor 30% mais devagar)",
+"Take the fur coat (lose warmth 30% more slowly)",
+"Prendi il cappotto di pelliccia (perdi calore il 30% più lentamente)",
+"Tomar el abrigo de piel (pierdes calor un 30% más despacio)"
+],
+"ev.sled.b2": [
+"Pegar as cordas (+4 fibra)",
+"Take the ropes (+4 fiber)",
+"Prendi le corde (+4 fibra)",
+"Tomar las cuerdas (+4 fibra)"
+],
+"ev.pack.t": [
+"Mochila perdida",
+"Lost backpack",
+"Zaino perduto",
+"Mochila perdida"
+],
+"ev.pack.d": [
+"Uma mochila presa num galho alto. A alça arrebenta e só um bolso se salva.",
+"A backpack caught on a high branch. The strap snaps and only one pocket is saved.",
+"Uno zaino impigliato su un ramo alto. La cinghia si rompe e si salva una sola tasca.",
+"Una mochila enganchada en una rama alta. La correa se rompe y solo se salva un bolsillo."
+],
+"ev.pack.a": [
+"Bolso de comida (+5 frutas)",
+"Food pocket (+5 berries)",
+"Tasca del cibo (+5 bacche)",
+"Bolsillo de comida (+5 bayas)"
+],
+"ev.pack.b": [
+"Bolso de cordas (+6 fibra)",
+"Rope pocket (+6 fiber)",
+"Tasca delle corde (+6 fibra)",
+"Bolsillo de cuerdas (+6 fibra)"
+],
+"ev.storm.t": [
+"Pinheiro caído",
+"Fallen pine",
+"Pino caduto",
+"Pino caído"
+],
+"ev.storm.d": [
+"O vento da noite derrubou um pinheiro e soltou pedras da encosta. Só dá tempo de aproveitar um.",
+"The night wind knocked down a pine and loosened stones from the slope. There is only time to use one.",
+"Il vento della notte ha abbattuto un pino e staccato pietre dal pendio. C’è tempo solo per uno.",
+"El viento de la noche tumbó un pino y soltó piedras de la ladera. Solo hay tiempo para uno."
+],
+"ev.storm.a": [
+"Rachar o tronco (+8 madeira)",
+"Split the trunk (+8 wood)",
+"Spacca il tronco (+8 legna)",
+"Partir el tronco (+8 madera)"
+],
+"ev.storm.b": [
+"Juntar as pedras (+5 pedra)",
+"Collect the stones (+5 stone)",
+"Raccogli le pietre (+5 pietra)",
+"Juntar las piedras (+5 piedra)"
+],
+"ev.tracks.t": [
+"Pegadas de lobo",
+"Wolf tracks",
+"Impronte di lupo",
+"Huellas de lobo"
+],
+"ev.tracks.d": [
+"Pegadas frescas rodeiam o acampamento. Esta noite eles voltam.",
+"Fresh tracks circle the camp. Tonight they will be back.",
+"Impronte fresche circondano l’accampamento. Stanotte torneranno.",
+"Huellas frescas rodean el campamento. Esta noche volverán."
+],
+"ev.tracks.a": [
+"Fincar estacas (−4 madeira): nenhum lobo esta noite",
+"Set stakes (−4 wood): no wolves tonight",
+"Pianta paletti (−4 legna): niente lupi stanotte",
+"Clavar estacas (−4 madera): ningún lobo esta noche"
+],
+"ev.tracks.b": [
+"Ignorar e guardar a madeira",
+"Ignore them and keep the wood",
+"Ignorale e tieni la legna",
+"Ignorarlas y guardar la madera"
+],
+"ev.cabin.t": [
+"Ruína de cabana",
+"Cabin ruins",
+"Rovine di una baita",
+"Ruinas de una cabaña"
+],
+"ev.cabin.d": [
+"Restos de uma cabana antiga. Ainda há coisas úteis, mas só dá tempo de revirar um canto.",
+"The remains of an old cabin. There are still useful things, but only time to search one corner.",
+"I resti di una vecchia baita. Ci sono ancora cose utili, ma c’è tempo per frugare un solo angolo.",
+"Restos de una cabaña antigua. Aún hay cosas útiles, pero solo da tiempo a revisar un rincón."
+],
+"ev.cabin.a": [
+"Recolher material (+4 madeira, +4 pedra)",
+"Gather material (+4 wood, +4 stone)",
+"Raccogli materiale (+4 legna, +4 pietra)",
+"Recoger material (+4 madera, +4 piedra)"
+],
+"ev.cabin.b": [
+"Procurar ferramentas: {0}",
+"Look for tools: {0}",
+"Cerca attrezzi: {0}",
+"Buscar herramientas: {0}"
+],
+"ev.cabin.none": [
+"+4 madeira",
+"+4 wood",
+"+4 legna",
+"+4 madera"
+],
+"ev.hare.t": [
+"Trilha de lebre",
+"Hare trail",
+"Pista di lepre",
+"Rastro de liebre"
+],
+"ev.hare.d": [
+"Uma trilha de lebre passa perto dos arbustos.",
+"A hare trail passes close to the bushes.",
+"Una pista di lepre passa vicino ai cespugli.",
+"Un rastro de liebre pasa cerca de los arbustos."
+],
+"ev.hare.a": [
+"Armar um laço (−2 fibra, +2 carne)",
+"Set a snare (−2 fiber, +2 meat)",
+"Prepara un laccio (−2 fibra, +2 carne)",
+"Poner un lazo (−2 fibra, +2 carne)"
+],
+"ev.hare.b": [
+"Colher os arbustos (+3 frutas)",
+"Pick the bushes (+3 berries)",
+"Raccogli dai cespugli (+3 bacche)",
+"Recoger los arbustos (+3 bayas)"
+]
+};
+let LANG = 'pt';
+function t(k, ...a) { const e = I18N[k]; let s = e ? e[LANGS.indexOf(LANG)] : k; a.forEach((v, i) => { s = s.split('{' + i + '}').join(String(v)); }); return s; }
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('abrigo.' + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('abrigo.' + k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } },
+  del(k) { try { localStorage.removeItem('abrigo.' + k); } catch (e) { /* sem armazenamento */ } }
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ===================== Regras e números do jogo ===================== */
+const W = 56, H = 40;            // mapa em casas
+const DAY = 150, NIGHT = 100;    // segundos de jogo por dia; a noite começa em 100
+const DT = 0.05;                 // passo fixo da simulação
+const PX = 26, PY = 17;          // canto do interior do abrigo (4 x 3 casas)
+const RING = { x0: PX - 1, y0: PY - 1, x1: PX + 4, y1: PY + 3 };
+const DOOR = { x: PX + 1, y: PY + 3 }, FIRE = { x: PX + 1, y: PY + 5 }, HEARTH = { x: PX, y: PY }, BED = [{ x: PX + 2, y: PY }, { x: PX + 3, y: PY }];
+const SPAWN = { x: PX + 1.5, y: PY + 6.5 };
+const O = { NONE: 0, TREE: 1, STUMP: 2, BUSH: 3, BUSHE: 4, GRASS: 5, STONE: 6, BOULDER: 7, WATER: 8 };
+const SOLID_OBJ = new Set([O.TREE, O.BUSH, O.BUSHE, O.BOULDER, O.WATER]);
+const STAGES = [
+  { id: 'fire', cost: { wood: 4, stone: 3 } },
+  { id: 'floor', cost: { wood: 10 }, ins: 3 },
+  { id: 'walls', cost: { wood: 18, fiber: 8 }, ins: 10 },
+  { id: 'roof', cost: { wood: 14, fiber: 10 }, ins: 9 },
+  { id: 'door', cost: { wood: 6, fiber: 4 }, ins: 6 },
+  { id: 'bed', cost: { wood: 4, fiber: 8 } },
+  { id: 'hearth', cost: { stone: 10, wood: 4 } }
+];
+// na partida curta (3 dias) o abrigo custa 60%
+STAGES.forEach((st) => { const base = st.cost; Object.defineProperty(st, 'cost', { get() { const f = S && S.days === 3 ? 0.6 : 1; return Object.fromEntries(Object.entries(base).map(([r, n]) => [r, Math.ceil(n * f)])); } }); });
+const TOOLS = [
+  { id: 'axe', cost: { wood: 3, stone: 2, fiber: 2 } },
+  { id: 'pick', cost: { wood: 3, stone: 3, fiber: 2 } },
+  { id: 'rod', cost: { wood: 2, fiber: 4 } },
+  { id: 'cloak', cost: { fiber: 8 } }
+];
+const BLIZZARD = { 3: -12, 5: -18, 7: -22 };     // temperatura de dia na nevasca, por duração
+const WEATHER_T = { clear: 0, cloudy: -4, snow: -9 };
+const RES = ['wood', 'stone', 'fiber', 'berry', 'fish', 'meat'];
+const EVENTS = ['sled', 'pack', 'storm', 'tracks', 'cabin', 'hare'];
+const FUEL_WOOD = 40, FUEL_MAX = 300;
+const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/* ===================== Sorteio com semente ===================== */
+function hashStr(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+let S = null;   // estado da partida (salvo no navegador)
+function rand() { S.r = (S.r + 0x6D2B79F5) >>> 0; let x = S.r; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }
+const ri = (n) => Math.floor(rand() * n);
+const hv = (i, k = 1) => ((Math.imul(i + 1, 2654435761 + k * 40503) >>> 0) / 4294967296);   // variação visual fixa por casa
+
+/* ===================== Mapa ===================== */
+const idx = (x, y) => y * W + x;
+const inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const isBorder = (x, y) => x === 0 || y === 0 || x === W - 1 || y === H - 1;
+const isRing = (x, y) => x >= RING.x0 && x <= RING.x1 && y >= RING.y0 && y <= RING.y1 && (x === RING.x0 || x === RING.x1 || y === RING.y0 || y === RING.y1);
+const isInterior = (x, y) => x >= PX && x < PX + 4 && y >= PY && y < PY + 3;
+
+function genMap(seed) {
+  const R = rng(hashStr('map|' + seed)), m = new Array(W * H).fill(0);
+  function noise(sc) {
+    const gw = Math.ceil(W / sc) + 2, gh = Math.ceil(H / sc) + 2, g = [];
+    for (let i = 0; i < gw * gh; i++) g.push(R());
+    return (x, y) => {
+      const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), v = (a, b) => g[b * gw + a];
+      return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
+    };
+  }
+  const nf = noise(7), nr = noise(6), nw = noise(10);
+  const CX = PX + 2, CY = PY + 3, dC = (x, y) => Math.hypot(x + 0.5 - CX, y + 0.5 - CY);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y), d = dC(x, y);
+    if (isBorder(x, y)) { m[i] = O.TREE; continue; }
+    if (d < 8) { if (d > 5.5 && R() < 0.06) m[i] = O.GRASS; continue; }
+    if (nw(x, y) > 0.7 && d > 12) { m[i] = O.WATER; continue; }
+    const f = nf(x, y), r = nr(x, y), u = R(), pt = clamp((f - 0.36) * 1.7, 0, 0.72);
+    if (u < pt) m[i] = O.TREE;
+    else if (r > 0.62 && u < pt + 0.1) m[i] = O.BOULDER;
+    else if (r > 0.5 && u < pt + 0.16) m[i] = O.STONE;
+    else { const v = R(); if (v < 0.03) m[i] = O.BUSH; else if (v < 0.08) m[i] = O.GRASS; else if (v < 0.092) m[i] = O.STONE; }
+  }
+  const count = (o) => m.reduce((n, v, i) => n + (v === o && !isBorder(i % W, (i / W) | 0) ? 1 : 0), 0);
+  if (count(O.WATER) < 10) {   // garante um lago
+    let cx = 0, cy = 0;
+    for (let k = 0; k < 500; k++) { cx = 5 + Math.floor(R() * (W - 10)); cy = 4 + Math.floor(R() * (H - 8)); if (dC(cx, cy) > 14) break; }
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if ((dx / 3.3) ** 2 + (dy / 2.3) ** 2 <= 1) m[idx(cx + dx, cy + dy)] = O.WATER;
+  }
+  function addSome(o, min, dmin, dmax) {
+    let n = 0;
+    for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (m[i] === o && !isBorder(x, y) && dC(x, y) >= dmin && dC(x, y) < dmax) n++; }
+    for (let k = 0; k < 6000 && n < min; k++) {
+      const x = 1 + Math.floor(R() * (W - 2)), y = 1 + Math.floor(R() * (H - 2)), d = dC(x, y);
+      if (m[idx(x, y)] === O.NONE && d >= dmin && d < dmax) { m[idx(x, y)] = o; n++; }
+    }
+  }
+  addSome(O.TREE, 8, 8, 13); addSome(O.STONE, 5, 8, 14); addSome(O.GRASS, 5, 8, 14); addSome(O.BUSH, 3, 8, 14);
+  addSome(O.TREE, 90, 8, 99); addSome(O.STONE, 28, 8, 99); addSome(O.GRASS, 45, 8, 99); addSome(O.BUSH, 16, 8, 99); addSome(O.BOULDER, 9, 10, 99);
+  // todo chão livre precisa ser alcançável: abre passagem pelos obstáculos quando preciso
+  const pass = (i) => !SOLID_OBJ.has(m[i]);
+  const start = idx(Math.floor(SPAWN.x), Math.floor(SPAWN.y));
+  carve();
+  // abrir passagens pode ter tirado arbustos de perto: garante de novo e confere outra vez
+  // e garante recursos a poucos passos do lote, medidos pelo caminho a pé
+  const walk = new Int16Array(W * H).fill(-1), wq = [start]; walk[start] = 0;
+  for (let h = 0; h < wq.length; h++) { const c = wq[h], cx = c % W, cy = (c / W) | 0; for (const [dx, dy] of DIRS4) { const n = idx(cx + dx, cy + dy); if (!isBorder(cx + dx, cy + dy) && walk[n] < 0 && pass(n)) { walk[n] = walk[c] + 1; wq.push(n); } } }
+  const nearWalk = (i) => { const x = i % W, y = (i / W) | 0; let d = 1e9; for (const [dx, dy] of DIRS4) { const n = idx(x + dx, y + dy); if (walk[n] >= 0) d = Math.min(d, walk[n]); } return d; };
+  function addNear(o, min) {
+    let n = 0; for (let i = 0; i < W * H; i++) if (m[i] === o && nearWalk(i) <= 14) n++;
+    const cand = []; for (let i = 0; i < W * H; i++) if (m[i] === O.NONE && walk[i] >= 7 && walk[i] <= 14 && dC(i % W, (i / W) | 0) >= 8) cand.push(i);
+    while (n < min && cand.length) { const k = Math.floor(R() * cand.length), i = cand.splice(k, 1)[0]; m[i] = o; n++; }
+  }
+  addNear(O.BUSH, 5); addNear(O.STONE, 7); addNear(O.GRASS, 6); addNear(O.TREE, 10);
+  carve();
+  return m;
+  function carve() {
+  for (let guard = 0; guard < 500; guard++) {
+    const seen = new Uint8Array(W * H), q = [start]; seen[start] = 1;
+    while (q.length) { const c = q.pop(), cx = c % W, cy = (c / W) | 0; for (const [dx, dy] of DIRS4) { const n = idx(cx + dx, cy + dy); if (!isBorder(cx + dx, cy + dy) && !seen[n] && pass(n)) { seen[n] = 1; q.push(n); } } }
+    let u = -1;
+    for (let i = 0; i < W * H; i++) if (!isBorder(i % W, (i / W) | 0) && pass(i) && !seen[i]) { u = i; break; }
+    if (u < 0) break;
+    const prev = new Int32Array(W * H).fill(-2), qq = [u]; prev[u] = -1; let hit = -1;
+    for (let h = 0; h < qq.length; h++) {
+      const c = qq[h]; if (seen[c]) { hit = c; break; }
+      const cx = c % W, cy = (c / W) | 0;
+      for (const [dx, dy] of DIRS4) { const nx = cx + dx, ny = cy + dy, n = idx(nx, ny); if (!isBorder(nx, ny) && prev[n] === -2) { prev[n] = c; qq.push(n); } }
+    }
+    for (let c = hit; c >= 0; c = prev[c]) if (!pass(c)) m[c] = O.NONE;
+  }
+  }
+}
+
+/* ===================== Estado ===================== */
+function newState(seed, days) {
+  S = {
+    v: 1, seed, days, m: genMap(seed), time: 0, r: hashStr('sim|' + seed + '|' + days),
+    p: { x: SPAWN.x, y: SPAWN.y }, fx: 0, fy: -1, moving: 0, life: 100, warm: 100, food: 85,
+    inv: { wood: 0, stone: 0, fiber: 0, berry: 3, fish: 0, meat: 0 }, tools: {}, coat: 1, fur: 0,
+    b: 0, fuel: 0, bhp: {}, regrow: [], wolves: [], wid: 0, weather: [], evq: [], ev: null, noWolves: 0,
+    path: null, pend: null, act: null, stuck: 0, sleep: false, atk: 0, over: null, lastHurt: 'cold', warn: {},
+    st: { wood: 0, wolves: 0 }, inp: { x: 0, y: 0 }
+  };
+  for (let d = 1; d <= days; d++) {
+    let w = 'clear';
+    if (d === days) w = 'blizzard'; else if (d > 1) { const u = rand(); w = u < 0.35 ? 'clear' : u < 0.7 ? 'cloudy' : 'snow'; }
+    S.weather.push(w);
+  }
+  const q = EVENTS.slice();
+  for (let i = q.length - 1; i > 0; i--) { const j = ri(i + 1); [q[i], q[j]] = [q[j], q[i]]; }
+  S.evq = q;
+  msg('msg.start', days, Object.entries(STAGES[0].cost).map(([r, n]) => t('res.' + r) + ' ×' + n).join(', '));
+}
+const dayOf = (tm) => Math.floor(tm / DAY) + 1;
+const todOf = (tm) => tm % DAY;
+function weatherNow() { return S.weather[Math.min(dayOf(S.time), S.days) - 1]; }
+function nightFactor() {
+  const tod = todOf(S.time), d = dayOf(S.time);
+  if (tod >= NIGHT) return 1;
+  if (tod >= 88) return (tod - 88) / 12;
+  if (tod < 10 && d >= 2) return 1 - tod / 10;
+  return 0;
+}
+function outTemp() {
+  const w = weatherNow(), base = w === 'blizzard' ? BLIZZARD[S.days] : WEATHER_T[w];
+  return base - 10 * nightFactor();
+}
+function inside() { return isInterior(Math.floor(S.p.x), Math.floor(S.p.y)); }
+function fireLit() { return S.b >= 1 && S.fuel > 0; }
+function firePos() { return S.b >= 7 ? { x: HEARTH.x + 0.5, y: HEARTH.y + 0.5 } : { x: FIRE.x + 0.5, y: FIRE.y + 0.5 }; }
+function atFire() {   // perto do lugar do fogo, aceso ou não
+  if (S.b < 1) return false;
+  if (S.b >= 7) return inside();
+  const f = firePos(); return Math.hypot(S.p.x - f.x, S.p.y - f.y) < 2.4;
+}
+function nearFire() { return fireLit() && atFire(); }
+function insulation() { let n = 0; for (let i = 1; i < Math.min(S.b, 5); i++) n += STAGES[i].ins || 0; return n; }
+function feltTemp() {
+  let T = outTemp();
+  const ins = inside();
+  if (weatherNow() === 'blizzard' && !(ins && S.b >= 3)) T -= 5;   // vento
+  if (ins) { T += insulation(); if (S.b >= 7 && S.fuel > 0) T += 20; }
+  if (S.b >= 1 && S.b < 7 && S.fuel > 0 && !(ins && S.b >= 3)) {
+    const f = firePos(), d = Math.hypot(S.p.x - f.x, S.p.y - f.y);
+    T += 22 * clamp((3.6 - d) / 2.2, 0, 1);
+  }
+  return T;
+}
+
+/* ===================== Colisão e caminhos ===================== */
+function solidAt(x, y, wolf) {
+  if (!inMap(x, y)) return true;
+  if (SOLID_OBJ.has(S.m[idx(x, y)])) return true;
+  if (S.b >= 3 && isRing(x, y)) { if (x === DOOR.x && y === DOOR.y) return !!wolf && S.b >= 5; return true; }
+  if (S.b >= 1 && S.b < 7 && x === FIRE.x && y === FIRE.y) return true;
+  if (S.b >= 7 && x === HEARTH.x && y === HEARTH.y) return true;
+  if (S.b >= 6 && y === BED[0].y && (x === BED[0].x || x === BED[1].x)) return true;
+  return false;
+}
+function blocked(x, y, r, wolf) {
+  const x0 = Math.floor(x - r), x1 = Math.floor(x + r), y0 = Math.floor(y - r), y1 = Math.floor(y + r);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (solidAt(tx, ty, wolf)) return true;
+  return false;
+}
+function moveEnt(e, dx, dy, r, wolf) {
+  let moved = false;
+  if (dx) { const nx = e.x + dx; if (!blocked(nx, e.y, r, wolf)) { e.x = nx; moved = true; } }
+  if (dy) { const ny = e.y + dy; if (!blocked(e.x, ny, r, wolf)) { e.y = ny; moved = true; } }
+  return moved;
+}
+function unstick(e, r, wolf) {
+  if (!blocked(e.x, e.y, r, wolf)) return;
+  const sx = Math.floor(e.x), sy = Math.floor(e.y);
+  for (let rad = 1; rad < 8; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+    const x = sx + dx, y = sy + dy;
+    if (inMap(x, y) && !solidAt(x, y, wolf)) { e.x = x + 0.5; e.y = y + 0.5; return; }
+  }
+}
+function bfs(sx, sy, pass) {
+  const dist = new Int16Array(W * H).fill(-1), prev = new Int32Array(W * H).fill(-1), q = new Int32Array(W * H);
+  let h = 0, tl = 0; const s = idx(sx, sy); dist[s] = 0; q[tl++] = s;
+  while (h < tl) {
+    const c = q[h++], cx = c % W, cy = (c / W) | 0;
+    for (const [dx, dy] of DIRS8) {
+      const nx = cx + dx, ny = cy + dy; if (!inMap(nx, ny)) continue;
+      const n = idx(nx, ny); if (dist[n] >= 0 || !pass(nx, ny)) continue;
+      if (dx && dy && (!pass(cx + dx, cy) || !pass(cx, cy + dy))) continue;
+      dist[n] = dist[c] + 1; prev[n] = c; q[tl++] = n;
+    }
+  }
+  return { dist, prev };
+}
+function planPath(tx, ty, interact) {
+  const sx = Math.floor(S.p.x), sy = Math.floor(S.p.y), pass = (x, y) => !solidAt(x, y, false);
+  const { dist, prev } = bfs(sx, sy, pass);
+  let goal = -1, best = 1e9;
+  const consider = (x, y, extra) => { if (!inMap(x, y) || !pass(x, y)) return; const d = dist[idx(x, y)]; if (d >= 0 && d + extra < best) { best = d + extra; goal = idx(x, y); } };
+  if (interact) { consider(tx, ty, 0); for (const [dx, dy] of DIRS8) consider(tx + dx, ty + dy, dx && dy ? 0.4 : 0); }
+  else { consider(tx, ty, 0); if (goal < 0) for (let r = 1; r <= 2 && goal < 0; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) consider(tx + dx, ty + dy, Math.hypot(dx, dy)); }
+  if (goal < 0) return false;
+  const list = [];
+  for (let c = goal; c >= 0 && c !== idx(sx, sy); c = prev[c]) list.push([c % W, (c / W) | 0]);
+  list.reverse();
+  S.act = null; S.stuck = 0;
+  S.pend = interact ? { x: tx, y: ty } : null;
+  if (!list.length) { S.path = null; arrive(); return true; }
+  S.path = list;
+  return true;
+}
+
+/* ===================== Alvos de interação ===================== */
+function tileTarget(x, y) {
+  if (!inMap(x, y)) return null;
+  const o = S.m[idx(x, y)];
+  if (o === O.TREE && !isBorder(x, y)) return 'tree';
+  if (o === O.BUSH) return 'bush';
+  if (o === O.GRASS) return 'grass';
+  if (o === O.STONE) return 'stone';
+  if (o === O.BOULDER) return 'boulder';
+  if (o === O.WATER) return 'water';
+  if (S.b >= 1 && S.b < 7 && x === FIRE.x && y === FIRE.y) return 'fire';
+  if (S.b >= 7 && x === HEARTH.x && y === HEARTH.y) return 'fire';
+  if (S.b >= 6 && y === BED[0].y && (x === BED[0].x || x === BED[1].x)) return 'bed';
+  return null;
+}
+function rectDist(px, py, x, y) { const dx = Math.max(x - px, 0, px - (x + 1)), dy = Math.max(y - py, 0, py - (y + 1)); return Math.hypot(dx, dy); }
+function nearPlot(margin) { const dx = Math.max(RING.x0 - S.p.x, 0, S.p.x - (RING.x1 + 1)), dy = Math.max(RING.y0 - S.p.y, 0, S.p.y - (FIRE.y + 1)); return Math.hypot(dx, dy) <= margin; }
+function focusList() {
+  const p = S.p, out = [];
+  if (S.sleep) return [{ k: 'wake', s: 0 }];
+  for (const w of S.wolves) { const d = Math.hypot(w.x - p.x, w.y - p.y); if (d < 1.6) out.push({ k: 'wolf', w, s: d - 2 }); }
+  const bx = Math.floor(p.x), by = Math.floor(p.y);
+  for (let y = by - 2; y <= by + 2; y++) for (let x = bx - 2; x <= bx + 2; x++) {
+    const k = tileTarget(x, y); if (!k) continue;
+    const d = rectDist(p.x, p.y, x, y); if (d > 0.8) continue;
+    const vx = x + 0.5 - p.x, vy = y + 0.5 - p.y, L = Math.hypot(vx, vy) || 1;
+    out.push({ k, x, y, s: d - 0.35 * ((vx * S.fx + vy * S.fy) / L) });
+  }
+  out.sort((a, b) => a.s - b.s);
+  if (!out.length && S.b < STAGES.length && nearPlot(1.2)) out.push({ k: 'plot', s: 9 });
+  return out;
+}
+function afford(cost) { return Object.entries(cost).every(([r, n]) => S.inv[r] >= n); }
+function missingText(cost) { return Object.entries(cost).filter(([r, n]) => S.inv[r] < n).map(([r, n]) => t('res.' + r) + ' ×' + (n - S.inv[r])).join(', '); }
+
+/* ===================== Ações ===================== */
+const MSGQ = [], FX = [];
+function msg(k, ...a) { MSGQ.push({ k, a, warn: /cold|hungry|bitten|fireOut|wolves|blzToday|blzTomorrow|wakeWolf/.test(k) }); }
+function fxText(x, y, text, color) { FX.push({ x, y, text, color: color || '#FFFFFF', t: 0 }); }
+function gain(r, n) { S.inv[r] += n; if (r === 'wood') S.st.wood += n; fxText(S.p.x, S.p.y - 1, '+' + n + ' ' + t('res.' + r), '#FFF1C9'); msg('msg.got', n, t('res.' + r)); bump(r); }
+function face(x, y) { const vx = x + 0.5 - S.p.x, vy = y + 0.5 - S.p.y, L = Math.hypot(vx, vy); if (L > 0.01) { S.fx = vx / L; S.fy = vy / L; } }
+
+function doTarget(tg) {
+  if (!tg) { msg('msg.nothing'); return; }
+  if (tg.x != null) face(tg.x, tg.y);
+  switch (tg.k) {
+    case 'tree': startAct(tg, S.tools.axe ? 1.5 : 3.0); break;
+    case 'bush': startAct(tg, 1.1); break;
+    case 'grass': startAct(tg, 0.9); break;
+    case 'stone': startAct(tg, 1.4); break;
+    case 'boulder': if (!S.tools.pick) msg('msg.needPick'); else startAct(tg, 2.2); break;
+    case 'water': if (!S.tools.rod) msg('msg.needRod'); else startAct(tg, 3.5); break;
+    case 'fire': addWood(); break;
+    case 'bed': case 'wake': toggleSleep(); break;
+    case 'plot': if (S.b < STAGES.length && afford(STAGES[S.b].cost)) buildNext(); else openPanel('oBuild'); break;
+    case 'wolf': hitWolf(tg.w); break;
+  }
+}
+function startAct(tg, dur) { if (S.act && S.act.k === tg.k && S.act.x === tg.x && S.act.y === tg.y) return; S.act = { k: tg.k, x: tg.x, y: tg.y, t: 0, dur }; }   // repetir o clique não recomeça
+function finishAct() {
+  const a = S.act; S.act = null;
+  const i = idx(a.x, a.y), o = S.m[i];
+  if (tileTarget(a.x, a.y) !== a.k) return;
+  if (a.k === 'tree' && o === O.TREE) { gain('wood', S.tools.axe ? 2 + ri(2) : 1 + ri(2)); S.m[i] = O.STUMP; S.regrow.push({ i, o: O.TREE, at: S.time + 3 * DAY }); }
+  else if (a.k === 'bush') { gain('berry', 2 + ri(2)); S.m[i] = O.BUSHE; S.regrow.push({ i, o: O.BUSH, at: S.time + 1.5 * DAY }); }
+  else if (a.k === 'grass') { gain('fiber', 2 + ri(2)); S.m[i] = O.NONE; S.regrow.push({ i, o: O.GRASS, at: S.time + DAY }); }
+  else if (a.k === 'stone') { gain('stone', 1 + ri(2)); S.m[i] = O.NONE; }
+  else if (a.k === 'boulder') { gain('stone', 3 + ri(2)); S.bhp[i] = (S.bhp[i] || 0) + 1; if (S.bhp[i] >= 3) { S.m[i] = O.NONE; delete S.bhp[i]; } }
+  else if (a.k === 'water') { if (rand() < 0.65) gain('fish', 1); else msg('msg.fishMiss'); }
+}
+function addWood() {
+  if (S.b < 1) { msg('msg.noFire'); return; }
+  if (!atFire()) { msg('msg.farFire'); return; }
+  if (S.inv.wood < 1) { msg('msg.noWood'); return; }
+  if (S.fuel > FUEL_MAX - 5) { msg('msg.fireFull'); return; }
+  S.inv.wood--; S.fuel = Math.min(FUEL_MAX, S.fuel + FUEL_WOOD); S.warn.fire = 0;
+  const f = firePos(); fxText(f.x, f.y - 1, '+' + FUEL_WOOD + ' s', '#FFD166');
+  msg('msg.fed', Math.round(S.fuel)); bump('wood');
+}
+function eat() {
+  if (S.food > 95) { msg('msg.notHungry'); return; }
+  const cook = nearFire();
+  let r = null, v = 0;
+  if (cook && S.inv.meat > 0) { r = 'meat'; v = 40; } else if (cook && S.inv.fish > 0) { r = 'fish'; v = 32; } else if (S.inv.berry > 0) { r = 'berry'; v = 14; }
+  if (!r) { msg(S.inv.meat + S.inv.fish > 0 ? 'msg.needCook' : 'msg.noFood'); return; }
+  S.inv[r]--; S.food = Math.min(100, S.food + v); S.warn.food = 0;
+  msg('msg.ate', t('food.' + r)); bump(r);
+  fxText(S.p.x, S.p.y - 1, '+' + v, '#9FE6D8');
+}
+function buildNext() {
+  if (S.b >= STAGES.length) { msg('msg.allBuilt'); return false; }
+  const st = STAGES[S.b];
+  if (!nearPlot(2.5)) { msg('msg.farPlot'); return false; }
+  if (!afford(st.cost)) { msg('msg.missing', missingText(st.cost)); return false; }
+  for (const [r, n] of Object.entries(st.cost)) S.inv[r] -= n;
+  S.b++;
+  if (st.id === 'fire') S.fuel = 60;
+  unstick(S.p, 0.3, false); S.wolves.forEach((w) => unstick(w, 0.3, true));
+  msg(S.b >= STAGES.length ? 'msg.allBuilt' : 'msg.built', t('st.' + st.id));
+  BUILT_FX = 1;
+  return true;
+}
+function craft(id) {
+  const tl = TOOLS.find((x) => x.id === id);
+  if (S.tools[id] || !afford(tl.cost)) return false;
+  for (const [r, n] of Object.entries(tl.cost)) S.inv[r] -= n;
+  S.tools[id] = 1; if (id === 'cloak') S.coat = Math.min(S.coat, 0.8);
+  msg('msg.crafted', t('tool.' + id));
+  return true;
+}
+function toggleSleep() {
+  if (S.sleep) { wake('msg.wake'); return; }
+  const tod = todOf(S.time);
+  if (S.b < 6 || !inside() || !(tod >= 85 || tod < 3)) { msg('msg.sleepNo'); return; }
+  S.sleep = true; S.path = null; S.pend = null; S.act = null; S.p.x = PX + 2.5; S.p.y = PY + 1.5;
+  msg('msg.sleep');
+}
+function wake(k) { if (!S.sleep) return; S.sleep = false; S.p.x = PX + 2.5; S.p.y = PY + 1.5; msg(k); }
+function hitWolf(w) {
+  if (S.atk > 0) return;
+  S.atk = 0.5; face(w.x - 0.5, w.y - 0.5);
+  w.hp -= S.tools.axe ? 1 : 0.4; w.flee = S.tools.axe ? 3 : 2;
+  if (w.hp <= 0.001) { S.wolves = S.wolves.filter((x) => x !== w); S.inv.meat += 2; S.st.wolves++; msg('msg.killWolf'); bump('meat'); fxText(w.x, w.y - 1, '+2 ' + t('res.meat'), '#FFF1C9'); }
+  else msg('msg.hitWolf');
+}
+function interact() {
+  if (!S || S.over) return;
+  if (S.sleep) { wake('msg.wake'); return; }
+  const f = focusList()[0];
+  if (!f) { msg('msg.nothing'); return; }
+  S.path = null; S.pend = null;
+  doTarget(f);
+}
+function arrive() {
+  if (!S.pend) return;
+  const { x, y } = S.pend; S.pend = null;
+  const k = tileTarget(x, y);
+  if (k && rectDist(S.p.x, S.p.y, x, y) <= 0.95) doTarget({ k, x, y });
+}
+function chooseEvent(opt) {
+  const id = S.ev && S.ev.id; if (!id) return;
+  const ok = EV[id].ok;
+  if (opt === 'a' && ok && !ok()) return;
+  S.ev = null;
+  EV[id][opt]();
+}
+const EV = {
+  sled: { a: () => gain('wood', 6), b: () => { if (!S.fur) { S.fur = 1; S.coat = Math.min(S.coat, 0.7); msg('msg.fur'); } else gain('fiber', 4); }, bText: () => t(S.fur ? 'ev.sled.b2' : 'ev.sled.b') },
+  pack: { a: () => gain('berry', 5), b: () => gain('fiber', 6) },
+  storm: { a: () => gain('wood', 8), b: () => gain('stone', 5) },
+  tracks: { a: () => { S.inv.wood -= 4; S.noWolves = 1; msg('msg.stakes'); }, ok: () => S.inv.wood >= 4, b: () => msg('msg.ignored') },
+  cabin: { a: () => { gain('wood', 4); gain('stone', 4); }, b: () => { const tl = cabinTool(); if (tl) { S.tools[tl] = 1; msg('msg.crafted', t('tool.' + tl)); } else gain('wood', 4); }, bText: () => { const tl = cabinTool(); return t('ev.cabin.b', tl ? t('tool.' + tl) : t('ev.cabin.none')); } },
+  hare: { a: () => { S.inv.fiber -= 2; gain('meat', 2); }, ok: () => S.inv.fiber >= 2, b: () => gain('berry', 3) }
+};
+function cabinTool() { return ['axe', 'pick', 'rod'].find((x) => !S.tools[x]) || null; }
+
+/* ===================== Simulação (passo fixo) ===================== */
+function step(dt) {
+  if (!S || S.over || S.ev) return;
+  const prevDay = dayOf(S.time), prevTod = todOf(S.time);
+  S.time += dt;
+  if (S.time >= S.days * DAY) { endGame(true); return; }
+  const day = dayOf(S.time), tod = todOf(S.time);
+  if (day !== prevDay) onMorning(day);
+  if (prevTod < NIGHT && tod >= NIGHT) onNight(day);
+  if (S.ev) return;
+  S.atk = Math.max(0, S.atk - dt);
+  movePlayer(dt);
+  if (S.act) { S.act.t += dt; if (S.act.t >= S.act.dur) finishAct(); }
+  if (S.fuel > 0) {
+    const w = weatherNow(), rate = S.b >= 7 ? 0.6 : 1 + (w === 'snow' ? 0.2 : w === 'blizzard' ? 0.5 : 0);
+    S.fuel = Math.max(0, S.fuel - rate * dt);
+    if (S.fuel === 0) msg('msg.fireOut');
+    else if (S.fuel < 30 && !S.warn.fire) { S.warn.fire = 1; msg('msg.fireLow'); }
+  }
+  const T = feltTemp();
+  let dw = T >= 12 ? Math.min(3, (T - 12) * 0.15) : Math.max(-3, (T - 12) * 0.05);   // aquece mais rápido do que esfria
+  if (dw < 0) dw *= S.coat * (S.sleep ? 0.8 : 1);
+  S.warm = clamp(S.warm + dw * dt, 0, 100);
+  S.food = clamp(S.food - 0.3 * (S.sleep ? 0.5 : 1) * dt, 0, 100);
+  let dl = 0;
+  if (S.warm <= 0) { dl -= 1.5; S.lastHurt = 'cold'; }
+  if (S.food <= 0) { dl -= 0.8; if (S.warm > 0) S.lastHurt = 'hunger'; }
+  if (dl === 0 && S.warm > 40 && S.food > 25) dl = S.sleep ? 0.9 : 0.25;
+  S.life = clamp(S.life + dl * dt, 0, 100);
+  if (S.warm < 25 && !S.warn.cold) { S.warn.cold = 1; msg('msg.cold'); } else if (S.warm > 45) S.warn.cold = 0;
+  if (S.food < 20 && !S.warn.food) { S.warn.food = 1; msg('msg.hungry'); } else if (S.food > 35) S.warn.food = 0;
+  updateWolves(dt);
+  if (S.regrow.length) {
+    for (const g of S.regrow) {
+      if (g.at > S.time) continue;
+      const x = g.i % W, y = (g.i / W) | 0;
+      const busy = SOLID_OBJ.has(g.o) && (rectDist(S.p.x, S.p.y, x, y) < 0.35 || S.wolves.some((w) => rectDist(w.x, w.y, x, y) < 0.35));
+      if (busy) { g.at = S.time + 5; continue; }
+      S.m[g.i] = g.o; g.done = 1;
+    }
+    S.regrow = S.regrow.filter((g) => !g.done);
+  }
+  if (S.sleep) {
+    if (S.warm < 20) wake('msg.wakeCold');
+    else if (S.food < 10) wake('msg.wakeHungry');
+    else if (S.wolves.some((w) => Math.hypot(w.x - S.p.x, w.y - S.p.y) < 3)) wake('msg.wakeWolf');
+  }
+  if (S.life <= 0) endGame(false);
+}
+function onMorning(day) {
+  if (S.sleep) { S.sleep = false; S.p.x = PX + 2.5; S.p.y = PY + 1.5; }
+  if (S.wolves.length) { S.wolves = []; msg('msg.wolvesGone'); }
+  S.noWolves = 0;
+  msg('msg.morning', day, S.days);
+  if (day === S.days) msg('msg.blzToday'); else if (day === S.days - 1) msg('msg.blzTomorrow');
+  if (day >= 2 && S.evq.length) S.ev = { id: S.evq.shift(), day };
+}
+function onNight(day) {
+  msg('msg.night');
+  if (day < 2 || S.noWolves) return;
+  const n = Math.min(3, 1 + Math.floor((day - 1) / 2));
+  const field = bfs(Math.floor(S.p.x), Math.floor(S.p.y), (x, y) => !solidAt(x, y, true)).dist;
+  let made = 0;
+  for (let k = 0; k < 400 && made < n; k++) {
+    const x = 1 + ri(W - 2), y = 1 + ri(H - 2);
+    if (Math.min(x, y, W - 1 - x, H - 1 - y) > 5 || solidAt(x, y, true)) continue;
+    if (Math.hypot(x + 0.5 - S.p.x, y + 0.5 - S.p.y) < 14) continue;
+    if (field[idx(x, y)] < 0 && !(S.b >= 5)) continue;
+    S.wolves.push({ id: ++S.wid, x: x + 0.5, y: y + 0.5, hp: 3, cd: 0, flee: 0, fx: 1, fy: 0 }); made++;
+  }
+  if (made) msg('msg.wolves', made);
+}
+function movePlayer(dt) {
+  if (S.sleep) { S.moving = 0; return; }
+  const p = S.p; let vx = S.inp.x, vy = S.inp.y;
+  if (vx || vy) { S.path = null; S.pend = null; S.act = null; }
+  else if (S.path && S.path.length) {
+    const [nx, ny] = S.path[0]; vx = nx + 0.5 - p.x; vy = ny + 0.5 - p.y;
+    if (Math.hypot(vx, vy) < 0.06) { S.path.shift(); if (!S.path.length) { S.path = null; S.moving = 0; arrive(); } return; }
+  } else { S.moving = 0; return; }
+  const L = Math.hypot(vx, vy); vx /= L; vy /= L;
+  let stepLen = 3.4 * (weatherNow() === 'blizzard' ? 0.85 : 1) * (S.food <= 0 ? 0.8 : 1) * dt;
+  if (S.path && S.path.length) { const [nx, ny] = S.path[0]; stepLen = Math.min(stepLen, Math.hypot(nx + 0.5 - p.x, ny + 0.5 - p.y)); }
+  const moved = moveEnt(p, vx * stepLen, vy * stepLen, 0.3, false);
+  S.fx = vx; S.fy = vy; S.moving = moved ? 1 : 0;
+  if (S.path) { if (!moved) { S.stuck += dt; if (S.stuck > 0.6) { S.path = null; S.pend = null; S.stuck = 0; } } else S.stuck = 0; }
+}
+function updateWolves(dt) {
+  if (!S.wolves.length) return;
+  const field = bfs(Math.floor(S.p.x), Math.floor(S.p.y), (x, y) => !solidAt(x, y, true)).dist;
+  const fp = fireLit() ? firePos() : null, spd = 2.6 * (weatherNow() === 'blizzard' ? 0.9 : 1);
+  for (const w of S.wolves) {
+    w.cd = Math.max(0, w.cd - dt); w.flee = Math.max(0, w.flee - dt);
+    if (fp && Math.hypot(w.x - fp.x, w.y - fp.y) < 4.5) w.flee = Math.max(w.flee, 0.6);
+    let dx = 0, dy = 0;
+    if (w.flee > 0) {
+      const src = fp && Math.hypot(w.x - fp.x, w.y - fp.y) < 6 ? fp : S.p;
+      dx = w.x - src.x; dy = w.y - src.y;
+    } else {
+      const wx = Math.floor(w.x), wy = Math.floor(w.y), dd = Math.hypot(S.p.x - w.x, S.p.y - w.y);
+      if (dd < 1.3 && !S.sleep) { dx = S.p.x - w.x; dy = S.p.y - w.y; }
+      else {
+        let bd = field[idx(wx, wy)], best = null; if (bd < 0) bd = 1e9;
+        for (const [ax, ay] of DIRS8) {
+          const nx = wx + ax, ny = wy + ay; if (!inMap(nx, ny)) continue;
+          const v = field[idx(nx, ny)];
+          if (v >= 0 && v < bd) { if (ax && ay && (solidAt(wx + ax, wy, true) || solidAt(wx, wy + ay, true))) continue; bd = v; best = [nx, ny]; }
+        }
+        if (best) { dx = best[0] + 0.5 - w.x; dy = best[1] + 0.5 - w.y; }
+      }
+    }
+    const L = Math.hypot(dx, dy);
+    if (L > 0.001) { w.moving = moveEnt(w, dx / L * spd * dt, dy / L * spd * dt, 0.3, true) ? 1 : 0; w.fx = dx / L; w.fy = dy / L; } else w.moving = 0;
+    if (w.flee === 0 && w.cd === 0 && Math.hypot(S.p.x - w.x, S.p.y - w.y) < 0.8) {
+      S.life = Math.max(0, S.life - 9); S.lastHurt = 'wolf'; w.cd = 1.6; HURT = 1; msg('msg.bitten');
+      if (S.sleep) wake('msg.wakeWolf');
+    }
+  }
+}
+function endGame(win) {
+  if (S.over) return;
+  S.over = { win, cause: win ? null : S.lastHurt, day: Math.min(dayOf(S.time), S.days) };
+  S.path = null; S.act = null; S.sleep = false;
+  const st = store.get('stats') || { played: 0, wins: { 3: 0, 5: 0, 7: 0 } };
+  st.played++; if (win) st.wins[S.days] = (st.wins[S.days] || 0) + 1;
+  store.set('stats', st); store.del('save');
+  showEnd();
+}
+
+/* ===================== Desenho ===================== */
+// Tudo é desenhado por código. Objetos parados viram imagens em cache (uma por variação e por tamanho de casa);
+// o chão do mapa inteiro é pintado uma vez por partida. Luz do sol vem de cima, à esquerda.
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
+let VW = 0, VH = 0, DPR = 1, TS = 32, CAM = { x: 0, y: 0 }, FLAKES = [], HURT = 0, BUILT_FX = 0;
+const VR = rng(12345);   // só para enfeites visuais (neve, faíscas, fumaça); não afeta a partida
+const SPARKS = [], SMOKE = [], TRACKS = [];
+let LASTP = null, GROUND = null, GROUND_KEY = '', SPR = { res: 0, c: {} }, FLAKE = null;
+function resize() {
+  const r = $('#stage').getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1); VW = r.width; VH = r.height;
+  cv.width = Math.max(1, Math.round(VW * DPR)); cv.height = Math.max(1, Math.round(VH * DPR));
+  lc.width = cv.width; lc.height = cv.height;
+  TS = Math.round(clamp(Math.min(VW / 17, VH / 11), 26, 48));
+}
+function camera() {
+  const vw = VW / TS, vh = VH / TS;
+  CAM.x = vw >= W ? (W - vw) / 2 : clamp(S.p.x - vw / 2, 0, W - vw);
+  CAM.y = vh >= H ? (H - vh) / 2 : clamp(S.p.y - vh / 2, 0, H - vh);
+}
+const toScreen = (x, y) => [(x - CAM.x) * TS, (y - CAM.y) * TS];
+function ell(c, x, y, rx, ry, color) { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); }
+function lin(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
+function rad(c, x, y, r0, r1, stops, fx, fy) { const g = c.createRadialGradient(fx == null ? x : fx, fy == null ? y : fy, r0, x, y, r1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
+function softShadow(c, x, y, rx, ry, a) {
+  c.save(); c.translate(x, y); c.scale(1, ry / rx);
+  c.fillStyle = rad(c, 0, 0, 0, rx, [[0, `rgba(38,56,96,${a})`], [0.6, `rgba(38,56,96,${a * 0.55})`], [1, 'rgba(38,56,96,0)']]);
+  c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill(); c.restore();
+}
+function blob(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i <= pts.length; i++) { const a = pts[i % pts.length], b = pts[(i + 1) % pts.length]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } c.closePath(); }
+function ringPts(cx, cy, rx, ry, n, R, jit) { const out = []; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, r = 1 + (R() - 0.5) * jit; out.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); } return out; }
+
+/* ---------- cache de imagens ---------- */
+function sprite(key, w, h, draw) {
+  const res = Math.max(8, Math.round(TS * DPR));
+  if (SPR.res !== res) SPR = { res, c: {} };
+  let s = SPR.c[key];
+  if (!s) {
+    s = document.createElement('canvas'); s.width = Math.ceil(w * res); s.height = Math.ceil(h * res);
+    const c = s.getContext('2d'); c.scale(res, res); c.lineCap = 'round'; c.lineJoin = 'round'; draw(c); SPR.c[key] = s;
+  }
+  return s;
+}
+const put = (spr, x, y, ox, oy, w, h) => ctx.drawImage(spr, x - ox, y - oy, w, h);
+
+function treeSprite(v) {
+  return sprite('tree' + v, 2, 2.7, (c) => {
+    const R = rng(1000 + v), s = 0.86 + R() * 0.3, cx = 1.0, base = 2.42, hue = R();
+    softShadow(c, cx + 0.34, base, 0.66 * s, 0.22, 0.38);
+    c.fillStyle = lin(c, cx - 0.08, 0, cx + 0.08, 0, [[0, '#8A5E3C'], [1, '#3A2414']]); c.fillRect(cx - 0.07, base - 0.45, 0.14, 0.45);
+    const dark = hue < 0.5 ? ['#47896A', '#2C6449', '#183C2C'] : ['#4F8E63', '#316A47', '#1B4029'];
+    const tiers = 5;
+    for (let k = 0; k < tiers; k++) {
+      const f = k / (tiers - 1), by = base - 0.32 - k * (1.6 * s) / tiers, w = (1.18 - 0.78 * f) * s, h = (0.66 - 0.12 * f) * s, ty = by - h;
+      const right = [], bottom = [], left = [];
+      for (let j = 1; j <= 4; j++) { const t = j / 4; right.push([cx + w / 2 * t + (R() - 0.5) * 0.04, ty + h * t + (j % 2 ? -0.06 : 0.03)]); }
+      for (let j = 1; j < 7; j++) { const t = j / 7; bottom.push([cx + w / 2 - w * t, by + (j % 2 ? -0.09 : 0.03) + (R() - 0.5) * 0.04]); }
+      for (let j = 4; j >= 1; j--) { const t = j / 4; left.push([cx - w / 2 * t + (R() - 0.5) * 0.04, ty + h * t + (j % 2 ? -0.06 : 0.03)]); }
+      c.beginPath(); c.moveTo(cx, ty); [...right, ...bottom, ...left].forEach(([x, y]) => c.lineTo(x, y)); c.closePath();
+      c.fillStyle = lin(c, cx - w / 2, ty, cx + w / 2, by, [[0, dark[0]], [0.5, dark[1]], [1, dark[2]]]); c.fill();
+      // agulhas: riscos finos mais claros
+      c.strokeStyle = 'rgba(120,180,140,.18)'; c.lineWidth = 0.012;
+      for (let j = 0; j < 7; j++) { const t = R(), x = cx - w / 2 + w * t, y = ty + h * (0.45 + R() * 0.45); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (t - 0.5) * 0.12, y + 0.08); c.stroke(); }
+      // neve acumulada sobre a camada, mais no lado do sol
+      c.beginPath(); c.moveTo(cx + 0.01, ty + 0.01);
+      c.lineTo(cx - w * 0.47, ty + h * 0.86);
+      c.quadraticCurveTo(cx - w * 0.36, ty + h * 0.68 + R() * 0.05, cx - w * 0.22, ty + h * 0.76);
+      c.quadraticCurveTo(cx - w * 0.06, ty + h * 0.58, cx + w * 0.08, ty + h * 0.62);
+      c.quadraticCurveTo(cx + w * 0.22, ty + h * 0.46, cx + w * 0.33, ty + h * 0.55);
+      c.lineTo(cx + 0.03, ty + 0.03); c.closePath();
+      c.fillStyle = lin(c, cx - w / 2, ty, cx + w / 2, by, [[0, '#FFFFFF'], [0.55, '#EEF4FA'], [1, '#BFD0E3']]); c.fill();
+    }
+  });
+}
+function stumpSprite(v) {
+  return sprite('stump' + v, 1.2, 1.1, (c) => {
+    const cx = 0.6, cy = 0.66;
+    softShadow(c, cx + 0.12, cy + 0.2, 0.32, 0.1, 0.3);
+    c.fillStyle = lin(c, cx - 0.2, 0, cx + 0.2, 0, [[0, '#7A5235'], [1, '#3E2716']]); c.fillRect(cx - 0.2, cy - 0.06, 0.4, 0.2); ell(c, cx, cy + 0.14, 0.2, 0.07, '#3E2716');
+    ell(c, cx, cy - 0.06, 0.2, 0.09, '#C99A68'); c.strokeStyle = 'rgba(120,80,45,.6)'; c.lineWidth = 0.012;
+    for (const r of [0.14, 0.09, 0.045]) { c.beginPath(); c.ellipse(cx, cy - 0.06, r, r * 0.45, 0, 0, Math.PI * 2); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(cx - 0.06, cy - 0.09, 0.12, 0.05, -0.2, 0, Math.PI * 2); c.fill();
+  });
+}
+function bushSprite(v, berries) {
+  return sprite('bush' + v + (berries ? 'b' : ''), 1.4, 1.3, (c) => {
+    const R = rng(2000 + v), cx = 0.7, cy = 0.78;
+    softShadow(c, cx + 0.14, cy + 0.32, 0.52, 0.15, 0.34);
+    const leaves = [];
+    for (let k = 0; k < 22; k++) leaves.push([cx + (R() - 0.5) * 0.78, cy + (R() - 0.5) * 0.42 - (R() * 0.18), 0.09 + R() * 0.09]);
+    leaves.sort((a, b) => a[1] - b[1]);
+    for (const [x, y, r] of leaves) { c.fillStyle = rad(c, x, y, 0, r, [[0, '#5E9E62'], [0.7, '#356F3D'], [1, '#1F4A28']], x - r * 0.4, y - r * 0.4); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    for (let k = 0; k < 4; k++) { const x = cx - 0.28 + R() * 0.45, y = cy - 0.26 + R() * 0.08; c.fillStyle = lin(c, x, y - 0.05, x, y + 0.05, [[0, '#FFFFFF'], [1, '#C9D8EA']]); c.beginPath(); c.ellipse(x, y, 0.11, 0.045, -0.15, 0, Math.PI * 2); c.fill(); }
+    if (berries) for (let k = 0; k < 9; k++) { const x = cx + (R() - 0.5) * 0.6, y = cy + (R() - 0.5) * 0.32; c.fillStyle = rad(c, x, y, 0, 0.05, [[0, '#FF5A6B'], [1, '#9E1022']], x - 0.015, y - 0.015); c.beginPath(); c.arc(x, y, 0.045, 0, Math.PI * 2); c.fill(); ell(c, x - 0.014, y - 0.016, 0.012, 0.01, 'rgba(255,255,255,.8)'); }
+  });
+}
+function grassSprite(v) {
+  return sprite('grass' + v, 1, 1.1, (c) => {
+    const R = rng(3000 + v);
+    c.fillStyle = lin(c, 0, 0.78, 0, 0.98, [[0, '#FFFFFF'], [1, '#D3DFEC']]); c.beginPath(); c.ellipse(0.5, 0.9, 0.34, 0.08, 0, 0, Math.PI * 2); c.fill();
+    for (let k = 0; k < 13; k++) {
+      const bx = 0.24 + R() * 0.52, h = 0.28 + R() * 0.34, lean = (R() - 0.5) * 0.32, col = ['#C9AE6A', '#A88C4C', '#8A7139', '#D8C38A'][k % 4];
+      c.strokeStyle = col; c.lineWidth = 0.022 + R() * 0.018;
+      c.beginPath(); c.moveTo(bx, 0.9); c.quadraticCurveTo(bx + lean * 0.3, 0.9 - h * 0.6, bx + lean, 0.9 - h); c.stroke();
+    }
+  });
+}
+function rockSprite(v, big) {
+  return sprite((big ? 'boulder' : 'stone') + v, big ? 1.6 : 1.2, big ? 1.6 : 1, (c) => {
+    const R = rng((big ? 4000 : 5000) + v), cx = big ? 0.8 : 0.6, cy = big ? 1.05 : 0.64, rx = big ? 0.5 : 0.2, ry = big ? 0.42 : 0.13;
+    softShadow(c, cx + rx * 0.35, cy + ry * 0.85, rx * 1.15, ry * 0.5, 0.36);
+    const pts = ringPts(cx, cy, rx, ry, big ? 9 : 7, R, 0.35);
+    if (big) for (const p of pts) if (p[1] < cy) p[1] -= (cy - p[1]) * 0.5;
+    blob(c, pts);
+    c.fillStyle = rad(c, cx - rx * 0.3, cy - ry * 0.5, 0, rx * 1.4, [[0, '#B7BEC8'], [0.55, '#7F8793'], [1, '#4B515B']]); c.fill();
+    c.save(); blob(c, pts); c.clip();
+    c.strokeStyle = 'rgba(40,44,52,.35)'; c.lineWidth = big ? 0.025 : 0.015;
+    for (let k = 0; k < (big ? 4 : 2); k++) { const x = cx + (R() - 0.5) * rx, y = cy + (R() - 0.5) * ry; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * rx * 0.6, y + ry * 0.4); c.stroke(); }
+    // neve no alto da pedra
+    c.beginPath(); c.moveTo(cx - rx * 1.2, cy - ry * 2);
+    c.lineTo(cx + rx * 1.2, cy - ry * 2);
+    c.lineTo(cx + rx * 1.2, cy - ry * (big ? 0.35 : 0.15));
+    c.quadraticCurveTo(cx + rx * 0.4, cy - ry * (big ? 0.1 : 0.0) + R() * 0.04, cx, cy - ry * (big ? 0.3 : 0.2));
+    c.quadraticCurveTo(cx - rx * 0.5, cy - ry * (big ? 0.55 : 0.35), cx - rx * 1.2, cy - ry * 0.05);
+    c.closePath(); c.fillStyle = lin(c, cx - rx, cy - ry * 1.5, cx + rx, cy, [[0, '#FFFFFF'], [1, '#C7D6E8']]); c.fill();
+    c.restore();
+  });
+}
+function flakeSprite() {
+  if (FLAKE) return FLAKE;
+  FLAKE = document.createElement('canvas'); FLAKE.width = FLAKE.height = 16;
+  const c = FLAKE.getContext('2d'); c.fillStyle = rad(c, 8, 8, 0, 8, [[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(0, 0, 16, 16);
+  return FLAKE;
+}
+
+/* ---------- chão: neve com relevo, brilhos e lagos de bordas arredondadas ---------- */
+function buildGround() {
+  const key = S.seed + '|' + S.days;
+  if (GROUND && GROUND_KEY === key) return;
+  const G = 24, gw = W * G, gh = H * G;
+  GROUND = document.createElement('canvas'); GROUND.width = gw; GROUND.height = gh; GROUND_KEY = key;
+  const c = GROUND.getContext('2d'), img = c.createImageData(gw, gh), d = img.data;
+  const water = (x, y) => (inMap(x, y) && S.m[idx(x, y)] === O.WATER ? 1 : 0);
+  const n1 = (x, y) => hv(idx(clamp(x, 0, W - 1), clamp(y, 0, H - 1)), 21);
+  const bil = (f, x, y) => { const ix = Math.floor(x), iy = Math.floor(y), tx = x - ix, ty = y - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return (f(ix, iy) * (1 - sx) + f(ix + 1, iy) * sx) * (1 - sy) + (f(ix, iy + 1) * (1 - sx) + f(ix + 1, iy + 1) * sx) * sy; };
+  const n2 = (x, y) => hv(idx(((x % W) + W) % W, ((y % H) + H) % H), 33);
+  for (let py = 0; py < gh; py++) for (let px = 0; px < gw; px++) {
+    const fx = px / G, fy = py / G, o = (py * gw + px) * 4;
+    // margem orgânica: as coordenadas da máscara de água são deformadas por ruído suave
+    const wx = (bil(n2, fx * 0.9 + 7, fy * 0.9) - 0.5) * 0.9 + (bil(n1, fx * 2.1, fy * 2.1 + 3) - 0.5) * 0.35;
+    const wy = (bil(n2, fx * 0.9, fy * 0.9 + 11) - 0.5) * 0.9 + (bil(n1, fx * 2.1 + 5, fy * 2.1) - 0.5) * 0.35;
+    const m = bil(water, fx - 0.5 + wx, fy - 0.5 + wy);
+    const n = bil(n1, fx / 2.2, fy / 2.2) * 0.65 + bil(n2, fx * 1.3, fy * 1.3) * 0.35;
+    let r, g, b;
+    if (m > 0.55) {   // água: mais funda no meio, com marolas finas
+      const k = Math.pow(clamp((m - 0.55) / 0.45, 0, 1), 0.7), rip = Math.sin(fx * 5.2 + fy * 1.3 + bil(n2, fx * 1.7, fy * 1.7) * 9);
+      r = 96 - 66 * k + n * 12; g = 146 - 70 * k + n * 12; b = 184 - 62 * k + n * 10;
+      if (rip > 0.96) { const q = (rip - 0.96) / 0.04 * (1 - k * 0.6); r += 18 * q; g += 22 * q; b += 24 * q; }
+    } else if (m > 0.44) { const q = (m - 0.44) / 0.11; r = 226 - 40 * q + n * 10; g = 238 - 30 * q + n * 8; b = 248 - 14 * q; }   // borda de gelo
+    else {
+      r = 222 + n * 30; g = 230 + n * 23; b = 242 + n * 12;
+      if (m > 0.28) { const s = (m - 0.28) / 0.16; r -= 22 * s; g -= 16 * s; b -= 6 * s; }   // sombra da margem
+      const hsh = ((Math.imul(px + 1, 73856093) ^ Math.imul(py + 1, 19349663)) >>> 0) % 1000;
+      if (hsh < 3) { r = g = b = 255; }
+    }
+    d[o] = clamp(r, 0, 255); d[o + 1] = clamp(g, 0, 255); d[o + 2] = clamp(b, 0, 255); d[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+}
+
+/* ---------- objetos ---------- */
+const VAR = (i, n, k) => Math.floor(hv(i, k) * n);
+function drawTree(x, y, i) { put(treeSprite(VAR(i, 8, 11)), x, y, 0.5, 1.6, 2, 2.7); }
+function drawStump(x, y, i) { put(stumpSprite(VAR(i, 3, 12)), x, y, 0.1, 0.1, 1.2, 1.1); }
+function drawBush(x, y, berries, i) { put(bushSprite(VAR(i, 4, 13), berries), x, y, 0.2, 0.3, 1.4, 1.3); }
+function drawGrass(x, y, i) { put(grassSprite(VAR(i, 6, 14)), x, y, 0, 0.1, 1, 1.1); }
+function drawStone(x, y, i) { put(rockSprite(VAR(i, 6, 15), false), x, y, 0.1, 0, 1.2, 1); }
+function drawBoulder(x, y, i) {
+  put(rockSprite(VAR(i, 6, 16), true), x, y, 0.3, 0.6, 1.6, 1.6);
+  const dmg = S.bhp[i] || 0;
+  if (dmg) { ctx.strokeStyle = 'rgba(30,32,38,.8)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(x + 0.52, y + 0.25); ctx.lineTo(x + 0.44, y + 0.5); ctx.lineTo(x + 0.56, y + 0.7); if (dmg > 1) { ctx.moveTo(x + 0.28, y + 0.42); ctx.lineTo(x + 0.38, y + 0.72); ctx.moveTo(x + 0.7, y + 0.35); ctx.lineTo(x + 0.64, y + 0.6); } ctx.stroke(); }
+}
+function tear(c, x, y, w, h, sway) {
+  c.beginPath(); c.moveTo(x - w, y);
+  c.bezierCurveTo(x - w * 1.1, y - h * 0.45, x - w * 0.3 + sway, y - h * 0.7, x + sway, y - h);
+  c.bezierCurveTo(x + w * 0.3 + sway, y - h * 0.7, x + w * 1.1, y - h * 0.45, x + w, y);
+  c.quadraticCurveTo(x, y + w * 0.5, x - w, y); c.closePath();
+}
+function flames(cx, by, s, tm, seed) {
+  const fl = REDUCED ? 0 : 1, sw = (k) => Math.sin(tm * (7 + k) + seed + k) * 0.05 * fl;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = rad(ctx, cx, by - 0.25 * s, 0, 0.6 * s, [[0, 'rgba(255,150,40,.45)'], [1, 'rgba(255,120,30,0)']]); ctx.beginPath(); ctx.arc(cx, by - 0.25 * s, 0.6 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  for (const [ox, w, h, k] of [[-0.12, 0.13, 0.48, 1], [0.12, 0.12, 0.44, 2], [0, 0.2, 0.7, 0]]) {
+    tear(ctx, cx + ox * s, by, w * s, h * s * (1 + Math.sin(tm * 11 + k) * 0.08 * fl), sw(k));
+    ctx.fillStyle = lin(ctx, 0, by, 0, by - h * s, [[0, '#FF5A0A'], [0.55, '#FF9A1F'], [1, 'rgba(255,200,60,0.2)']]); ctx.fill();
+  }
+  tear(ctx, cx, by, 0.1 * s, 0.36 * s, sw(3)); ctx.fillStyle = lin(ctx, 0, by, 0, by - 0.36 * s, [[0, '#FFF6C8'], [1, 'rgba(255,230,140,.3)']]); ctx.fill();
+  if (!REDUCED && VR() < 0.25 * s) SPARKS.push({ x: cx + (VR() - 0.5) * 0.2, y: by - 0.3 * s, vx: (VR() - 0.5) * 0.4, vy: -0.8 - VR() * 0.8, t: 0, life: 0.6 + VR() * 0.8 });
+  if (!REDUCED && VR() < 0.08) SMOKE.push({ x: cx, y: by - 0.6 * s, vx: 0.05 + VR() * 0.1, vy: -0.35 - VR() * 0.2, t: 0, life: 2.5 + VR() * 1.5, r: 0.12 });
+}
+function drawCampfire(tm) {
+  const cx = FIRE.x + 0.5, cy = FIRE.y + 0.62;
+  softShadow(ctx, cx + 0.06, cy + 0.12, 0.5, 0.18, 0.3);
+  ell(ctx, cx, cy + 0.02, 0.34, 0.16, '#3A3330');   // cinzas
+  ctx.save(); ctx.translate(cx, cy);
+  for (const a of [0.55, -0.55, 1.57]) {
+    ctx.save(); ctx.rotate(a); ctx.fillStyle = lin(ctx, 0, -0.05, 0, 0.05, [[0, '#7A5235'], [1, '#2E1C10']]); ctx.fillRect(-0.3, -0.05, 0.6, 0.1);
+    ctx.fillStyle = S.fuel > 0 ? '#FF7A1A' : '#4A2A1A'; ctx.fillRect(-0.08, -0.05, 0.16, 0.1); ctx.restore();
+  }
+  ctx.restore();
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2 + 0.2, x = cx + Math.cos(a) * 0.36, y = cy + Math.sin(a) * 0.19;
+    ctx.fillStyle = rad(ctx, x, y, 0, 0.09, [[0, '#B4BBC5'], [1, '#5A616B']], x - 0.03, y - 0.03); ctx.beginPath(); ctx.ellipse(x, y, 0.09, 0.065, a, 0, Math.PI * 2); ctx.fill();
+    if (Math.sin(a) < 0) ell(ctx, x - 0.01, y - 0.035, 0.05, 0.02, 'rgba(255,255,255,.85)');
+  }
+  if (S.fuel > 0) flames(cx, cy, 0.62 + 0.48 * Math.min(1, S.fuel / 120), tm, 1);
+}
+function drawPlot(tm) {
+  const X0 = RING.x0, Y0 = RING.y0, X1 = RING.x1 + 1, Y1 = RING.y1 + 1;
+  if (S.b < 3) {
+    ctx.save(); ctx.setLineDash([0.18, 0.12]); ctx.lineWidth = 0.06; ctx.strokeStyle = 'rgba(58,134,255,.85)';
+    ctx.strokeRect(X0 + 0.05, Y0 + 0.05, X1 - X0 - 0.1, Y1 - Y0 - 0.1);
+    ctx.strokeStyle = 'rgba(58,134,255,.45)'; ctx.strokeRect(PX, PY, 4, 3); ctx.restore();
+    if (S.b < 1) { ctx.save(); ctx.setLineDash([0.12, 0.1]); ctx.strokeStyle = 'rgba(255,122,0,.8)'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.arc(FIRE.x + 0.5, FIRE.y + 0.55, 0.38, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+  }
+  if (S.b >= 2) {   // assoalho de tábuas
+    softShadow(ctx, PX + 2.2, PY + 3.1, 2.6, 0.3, 0.25);
+    // tábuas compridas no sentido da porta, emendas em pontos diferentes, veios e pregos
+    ctx.fillStyle = '#3E2716'; ctx.fillRect(PX, PY, 4, 3);
+    const BW = 0.25;
+    for (let k = 0; k < 16; k++) {
+      const x = PX + k * BW, cut = PY + 0.5 + hv(k, 42) * 2;
+      for (const [y0, y1, sg] of [[PY, cut, 0], [cut, PY + 3, 1]]) {
+        const tone = hv(k * 2 + sg, 41), L = 40 + tone * 12;
+        ctx.fillStyle = lin(ctx, x, 0, x + BW, 0, [[0, `hsl(29,40%,${L + 4}%)`], [0.5, `hsl(28,38%,${L}%)`], [1, `hsl(27,38%,${L - 6}%)`]]);
+        ctx.fillRect(x + 0.012, y0 + 0.012, BW - 0.024, y1 - y0 - 0.024);
+        ctx.strokeStyle = `hsla(25,40%,${L - 16}%,.45)`; ctx.lineWidth = 0.012; ctx.beginPath();
+        for (let g = 0; g < 2; g++) { const gx = x + 0.07 + g * 0.1 + (hv(k * 5 + g + sg * 3, 43) - 0.5) * 0.04; ctx.moveTo(gx, y0 + 0.05); ctx.quadraticCurveTo(gx + (hv(k + g * 9, 44) - 0.5) * 0.08, (y0 + y1) / 2, gx, y1 - 0.05); }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(40,30,25,.7)'; for (const ny of [y0 + 0.08, y1 - 0.08]) { ctx.beginPath(); ctx.arc(x + BW / 2, ny, 0.018, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    ctx.fillStyle = lin(ctx, 0, PY, 0, PY + 0.4, [[0, 'rgba(30,20,10,.35)'], [1, 'rgba(30,20,10,0)']]); ctx.fillRect(PX, PY, 4, 0.4);   // sombra da parede do fundo
+    ctx.fillStyle = '#7A5230'; ctx.fillRect(DOOR.x, DOOR.y, 1, 1);
+  }
+}
+const WINDOW = { x: DOOR.x + 2, y: DOOR.y };
+function logRow(x, y, w, h) { ctx.fillStyle = lin(ctx, 0, y, 0, y + h, [[0, '#B5855A'], [0.35, '#8E6038'], [1, '#4B2E18']]); ctx.fillRect(x, y, w, h); }
+function drawWallTile(x, y) {
+  const corner = (x === RING.x0 || x === RING.x1) && (y === RING.y0 || y === RING.y1);
+  const side = (x === RING.x0 || x === RING.x1) && !corner;
+  if (x === DOOR.x && y === DOOR.y) {
+    if (S.b >= 5) {
+      ctx.fillStyle = '#3B2414'; ctx.fillRect(x + 0.04, y - 0.34, 0.92, 1.3);
+      for (let k = 0; k < 4; k++) { ctx.fillStyle = lin(ctx, x + 0.08 + k * 0.21, 0, x + 0.28 + k * 0.21, 0, [[0, '#9A6B42'], [1, '#6E4A2C']]); ctx.fillRect(x + 0.08 + k * 0.21, y - 0.28, 0.2, 1.2); }
+      ctx.fillStyle = '#2F2F35'; ctx.fillRect(x + 0.08, y - 0.08, 0.84, 0.06); ctx.fillRect(x + 0.08, y + 0.6, 0.84, 0.06);
+      ell(ctx, x + 0.78, y + 0.3, 0.045, 0.045, '#C9A24A');
+    }
+    return;
+  }
+  if (side) {   // parede lateral vista de cima: uma tora no comprimento
+    ctx.fillStyle = lin(ctx, x + 0.12, 0, x + 0.88, 0, [[0, '#B5855A'], [0.45, '#8E6038'], [1, '#4B2E18']]); ctx.fillRect(x + 0.1, y - 0.35, 0.8, 1.36);
+    ctx.strokeStyle = 'rgba(60,35,18,.35)'; ctx.lineWidth = 0.015; ctx.beginPath(); ctx.moveTo(x + 0.3, y - 0.35); ctx.lineTo(x + 0.3, y + 1.01); ctx.moveTo(x + 0.66, y - 0.35); ctx.lineTo(x + 0.66, y + 1.01); ctx.stroke();
+    ctx.fillStyle = 'rgba(245,249,253,.9)'; ctx.fillRect(x + 0.14, y - 0.35, 0.3, 1.36);
+    return;
+  }
+  for (let k = 0; k < 5; k++) logRow(x - 0.01, y - 0.35 + k * 0.27, 1.03, 0.27);
+  if (corner) for (let k = 0; k < 5; k++) {   // pontas das toras no canto
+    const ex = x === RING.x0 ? x + 0.1 : x + 0.9, ey = y - 0.22 + k * 0.27;
+    ctx.fillStyle = rad(ctx, ex, ey, 0, 0.14, [[0, '#D8B488'], [0.7, '#B48A5E'], [1, '#6E4A2C']]); ctx.beginPath(); ctx.arc(ex, ey, 0.135, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(110,74,44,.6)'; ctx.lineWidth = 0.01; ctx.beginPath(); ctx.arc(ex, ey, 0.07, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (x === WINDOW.x && y === WINDOW.y) {
+    const lit = S.b >= 7 && S.fuel > 0;
+    ctx.fillStyle = '#4B2E18'; ctx.fillRect(x + 0.2, y - 0.18, 0.6, 0.55);
+    ctx.fillStyle = lit ? lin(ctx, 0, y - 0.14, 0, y + 0.33, [[0, '#FFE3A0'], [1, '#FF9F3A']]) : lin(ctx, 0, y - 0.14, 0, y + 0.33, [[0, '#9FB8D0'], [1, '#44607E']]);
+    ctx.fillRect(x + 0.25, y - 0.13, 0.5, 0.45);
+    ctx.fillStyle = '#4B2E18'; ctx.fillRect(x + 0.485, y - 0.13, 0.03, 0.45); ctx.fillRect(x + 0.25, y + 0.07, 0.5, 0.03);
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(x + 0.18, y - 0.22, 0.64, 0.05);
+  }
+  if (y === RING.y0) { ctx.fillStyle = lin(ctx, 0, y - 0.44, 0, y - 0.3, [[0, '#FFFFFF'], [1, '#D5E1EE']]); ctx.beginPath(); ctx.moveTo(x - 0.01, y - 0.3); ctx.quadraticCurveTo(x + 0.5, y - 0.48, x + 1.02, y - 0.3); ctx.closePath(); ctx.fill(); }
+}
+function drawBed() {
+  const x = BED[0].x, y = BED[0].y;
+  softShadow(ctx, x + 1.05, y + 0.92, 1.0, 0.12, 0.3);
+  ctx.fillStyle = lin(ctx, 0, y + 0.08, 0, y + 0.92, [[0, '#8E6038'], [1, '#4B2E18']]); ctx.fillRect(x + 0.04, y + 0.08, 1.92, 0.84);
+  ctx.fillStyle = '#EDE6DA'; ctx.fillRect(x + 0.1, y + 0.14, 1.8, 0.7);
+  ctx.fillStyle = lin(ctx, x + 0.55, 0, x + 1.9, 0, [[0, '#B23A2E'], [1, '#7E2219']]); ctx.fillRect(x + 0.55, y + 0.14, 1.35, 0.7);
+  ctx.strokeStyle = 'rgba(20,20,40,.35)'; ctx.lineWidth = 0.025;
+  for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x + 0.55 + k * 0.27, y + 0.14); ctx.lineTo(x + 0.55 + k * 0.27, y + 0.84); ctx.stroke(); }
+  for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + 0.55, y + 0.14 + k * 0.23); ctx.lineTo(x + 1.9, y + 0.14 + k * 0.23); ctx.stroke(); }
+  ctx.fillStyle = lin(ctx, 0, y + 0.22, 0, y + 0.76, [[0, '#FFFFFF'], [1, '#D8DCE4']]); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 0.16, y + 0.22, 0.34, 0.54, 0.08) : ctx.rect(x + 0.16, y + 0.22, 0.34, 0.54); ctx.fill();
+}
+function drawHearth(tm) {
+  const x = HEARTH.x, y = HEARTH.y;
+  softShadow(ctx, x + 0.55, y + 0.95, 0.55, 0.12, 0.3);
+  for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) {
+    const bx = x + 0.04 + k * 0.31 - (r % 2) * 0.15, by = y - 0.3 + r * 0.24, tone = hv(r * 5 + k, 51);
+    const x0 = Math.max(x + 0.04, bx), x1 = Math.min(x + 0.96, bx + 0.29); if (x1 <= x0) continue;
+    ctx.fillStyle = lin(ctx, 0, by, 0, by + 0.22, [[0, `hsl(215,6%,${62 + tone * 14}%)`], [1, `hsl(215,8%,${44 + tone * 10}%)`]]); ctx.fillRect(x0, by, x1 - x0, 0.21);
+  }
+  ctx.fillStyle = '#1A0F0A'; ctx.beginPath(); ctx.moveTo(x + 0.2, y + 0.92); ctx.lineTo(x + 0.2, y + 0.48); ctx.quadraticCurveTo(x + 0.5, y + 0.22, x + 0.8, y + 0.48); ctx.lineTo(x + 0.8, y + 0.92); ctx.closePath(); ctx.fill();
+  if (S.fuel > 0) { ell(ctx, x + 0.5, y + 0.86, 0.22, 0.05, '#FF7A1A'); flames(x + 0.5, y + 0.86, 0.62, tm, 2); }
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(x + 0.02, y - 0.34, 0.96, 0.06);
+}
+function drawRoof(alpha, tm) {
+  const X0 = RING.x0 - 0.18, Y0 = RING.y0 - 0.8, X1 = RING.x1 + 1.18, Y1 = RING.y1 + 0.55, my = (Y0 + Y1) / 2;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = lin(ctx, 0, Y1, 0, Y1 + 0.35, [[0, 'rgba(30,40,70,.35)'], [1, 'rgba(30,40,70,0)']]); ctx.fillRect(X0, Y1, X1 - X0, 0.35);
+  // estrutura de madeira por baixo da neve
+  ctx.fillStyle = lin(ctx, X0, 0, X1, 0, [[0, '#3B2414'], [0.5, '#5A3820'], [1, '#3B2414']]); ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+  const RW = X1 - X0 - 0.1, RX = X0 + 0.05;
+  // água-de-trás (voltada para o norte, mais fria) e água-da-frente (iluminada)
+  ctx.fillStyle = lin(ctx, 0, Y0, 0, my, [[0, '#E6EDF5'], [1, '#BCCADC']]); ctx.fillRect(RX, Y0 + 0.04, RW, my - Y0 - 0.02);
+  ctx.fillStyle = lin(ctx, 0, my, 0, Y1, [[0, '#FFFFFF'], [0.55, '#F1F5FA'], [1, '#CBD8E8']]);
+  ctx.beginPath(); ctx.moveTo(RX, my); ctx.lineTo(RX + RW, my);
+  for (let k = 0; k <= 24; k++) { const xx = RX + RW - RW * k / 24; ctx.lineTo(xx, Y1 - 0.1 + (hv(k, 64) - 0.5) * 0.08); }
+  ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(RX, Y0 + 0.04, RW, Y1 - Y0 - 0.1); ctx.clip();
+  // fiadas de telha marcando a neve fina (linhas onduladas)
+  ctx.lineWidth = 0.03;
+  for (let ry = Y0 + 0.3; ry < Y1 - 0.15; ry += 0.34) {
+    if (Math.abs(ry - my) < 0.15) continue;
+    ctx.strokeStyle = ry < my ? 'rgba(120,140,170,.22)' : 'rgba(140,160,190,.2)'; ctx.beginPath();
+    for (let k = 0; k <= 30; k++) { const xx = RX + RW * k / 30, yy = ry + Math.sin(k * 1.7 + ry * 5) * 0.025; k ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+    ctx.stroke();
+  }
+  // montes de neve: corpo claro em cima e sombra azulada embaixo
+  const mix = (n) => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  for (let k = 0; k < 18; k++) {
+    const x = RX + mix(k * 3 + 101) * RW, y = Y0 + 0.3 + mix(k * 3 + 102) * (Y1 - Y0 - 0.6), r = 0.3 + mix(k * 3 + 103) * 0.6, back = y < my;
+    ctx.fillStyle = rad(ctx, x, y + r * 0.18, 0, r, [[0, back ? 'rgba(110,130,165,.22)' : 'rgba(130,150,185,.28)'], [1, 'rgba(130,150,185,0)']]);
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.18, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = rad(ctx, x - r * 0.15, y, 0, r * 0.85, [[0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]);
+    ctx.beginPath(); ctx.ellipse(x - r * 0.1, y, r * 0.85, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  // cumeeira: sombra fina e linha de luz
+  ctx.fillStyle = lin(ctx, 0, my - 0.14, 0, my + 0.02, [[0, 'rgba(110,130,165,0)'], [1, 'rgba(110,130,165,.6)']]); ctx.fillRect(RX, my - 0.14, RW, 0.16);
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(RX, my + 0.02, RW, 0.05);
+  // beirais laterais de madeira (empenas) com a borda da neve por cima
+  for (const ex of [X0, X1 - 0.09]) { ctx.fillStyle = lin(ctx, ex, 0, ex + 0.09, 0, [[0, '#6B4527'], [1, '#3B2414']]); ctx.fillRect(ex, Y0, 0.09, Y1 - Y0); }
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(X0 + 0.02, Y0, 0.05, Y1 - Y0 - 0.1); ctx.fillRect(X1 - 0.07, Y0, 0.05, Y1 - Y0 - 0.1);
+  for (let k = 0; k < 22; k++) {   // pingentes de gelo
+    const xx = X0 + 0.2 + k * (X1 - X0 - 0.4) / 21, l = 0.06 + hv(k, 62) * 0.16;
+    ctx.fillStyle = lin(ctx, 0, Y1 - 0.06, 0, Y1 + l, [[0, 'rgba(225,240,255,.95)'], [1, 'rgba(180,215,245,.5)']]);
+    ctx.beginPath(); ctx.moveTo(xx - 0.03, Y1 - 0.06); ctx.lineTo(xx + 0.03, Y1 - 0.06); ctx.lineTo(xx, Y1 + l); ctx.closePath(); ctx.fill();
+  }
+  if (S.b >= 7) {
+    const cx = HEARTH.x + 0.5;
+    for (let r = 0; r < 3; r++) { ctx.fillStyle = r % 2 ? '#7C838E' : '#959CA6'; ctx.fillRect(cx - 0.26, Y0 - 0.32 + r * 0.22, 0.52, 0.22); }
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx - 0.3, Y0 - 0.38, 0.6, 0.08);
+    ctx.fillStyle = '#1A0F0A'; ctx.fillRect(cx - 0.14, Y0 - 0.34, 0.28, 0.05);
+  }
+  ctx.restore();
+  if (S.b >= 7 && S.fuel > 0 && !REDUCED && VR() < 0.12) SMOKE.push({ x: HEARTH.x + 0.5, y: Y0 - 0.4, vx: 0.08 + VR() * 0.1, vy: -0.4 - VR() * 0.2, t: 0, life: 3 + VR() * 1.5, r: 0.14 });
+}
+function drawTracks(now) {
+  for (const tr of TRACKS) {
+    const a = clamp(1 - (now - tr.t) / 40000, 0, 1) * 0.5; if (a <= 0) continue;
+    ctx.save(); ctx.translate(tr.x, tr.y); ctx.rotate(tr.a);
+    ctx.fillStyle = `rgba(110,130,165,${a})`; ctx.beginPath(); ctx.ellipse(0, tr.s * 0.09, 0.07, 0.04, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  while (TRACKS.length && now - TRACKS[0].t > 40000) TRACKS.shift();
+}
+function drawPlayer(tm) {
+  const coat = S.fur ? ['#A6835F', '#6B4E33'] : ['#E2683F', '#A8391F'], trim = '#F2EADF', skin = '#F1C7A1';
+  if (S.sleep) {
+    const x = BED[0].x, y = BED[0].y;
+    ell(ctx, x + 0.34, y + 0.48, 0.16, 0.16, coat[1]); ell(ctx, x + 0.34, y + 0.48, 0.12, 0.12, trim); ell(ctx, x + 0.36, y + 0.49, 0.09, 0.09, skin);
+    ctx.strokeStyle = '#2B1B3D'; ctx.lineWidth = 0.015; ctx.beginPath(); ctx.moveTo(x + 0.32, y + 0.47); ctx.lineTo(x + 0.36, y + 0.47); ctx.moveTo(x + 0.39, y + 0.47); ctx.lineTo(x + 0.43, y + 0.47); ctx.stroke();
+    return;
+  }
+  const p = S.p, mv = S.moving && !REDUCED, ph = tm * 11, sw = mv ? Math.sin(ph) * 0.07 : 0, bob = mv ? Math.abs(Math.sin(ph)) * 0.03 : 0;
+  const back = S.fy < -0.55, side = Math.abs(S.fx) > 0.45 ? Math.sign(S.fx) : 0;
+  softShadow(ctx, p.x + 0.1, p.y + 0.3, 0.32, 0.1, 0.4);
+  // pernas e botas
+  for (const [lx, s] of [[-0.1, sw], [0.1, -sw]]) {
+    ctx.fillStyle = '#2E3440'; ctx.fillRect(p.x + lx - 0.055, p.y - 0.02 - bob, 0.11, 0.22 + s);
+    ctx.fillStyle = '#3B2A1E'; ctx.beginPath(); ctx.ellipse(p.x + lx + side * 0.02, p.y + 0.22 + s - bob, 0.075, 0.05, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const bodyY = p.y - 0.42 - bob;
+  const pack = () => { ctx.fillStyle = lin(ctx, p.x - 0.18, 0, p.x + 0.18, 0, [[0, '#7A5A3A'], [1, '#4A341F']]); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x - 0.18 - side * 0.1, bodyY + 0.06, 0.36, 0.34, 0.07) : ctx.rect(p.x - 0.18, bodyY + 0.06, 0.36, 0.34); ctx.fill(); ctx.fillStyle = '#5C4128'; ctx.fillRect(p.x - 0.16 - side * 0.1, bodyY + 0.16, 0.32, 0.04); };
+  if (!back) pack();
+  // casaco
+  ctx.fillStyle = lin(ctx, p.x - 0.26, 0, p.x + 0.26, 0, [[0, coat[0]], [1, coat[1]]]);
+  ctx.beginPath(); ctx.moveTo(p.x - 0.2, bodyY + 0.06); ctx.quadraticCurveTo(p.x - 0.27, bodyY + 0.3, p.x - 0.24, bodyY + 0.46); ctx.lineTo(p.x + 0.24, bodyY + 0.46); ctx.quadraticCurveTo(p.x + 0.27, bodyY + 0.3, p.x + 0.2, bodyY + 0.06); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = trim; ctx.fillRect(p.x - 0.24, bodyY + 0.42, 0.48, 0.05);
+  if (!back && !side) { ctx.strokeStyle = 'rgba(40,20,10,.45)'; ctx.lineWidth = 0.015; ctx.beginPath(); ctx.moveTo(p.x, bodyY + 0.1); ctx.lineTo(p.x, bodyY + 0.44); ctx.stroke(); }
+  if (back) pack();
+  // braços e luvas
+  for (const [ax, s] of [[-1, -sw], [1, sw]]) {
+    ctx.fillStyle = coat[ax < 0 ? 0 : 1]; ctx.beginPath(); ctx.ellipse(p.x + ax * 0.25, bodyY + 0.22 + s * 0.5, 0.07, 0.15, ax * 0.15, 0, Math.PI * 2); ctx.fill();
+    ell(ctx, p.x + ax * 0.27, bodyY + 0.36 + s * 0.6, 0.06, 0.055, '#2F4F7F');
+  }
+  // cachecol, capuz com pele e rosto
+  ctx.fillStyle = '#2A9D8F'; ctx.fillRect(p.x - 0.17, bodyY + 0.02, 0.34, 0.08);
+  const hy = bodyY - 0.13;
+  ell(ctx, p.x, hy, 0.2, 0.19, coat[1]);
+  if (back) { ctx.fillStyle = lin(ctx, p.x - 0.2, 0, p.x + 0.2, 0, [[0, coat[0]], [1, coat[1]]]); ctx.beginPath(); ctx.ellipse(p.x, hy, 0.19, 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
+  else {
+    ctx.fillStyle = rad(ctx, p.x + side * 0.04, hy + 0.01, 0.08, 0.17, [[0, '#FFFFFF'], [1, '#CFC3B0']]); ctx.beginPath(); ctx.ellipse(p.x + side * 0.04, hy + 0.01, 0.16, 0.15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = rad(ctx, p.x + side * 0.05, hy + 0.02, 0, 0.11, [[0, '#F6D2AF'], [1, '#DDA47F']]); ctx.beginPath(); ctx.ellipse(p.x + side * 0.05, hy + 0.02, 0.105, 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    ell(ctx, p.x - 0.05 + side * 0.07, hy + 0.05, 0.025, 0.015, 'rgba(230,110,110,.5)'); ell(ctx, p.x + 0.07 + side * 0.04, hy + 0.05, 0.025, 0.015, 'rgba(230,110,110,.5)');
+    const ex = side * 0.05; ell(ctx, p.x - 0.035 + ex, hy, 0.016, 0.02, '#2B1B3D'); ell(ctx, p.x + 0.035 + ex, hy, 0.016, 0.02, '#2B1B3D');
+    if (side) ell(ctx, p.x + side * 0.1, hy + 0.02, 0.018, 0.015, '#DDA47F');
+  }
+  // ferramenta durante a ação
+  if (S.act || S.atk > 0.3) {
+    const swg = Math.sin(tm * 14) * 0.6, a = Math.atan2(S.fy, S.fx) + swg, hx = p.x + Math.cos(a) * 0.48, hyy = bodyY + 0.3 + Math.sin(a) * 0.48;
+    ctx.strokeStyle = '#7A5235'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * 0.15, bodyY + 0.3 + Math.sin(a) * 0.15); ctx.lineTo(hx, hyy); ctx.stroke();
+    ctx.save(); ctx.translate(hx, hyy); ctx.rotate(a); ctx.fillStyle = lin(ctx, 0, -0.08, 0, 0.08, [[0, '#D5DAE0'], [1, '#6B7380']]); ctx.beginPath(); ctx.moveTo(-0.04, -0.03); ctx.lineTo(0.05, -0.1); ctx.lineTo(0.06, 0.1); ctx.lineTo(-0.04, 0.03); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+}
+function drawWolf(w, tm) {
+  const d = w.fx >= 0 ? 1 : -1, mv = w.moving && !REDUCED, ph = tm * 13 + w.id, bob = mv ? Math.abs(Math.sin(ph)) * 0.03 : 0;
+  softShadow(ctx, w.x + 0.06, w.y + 0.25, 0.46, 0.1, 0.4);
+  ctx.save(); ctx.translate(w.x, w.y); ctx.scale(d, 1);
+  // patas
+  for (const [lx, k] of [[-0.25, 0], [-0.13, 1], [0.13, 2], [0.25, 3]]) {
+    const s = mv ? Math.sin(ph + k * Math.PI / 2) * 0.06 : 0;
+    ctx.strokeStyle = k % 2 ? '#4E535B' : '#646A73'; ctx.lineWidth = 0.065; ctx.beginPath(); ctx.moveTo(lx, -0.08 - bob); ctx.lineTo(lx + s, 0.22); ctx.stroke();
+  }
+  // cauda espessa
+  const tw = mv ? Math.sin(ph * 0.5) * 0.05 : Math.sin(tm * 2 + w.id) * 0.03;
+  ctx.fillStyle = lin(ctx, -0.65, -0.3, -0.3, -0.05, [[0, '#E3E5E8'], [0.3, '#7D838C'], [1, '#5A6068']]);
+  ctx.beginPath(); ctx.moveTo(-0.3, -0.18 - bob); ctx.quadraticCurveTo(-0.62, -0.22 + tw, -0.66, 0.02 + tw); ctx.quadraticCurveTo(-0.5, -0.02, -0.3, -0.06 - bob); ctx.closePath(); ctx.fill();
+  // corpo com dorso escuro e barriga clara
+  ctx.fillStyle = lin(ctx, 0, -0.32, 0, 0.02, [[0, '#5B6169'], [0.55, '#8C929B'], [1, '#D4D7DC']]);
+  ctx.beginPath(); ctx.ellipse(0, -0.13 - bob, 0.36, 0.17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(55,60,68,.45)'; ctx.beginPath(); ctx.ellipse(-0.05, -0.24 - bob, 0.26, 0.06, 0, 0, Math.PI * 2); ctx.fill();
+  // pescoço e cabeça
+  ctx.fillStyle = '#7D838C'; ctx.beginPath(); ctx.ellipse(0.28, -0.22 - bob, 0.14, 0.13, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = lin(ctx, 0, -0.42, 0, -0.18, [[0, '#6E747D'], [1, '#B7BBC2']]); ctx.beginPath(); ctx.ellipse(0.38, -0.3 - bob, 0.14, 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#A8ADB5'; ctx.beginPath(); ctx.moveTo(0.44, -0.34 - bob); ctx.lineTo(0.64, -0.27 - bob); ctx.lineTo(0.6, -0.21 - bob); ctx.lineTo(0.44, -0.22 - bob); ctx.closePath(); ctx.fill();
+  ell(ctx, 0.64, -0.265 - bob, 0.03, 0.025, '#1C1C1F');
+  ctx.fillStyle = '#4E535B'; for (const ex of [0.3, 0.38]) { ctx.beginPath(); ctx.moveTo(ex - 0.04, -0.38 - bob); ctx.lineTo(ex, -0.52 - bob); ctx.lineTo(ex + 0.05, -0.39 - bob); ctx.closePath(); ctx.fill(); }
+  ell(ctx, 0.44, -0.33 - bob, 0.022, 0.018, '#E8B53A'); ell(ctx, 0.445, -0.333 - bob, 0.01, 0.01, '#1C1C1F');
+  ctx.restore();
+}
+function updateParticles(dt) {
+  for (const a of [SPARKS, SMOKE]) { for (const p of a) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; } for (let i = a.length - 1; i >= 0; i--) if (a[i].t > a[i].life) a.splice(i, 1); }
+  if (SPARKS.length > 80) SPARKS.splice(0, SPARKS.length - 80); if (SMOKE.length > 60) SMOKE.splice(0, SMOKE.length - 60);
+}
+function drawParticles() {
+  for (const p of SMOKE) { const k = p.t / p.life, r = p.r + k * 0.45; ctx.fillStyle = rad(ctx, p.x, p.y, 0, r, [[0, `rgba(190,196,206,${0.35 * (1 - k)})`], [1, 'rgba(190,196,206,0)']]); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const p of SPARKS) { const k = p.t / p.life; ctx.fillStyle = `rgba(255,${180 - k * 100 | 0},60,${1 - k})`; ctx.fillRect(p.x - 0.015, p.y - 0.015, 0.03, 0.03); }
+  ctx.restore();
+}
+function render(tm) {
+  if (!S) return;
+  camera(); buildGround();
+  const now = performance.now();
+  if (!S.sleep) {
+    if (!LASTP || Math.hypot(S.p.x - LASTP.x, S.p.y - LASTP.y) > 2) LASTP = { x: S.p.x, y: S.p.y, s: 1 };
+    else if (Math.hypot(S.p.x - LASTP.x, S.p.y - LASTP.y) > 0.3) { LASTP.s = -LASTP.s; TRACKS.push({ x: S.p.x + LASTP.s * 0.07 * -S.fy, y: S.p.y + 0.22 + LASTP.s * 0.07 * S.fx, a: Math.atan2(S.fy, S.fx) + Math.PI / 2, s: LASTP.s, t: now }); LASTP.x = S.p.x; LASTP.y = S.p.y; if (TRACKS.length > 220) TRACKS.shift(); }
+  }
+  updateParticles(Math.min(0.05, FRAME_DT));
+  ctx.setTransform(DPR * TS, 0, 0, DPR * TS, -CAM.x * DPR * TS, -CAM.y * DPR * TS);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const x0 = Math.floor(CAM.x) - 2, y0 = Math.floor(CAM.y) - 1, x1 = Math.ceil(CAM.x + VW / TS) + 2, y1 = Math.ceil(CAM.y + VH / TS) + 3;
+  ctx.fillStyle = '#16302A'; ctx.fillRect(CAM.x - 1, CAM.y - 1, VW / TS + 2, VH / TS + 2);
+  ctx.drawImage(GROUND, 0, 0, W, H);
+  if (!REDUCED) for (let k = 0; k < 6; k++) { const i = (Math.floor(tm * 0.7) * 97 + k * 389) % (W * H); if (S.m[i] === O.WATER) { const x = i % W, y = (i / W) | 0; ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.abs(Math.sin(tm * 3 + k))})`; ctx.fillRect(x + hv(i, 71) * 0.7, y + hv(i, 72) * 0.7, 0.08, 0.02); } }
+  drawTracks(now);
+  drawPlot(tm);
+  const ents = [{ y: S.sleep ? -99 : S.p.y, draw: () => drawPlayer(tm) }].concat(S.wolves.map((w) => ({ y: w.y, draw: () => drawWolf(w, tm) })));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!inMap(x, y)) continue;
+      const i = idx(x, y), o = S.m[i];
+      if (o === O.TREE) drawTree(x, y, i); else if (o === O.STUMP) drawStump(x, y, i); else if (o === O.BUSH) drawBush(x, y, true, i); else if (o === O.BUSHE) drawBush(x, y, false, i);
+      else if (o === O.GRASS) drawGrass(x, y, i); else if (o === O.STONE) drawStone(x, y, i); else if (o === O.BOULDER) drawBoulder(x, y, i);
+      if (S.b >= 3 && isRing(x, y)) drawWallTile(x, y);
+    }
+    if (y === BED[0].y && S.b >= 6) drawBed();
+    if (y === HEARTH.y && S.b >= 7) drawHearth(tm);
+    if (y === FIRE.y && S.b >= 1 && S.b < 7) drawCampfire(tm);
+    for (const e of ents) if (Math.floor(e.y + 0.3) === y) e.draw();
+  }
+  if (S.sleep) drawPlayer(tm);
+  if (S.b >= 4) drawRoof(inside() || S.sleep ? 0.16 : 1, tm);
+  drawParticles();
+  // destaque do alvo, seta de guia e barra de progresso
+  const f = !S.over && !S.sleep ? focusList()[0] : null;
+  if (f && f.x != null) { ctx.save(); ctx.setLineDash([0.12, 0.08]); ctx.lineDashOffset = -tm; ctx.lineWidth = 0.06; ctx.strokeStyle = '#FFB703'; ctx.strokeRect(f.x + 0.04, f.y + 0.04, 0.92, 0.92); ctx.restore(); }
+  if (f && f.k === 'wolf') { ctx.strokeStyle = '#FF6B6B'; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.ellipse(f.w.x, f.w.y - 0.1, 0.55, 0.34, 0, 0, Math.PI * 2); ctx.stroke(); }
+  const gd = SETTINGS.guide ? guideTarget() : null;
+  if (S.act) {
+    const p = S.p, k = S.act.t / S.act.dur;
+    ctx.fillStyle = 'rgba(20,16,38,.8)'; ctx.fillRect(p.x - 0.45, p.y - 1.15, 0.9, 0.16);
+    ctx.fillStyle = '#2A9D8F'; ctx.fillRect(p.x - 0.42, p.y - 1.12, 0.84 * k, 0.1);
+  }
+  // cor da hora: amanhecer e entardecer dourados; tempo fechado mais cinzento
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const w = weatherNow(), tod = todOf(S.time);
+  const gold = tod >= 72 && tod < 100 ? Math.min(1, (tod - 72) / 16) * (tod > 92 ? 1 - (tod - 92) / 8 : 1) : tod < 14 ? 1 - tod / 14 : 0;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply';
+  if (gold > 0) { ctx.fillStyle = `rgba(255,186,140,${0.32 * gold})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  const grey = { clear: 0, cloudy: 0.16, snow: 0.24, blizzard: 0.3 }[w];
+  if (grey) { ctx.fillStyle = `rgba(196,204,218,${grey})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  ctx.restore();
+  // luz da noite
+  const dark = clamp(0.8 * nightFactor() + (w === 'blizzard' ? 0.12 : w === 'snow' ? 0.06 : w === 'cloudy' ? 0.03 : 0), 0, 0.86);
+  const lights = [], fl = REDUCED ? 0 : 1;
+  if (fireLit() && !(S.b >= 7 && !inside() && !S.sleep)) { const fp = firePos(), [sx, sy] = toScreen(fp.x, fp.y); lights.push([sx, sy, (3.0 + 2.2 * Math.min(1, S.fuel / 120)) * TS * (1 + fl * (Math.sin(tm * 8) * 0.025 + Math.sin(tm * 13.7) * 0.015))]); }
+  if (S.b >= 7 && S.fuel > 0) { const [sx, sy] = toScreen(WINDOW.x + 0.5, WINDOW.y + 0.6); lights.push([sx, sy, 2.2 * TS]); }
+  { const [sx, sy] = toScreen(S.p.x, S.p.y); lights.push([sx, sy, 2.0 * TS]); }
+  if (dark > 0.01) {
+    lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lc.width, lc.height);
+    lctx.fillStyle = `rgba(6,12,36,${dark})`; lctx.fillRect(0, 0, lc.width, lc.height);
+    lctx.globalCompositeOperation = 'destination-out';
+    for (const [sx, sy, r] of lights) { const g = lctx.createRadialGradient(sx * DPR, sy * DPR, 0, sx * DPR, sy * DPR, r * DPR); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.2, 'rgba(0,0,0,.92)'); g.addColorStop(0.5, 'rgba(0,0,0,.55)'); g.addColorStop(0.78, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = g; lctx.beginPath(); lctx.arc(sx * DPR, sy * DPR, r * DPR, 0, Math.PI * 2); lctx.fill(); }
+    lctx.globalCompositeOperation = 'source-over';
+    // a neve iluminada pelo fogo fica alaranjada (multiply), não branca
+    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    for (const [sx, sy, r] of lights.slice(0, -1)) { const rr = r * DPR, g = ctx.createRadialGradient(sx * DPR, sy * DPR, 0, sx * DPR, sy * DPR, rr); g.addColorStop(0, `rgba(255,${Math.round(200 - 50 * dark)},${Math.round(150 - 80 * dark)},${Math.min(1, dark * 1.4)})`); g.addColorStop(0.6, `rgba(255,${Math.round(215 - 40 * dark)},${Math.round(180 - 60 * dark)},${Math.min(0.8, dark * 1.1)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(sx * DPR - rr, sy * DPR - rr, rr * 2, rr * 2); }
+    ctx.restore();
+    ctx.drawImage(lc, 0, 0);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const [sx, sy, r] of lights.slice(0, -1)) { const rr = r * DPR * 0.45, g = ctx.createRadialGradient(sx * DPR, sy * DPR, 0, sx * DPR, sy * DPR, rr); g.addColorStop(0, `rgba(255,120,30,${0.16 * dark + 0.03})`); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.fillRect(sx * DPR - rr, sy * DPR - rr, rr * 2, rr * 2); }
+    ctx.restore();
+    if (dark > 0.4) for (const wf of S.wolves) { const [sx, sy] = toScreen(wf.x + (wf.fx >= 0 ? 0.44 : -0.44), wf.y - 0.33); ctx.fillStyle = rad(ctx, sx * DPR, sy * DPR, 0, 5 * DPR, [[0, 'rgba(255,224,102,1)'], [0.35, 'rgba(255,224,102,.6)'], [1, 'rgba(255,224,102,0)']]); ctx.fillRect(sx * DPR - 5 * DPR, sy * DPR - 5 * DPR, 10 * DPR, 10 * DPR); }
+  } else if (fireLit()) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const fp = firePos(), [sx, sy] = toScreen(fp.x, fp.y), rr = 1.6 * TS * DPR, g = ctx.createRadialGradient(sx * DPR, sy * DPR, 0, sx * DPR, sy * DPR, rr);
+    g.addColorStop(0, 'rgba(255,140,50,.12)'); g.addColorStop(1, 'rgba(255,140,50,0)'); ctx.fillStyle = g; ctx.fillRect(sx * DPR - rr, sy * DPR - rr, rr * 2, rr * 2); ctx.restore();
+  }
+  // neve caindo, em três profundidades
+  const want = REDUCED ? { clear: 0, cloudy: 0, snow: 40, blizzard: 110 }[w] : { clear: 12, cloudy: 40, snow: 170, blizzard: 420 }[w];
+  while (FLAKES.length < want) FLAKES.push({ x: VR() * VW, y: VR() * VH, z: 0.35 + VR() * 1.1, v: 26 + VR() * 30 });
+  if (FLAKES.length > want) FLAKES.length = want;
+  const wind = w === 'blizzard' ? -300 : w === 'snow' ? -35 : -15, dtv = Math.min(0.05, FRAME_DT), fk = flakeSprite();
+  for (const fl2 of FLAKES) {
+    fl2.y += fl2.v * fl2.z * (w === 'blizzard' ? 2.2 : 1) * dtv; fl2.x += (wind * fl2.z * 0.6 + Math.sin(tm * 1.3 + fl2.z * 9) * 12) * dtv;
+    if (fl2.y > VH + 6) { fl2.y = -6; fl2.x = VR() * VW; } if (fl2.x < -12) fl2.x = VW + 8; if (fl2.x > VW + 12) fl2.x = -8;
+    const sz = (1.6 + fl2.z * 3.2) * DPR;
+    ctx.globalAlpha = clamp(0.35 + fl2.z * 0.5, 0, 1);
+    if (w === 'blizzard') ctx.drawImage(fk, fl2.x * DPR, fl2.y * DPR, sz * 2.6, sz * 0.8); else ctx.drawImage(fk, fl2.x * DPR, fl2.y * DPR, sz, sz);
+  }
+  ctx.globalAlpha = 1;
+  if (w === 'blizzard') { ctx.fillStyle = `rgba(225,232,245,${(inside() && S.b >= 4) ? 0.06 : 0.26})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  // vinheta leve
+  { const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.45, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * 0.75); g.addColorStop(0, 'rgba(10,15,35,0)'); g.addColorStop(1, 'rgba(10,15,35,.22)'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); }
+  // seta de guia (por cima de tudo)
+  if (gd && !S.over) drawGuide(gd, tm);
+  // textos flutuantes
+  ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(13 * DPR)}px "Segoe UI", Arial, sans-serif`;
+  for (const fx of FX) { const [sx, sy] = toScreen(fx.x, fx.y - fx.t * 0.8); ctx.globalAlpha = clamp(1.6 - fx.t, 0, 1); ctx.lineWidth = 3 * DPR; ctx.strokeStyle = 'rgba(20,16,38,.85)'; ctx.strokeText(fx.text, sx * DPR, sy * DPR); ctx.fillStyle = fx.color; ctx.fillText(fx.text, sx * DPR, sy * DPR); }
+  ctx.globalAlpha = 1;
+  // bordas de gelo quando o calor cai; vermelho quando ferido
+  if (S.warm < 45) { const a = (45 - S.warm) / 45 * 0.75, g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.3, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * 0.7); g.addColorStop(0, 'rgba(190,225,255,0)'); g.addColorStop(1, `rgba(190,225,255,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (HURT > 0) { const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.3, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * 0.7); g.addColorStop(0, 'rgba(255,60,60,0)'); g.addColorStop(1, `rgba(255,60,60,${0.5 * HURT})`); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (BUILT_FX > 0) { const [sx, sy] = toScreen(RING.x0 + 3, RING.y0 + 2.5); ctx.strokeStyle = `rgba(255,209,102,${BUILT_FX})`; ctx.lineWidth = 4 * DPR; ctx.beginPath(); ctx.arc(sx * DPR, sy * DPR, (1 - BUILT_FX) * 5 * TS * DPR + 10, 0, Math.PI * 2); ctx.stroke(); }
+}
+function guideTarget() {
+  if (S.sleep || S.ev) return null;
+  if (S.warm < 35 && fireLit() && !nearFire()) { const f = firePos(); return { x: f.x, y: f.y }; }
+  const nearest = (types) => nearestReachable(types);
+  if (S.food < 30 && S.inv.berry === 0) return nearest([O.BUSH]);
+  if (S.b >= STAGES.length) return null;
+  const st = STAGES[S.b];
+  if (afford(st.cost)) return nearPlot(2.5) ? null : { x: RING.x0 + 3, y: RING.y0 + 2.5 };
+  const miss = Object.entries(st.cost).find(([r, n]) => S.inv[r] < n)[0];
+  if (miss === 'wood') return nearest([O.TREE]);
+  if (miss === 'stone') return nearest(S.tools.pick ? [O.STONE, O.BOULDER] : [O.STONE]) || nearest([O.BOULDER]);
+  if (miss === 'fiber') return nearest([O.GRASS]);
+  return null;
+}
+// recurso mais perto pelo caminho a pé (não em linha reta): conta as voltas pela floresta e pelo lago
+let NR_CACHE = { k: '', v: null, t: 0 };
+function nearestReachable(types) {
+  const key = types.join(',') + '|' + Math.floor(S.p.x) + ',' + Math.floor(S.p.y) + '|' + S.b;
+  const now = performance.now();
+  if (NR_CACHE.k === key && now - NR_CACHE.t < 500) return NR_CACHE.v;
+  const { dist } = bfs(Math.floor(S.p.x), Math.floor(S.p.y), (x, y) => !solidAt(x, y, false));
+  let best = null, bd = 1e9;
+  for (let i = 0; i < W * H; i++) {
+    if (!types.includes(S.m[i])) continue;
+    const x = i % W, y = (i / W) | 0; if (isBorder(x, y)) continue;
+    let d = dist[i] >= 0 ? dist[i] : 1e9;
+    for (const [dx, dy] of DIRS8) { const nx = x + dx, ny = y + dy; if (inMap(nx, ny) && dist[idx(nx, ny)] >= 0) d = Math.min(d, dist[idx(nx, ny)] + 1); }
+    if (d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
+  }
+  NR_CACHE = { k: key, v: best, t: now };
+  return best;
+}
+function drawGuide(g, tm) {
+  let [sx, sy] = toScreen(g.x, g.y - 0.9);
+  const bounce = REDUCED ? 0 : Math.abs(Math.sin(tm * 4)) * 8;
+  const m = 28, off = sx < m || sy < m + 60 || sx > VW - m || sy > VH - m;
+  ctx.save(); ctx.scale(DPR, DPR);
+  if (off) {   // alvo fora da tela: a seta fica na borda, apontando para ele
+    const [px, py] = toScreen(S.p.x, S.p.y), a = Math.atan2(sy - py, sx - px), c = Math.cos(a), s = Math.sin(a);
+    const kx = c > 1e-6 ? (VW - m - px) / c : c < -1e-6 ? (m - px) / c : 1e9;
+    const ky = s > 1e-6 ? (VH - m - py) / s : s < -1e-6 ? (m + 60 - py) / s : 1e9;
+    const k = Math.max(0, Math.min(kx, ky));
+    sx = clamp(px + c * k, m, VW - m); sy = clamp(py + s * k, m + 60, VH - m);
+    ctx.translate(sx, sy); ctx.rotate(a - Math.PI / 2); ctx.translate(0, bounce * 0.6);
+  } else { ctx.translate(sx, sy - bounce); }
+  ctx.fillStyle = '#FFB703'; ctx.strokeStyle = '#2B1B3D'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-12, -4); ctx.lineTo(-5, -4); ctx.lineTo(-5, -16); ctx.lineTo(5, -16); ctx.lineTo(5, -4); ctx.lineTo(12, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/* ===================== Interface ===================== */
+const ICON = {
+  wood: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="6" width="15" height="8" rx="4" fill="#8B5A2B"/><ellipse cx="16" cy="10" rx="3" ry="4" fill="#C89B6D"/><ellipse cx="16" cy="10" rx="1.2" ry="1.8" fill="#A9774A"/></svg>',
+  stone: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15 L5 7 L11 4 L17 8 L18 15Z" fill="#7D8590"/><path d="M5 7 L11 4 L17 8 L11 9Z" fill="#A7AFB9"/></svg>',
+  fiber: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 18 Q6 9 3 3 M10 18 Q10 8 10 2 M15 18 Q14 9 17 3" stroke="#A98F4E" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  berry: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="12" r="4" fill="#D62839"/><circle cx="13" cy="13" r="4" fill="#B5172B"/><path d="M10 8 q1-4 5-5" stroke="#2A9D8F" stroke-width="2" fill="none"/></svg>',
+  fish: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10 Q8 3 14 10 Q8 17 2 10Z" fill="#4F86B5"/><path d="M14 10 L19 6 V14Z" fill="#3A6F99"/><circle cx="6" cy="9" r="1" fill="#fff"/></svg>',
+  meat: '<svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="11" cy="8" rx="6" ry="5" fill="#C8553D"/><rect x="3" y="12" width="6" height="3" rx="1.5" transform="rotate(-45 6 13.5)" fill="#F4EBDD"/></svg>',
+  axe: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="9" y="3" width="2.4" height="15" rx="1" fill="#8B5A2B"/><path d="M11 4 h5 a3 3 0 0 1 0 6 h-5z" fill="#9AA3AF"/></svg>',
+  pick: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="9" y="5" width="2.4" height="13" rx="1" fill="#8B5A2B"/><path d="M2 7 Q10 1 18 7 L17 8 Q10 4 3 8Z" fill="#9AA3AF"/></svg>',
+  rod: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 18 L16 3" stroke="#8B5A2B" stroke-width="2"/><path d="M16 3 Q18 10 15 15" stroke="#756986" stroke-width="1" fill="none"/><circle cx="15" cy="15.5" r="1.3" fill="#D62839"/></svg>',
+  cloak: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3 h8 l3 15 h-14z" fill="#A98F4E"/><path d="M6 3 l4 4 l4 -4" stroke="#6B4226" stroke-width="1.4" fill="none"/></svg>',
+  fur: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3 h8 l3 15 h-14z" fill="#8D6E52"/><path d="M5 17 h10" stroke="#F4EBDD" stroke-width="2"/></svg>'
+};
+let SETTINGS = { speed: 1, guide: true };
+let PAUSED = false, LAST_UI = '', BUMP = {};
+function bump(r) { BUMP[r] = performance.now(); }
+function overlayOpen() { return ['oHelp', 'oEvent', 'oEnd', 'oBuild', 'oCraft', 'oPause', 'oStart'].find((id) => !$('#' + id).hidden) || null; }
+function running() { return S && !S.over && !S.ev && !PAUSED && !overlayOpen(); }
+let LAST_FOCUS = null;
+function openPanel(id) {
+  if (!S || S.over) return;
+  ['oBuild', 'oCraft', 'oHelp', 'oPause'].forEach((o) => { if (o !== id) $('#' + o).hidden = true; });
+  if (!overlayOpen()) LAST_FOCUS = document.activeElement;
+  if (id === 'oBuild') renderBuild(); if (id === 'oCraft') renderCraft(); if (id === 'oPause') renderPause();
+  $('#' + id).hidden = false; HELD.clear();
+  const b = $('#' + id).querySelector('button:not(:disabled)'); if (b) b.focus();
+}
+function closePanel(id) { $('#' + id).hidden = true; if (LAST_FOCUS && LAST_FOCUS.focus && document.contains(LAST_FOCUS)) LAST_FOCUS.focus(); LAST_FOCUS = null; }
+function costHTML(cost) {
+  return Object.entries(cost).map(([r, n]) => { const ok = S.inv[r] >= n; return `<span class="cost ${ok ? 'ok' : 'no'}">${ICON[r]}<span>${esc(t('res.' + r))}</span> <b>${Math.min(S.inv[r], n)}/${n}</b>${ok ? ' ✓' : ''}</span>`; }).join('');
+}
+function renderBuild() {
+  const near = nearPlot(2.5);
+  $('#buildNote').textContent = t(near ? 'build.near' : 'build.far'); $('#buildNote').className = 'note' + (near ? ' ok' : '');
+  $('#buildList').innerHTML = STAGES.map((st, i) => {
+    const cls = i < S.b ? 'done' : i === S.b ? 'next' : 'locked';
+    let right = '';
+    if (i < S.b) right = `<span class="state">✓ ${esc(t('build.done'))}</span>`;
+    else if (i === S.b) right = `<button type="button" class="btn primary" data-build="${i}" ${near && afford(st.cost) ? '' : 'disabled'}>${esc(t('build.do'))}</button>`;
+    else right = `<span class="state">${esc(t('build.locked', t('st.' + STAGES[i - 1].id)))}</span>`;
+    return `<li class="item ${cls}"><span class="num">${i < S.b ? '✓' : i + 1}</span><div><h3>${esc(t('st.' + st.id))}</h3><p>${esc(t('std.' + st.id))}</p><div class="costs">${costHTML(st.cost)}</div></div>${right}</li>`;
+  }).join('');
+}
+function renderCraft() {
+  $('#craftList').innerHTML = TOOLS.map((tl) => {
+    const have = !!S.tools[tl.id];
+    const right = have ? `<span class="state">✓ ${esc(t('craft.have'))}</span>` : `<button type="button" class="btn primary" data-craft="${tl.id}" ${afford(tl.cost) ? '' : 'disabled'}>${esc(t('craft.do'))}</button>`;
+    return `<li class="item ${have ? 'done' : ''}"><span class="num">${ICON[tl.id]}</span><div><h3>${esc(t('tool.' + tl.id))}</h3><p>${esc(t('toold.' + tl.id))}</p><div class="costs">${costHTML(tl.cost)}</div></div>${right}</li>`;
+  }).join('');
+}
+function renderPause() {
+  $('#pauseInfo').textContent = t('pause.info', S.seed, S.days, Math.min(dayOf(S.time), S.days));
+  $('#speedIn2').value = String(SETTINGS.speed); $('#guideIn2').checked = SETTINGS.guide;
+}
+function showEvent() {
+  const id = S.ev.id, e = EV[id];
+  $('#evDay').textContent = t('ev.morning', S.ev.day);
+  $('#hEvent').textContent = t('ev.' + id + '.t'); $('#evText').textContent = t('ev.' + id + '.d');
+  const okA = !e.ok || e.ok();
+  $('#evA').querySelector('span').innerHTML = esc(t('ev.' + id + '.a')) + (okA ? '' : `<small>${esc(t('ev.need'))}</small>`);
+  $('#evA').disabled = !okA;
+  $('#evB').querySelector('span').textContent = e.bText ? e.bText() : t('ev.' + id + '.b');
+  if ($('#oEvent').hidden) { $('#oEvent').hidden = false; HELD.clear(); (okA ? $('#evA') : $('#evB')).focus(); }
+}
+function showEnd() {
+  const o = S.over;
+  $('#endIcon').textContent = o.win ? '☀' : '❄';
+  $('#hEnd').textContent = t(o.win ? 'end.win' : 'end.lose');
+  $('#endCause').textContent = o.win ? t('end.winText') : t('cause.' + o.cause);
+  $('#endStats').textContent = t('end.stats', o.day, S.days, S.b, S.st.wolves, S.st.wood);
+  $('#endSeed').textContent = t('end.seed', S.seed);
+  $('#endRecs').textContent = recText();
+  ['oBuild', 'oCraft', 'oHelp', 'oPause', 'oEvent'].forEach((x) => { $('#' + x).hidden = true; });
+  $('#oEnd').hidden = false; $('#bSame').focus();
+}
+function recText() { const st = store.get('stats') || { played: 0, wins: {} }; return t('start.rec', st.played, st.wins[3] || 0, st.wins[5] || 0, st.wins[7] || 0); }
+function fmtClock() { const h = (6 + todOf(S.time) / DAY * 24) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+const TEMP = (v) => (Math.round(v) > 0 ? '+' : '') + Math.round(v) + ' °C';
+const WICON = { clear: '☀', cloudy: '☁', snow: '❄', blizzard: '❄❄' };
+function setBar(id, v) {
+  const el = $('#' + id); el.querySelector('.fill').style.width = v.toFixed(1) + '%'; el.querySelector('b').textContent = Math.round(v);
+  el.querySelector('.track').setAttribute('aria-valuenow', Math.round(v)); el.classList.toggle('low', v < 25);
+}
+function uiTick() {
+  if (!S) return;
+  setBar('barLife', S.life); setBar('barWarm', S.warm); setBar('barFood', S.food);
+  const day = Math.min(dayOf(S.time), S.days), w = weatherNow();
+  $('#hDay').textContent = t('hud.day', day, S.days) + ' · ' + fmtClock();
+  $('#hTemp').textContent = WICON[w] + ' ' + t('w.' + w) + ' · ' + t('hud.out', TEMP(outTemp()));
+  $('#hFelt').textContent = t('hud.felt', TEMP(feltTemp()));
+  $('#hIn').textContent = S.sleep ? t('hud.sleeping') : inside() ? t('hud.inside') : '';
+  const fc = []; for (let d = dayOf(S.time) + 1; d <= Math.min(S.days, dayOf(S.time) + 2); d++) fc.push(`<span>${esc(t('hud.day', d, S.days).split('/')[0])}: ${WICON[S.weather[d - 1]]} ${esc(t('w.' + S.weather[d - 1]))}</span>`);
+  const fcH = fc.length ? `${esc(t('hud.forecast'))}: ${fc.join('')}` : '';
+  if ($('#hFc').dataset.h !== fcH) { $('#hFc').innerHTML = fcH; $('#hFc').dataset.h = fcH; }
+  const bs = (S.days - 1) * DAY, blz = $('#hBlz');
+  if (S.time < bs) { const hrs = (bs - S.time) / DAY * 24; blz.textContent = t('hud.blzIn', t('hud.dh', Math.floor(hrs / 24), Math.floor(hrs % 24))); blz.className = 'blz'; }
+  else { const hrs = (S.days * DAY - S.time) / DAY * 24, h = Math.floor(hrs), m = Math.floor((hrs - h) * 60); blz.textContent = t('hud.blzNow', t('hud.hm', h, String(m).padStart(2, '0'))); blz.className = 'blz now'; }
+  // mochila
+  let inv = `<h2>${esc(t('inv.h'))}</h2>`;
+  for (const r of RES) inv += `<span class="chip${BUMP[r] && performance.now() - BUMP[r] < 400 ? ' pop' : ''}" title="${esc(t('res.' + r))}">${ICON[r]}<span class="sr">${esc(t('res.' + r))}</span><b>${S.inv[r]}</b></span>`;
+  for (const tl of TOOLS) if (S.tools[tl.id]) inv += `<span class="chip tool" title="${esc(t('tool.' + tl.id))}">${ICON[tl.id]}<span>${esc(t('tool.' + tl.id))}</span></span>`;
+  if (S.fur) inv += `<span class="chip tool">${ICON.fur}<span>${esc(t('res.fur'))}</span></span>`;
+  if (inv !== LAST_UI) { $('#inv').innerHTML = inv; LAST_UI = inv; }
+  // dica do alvo
+  const f = S.over ? null : focusList()[0], pr = $('#prompt');
+  let ptxt = '';
+  if (f) {
+    const k = f.k;
+    if (k === 'boulder' && !S.tools.pick) ptxt = t('act.boulder') + ' — ' + t('need.pick');
+    else if (k === 'water' && !S.tools.rod) ptxt = t('act.water') + ' — ' + t('need.rod');
+    else if (k === 'fire') ptxt = t('act.fire', Math.round(S.fuel));
+    else if (k === 'plot') { const st = STAGES[S.b]; ptxt = afford(st.cost) ? t('act.plot', t('st.' + st.id)) : t('act.plotNeed', t('st.' + st.id), missingText(st.cost)); }
+    else ptxt = t('act.' + k);
+  }
+  if (ptxt) { const h = `<kbd>E</kbd>${esc(ptxt)}`; if (pr.dataset.h !== h) { pr.innerHTML = h; pr.dataset.h = h; } pr.hidden = false; } else pr.hidden = true;
+  // objetivo
+  let g = '', sub = '';
+  if (S.b < STAGES.length) { const st = STAGES[S.b]; g = t('goal.next', t('st.' + st.id)) + ' — ' + (afford(st.cost) ? t('goal.ready') : t('goal.missing', missingText(st.cost))); }
+  else g = t('goal.done');
+  if (S.warm < 30) sub = t('goal.cold'); else if (S.food < 25) sub = t('goal.food'); else if (S.b >= 1 && S.fuel < 40 && (nightFactor() > 0 || S.b >= 7)) sub = t('goal.fire'); else if (!S.tools.axe && S.b >= 1) sub = t('goal.axe');
+  const gh = esc(g) + (sub ? `<small>${esc(sub)}</small>` : '');
+  if ($('#goal').dataset.h !== gh) { $('#goal').innerHTML = gh; $('#goal').dataset.h = gh; }
+  // botões
+  $('#aAct').disabled = !!S.over; $('#aAct').classList.toggle('hot', !!f);
+  $('#aEat').disabled = !!S.over || S.inv.berry + S.inv.fish + S.inv.meat === 0;
+  $('#aFuel').disabled = !!S.over || S.b < 1 || S.inv.wood < 1;
+  $('#aFuel').classList.toggle('hot', S.b >= 1 && S.fuel < 40 && S.inv.wood > 0);
+  $('#aBuild').classList.toggle('hot', S.b < STAGES.length && afford(STAGES[S.b].cost));
+  $('#aSleep').disabled = !!S.over || S.b < 6;
+  $('#aSleep').querySelector('span').textContent = t(S.sleep ? 'act.wake' : 'b.sleep');
+  // mensagens
+  while (MSGQ.length) {
+    const m = MSGQ.shift(), el = document.createElement('div');
+    el.className = 'toast' + (m.warn ? ' warn' : ''); el.textContent = t(m.k, ...m.a);
+    const box = $('#toasts'); box.appendChild(el); while (box.children.length > 3) box.removeChild(box.firstChild);
+    setTimeout(() => el.remove(), m.warn ? 5200 : 3200);
+  }
+  if (S.ev && $('#oEvent').hidden) showEvent();
+}
+function applyStatic() {
+  document.documentElement.lang = HTML_LANG[LANG];
+  document.title = t('title') + ' · Giovani Perotto Mesquita';
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll('[data-ta]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.ta)); if (el.tagName === 'BUTTON') el.title = t(el.dataset.ta); });
+  cv.setAttribute('aria-label', t('cv.label')); cv.setAttribute('role', 'img');
+  $('#helpList').innerHTML = ['help.r1', 'help.r2', 'help.r3', 'help.r4', 'help.r5', 'help.r6', 'help.r7'].map((k) => `<li>${esc(t(k))}</li>`).join('');
+  $('#foot').textContent = t('help.credit');
+  $('#lang').value = LANG;
+  $('#recs').textContent = recText();
+  const sv = store.get('save');
+  if (sv && validSave(sv)) { $('#bCont').hidden = false; $('#bCont').textContent = t('start.cont', Math.min(dayOf(sv.time), sv.days), sv.days); } else $('#bCont').hidden = true;
+  LAST_UI = ''; $('#goal').dataset.h = ''; $('#prompt').dataset.h = ''; $('#hFc').dataset.h = '';
+  if (S && !$('#oBuild').hidden) renderBuild(); if (S && !$('#oCraft').hidden) renderCraft(); if (S && !$('#oPause').hidden) renderPause();
+  if (S && S.ev && !$('#oEvent').hidden) showEvent(); if (S && S.over && !$('#oEnd').hidden) showEnd();
+}
+function setLang(l) {
+  LANG = l; store.set('lang', l);
+  if (history.replaceState) history.replaceState(null, '', l === 'pt' ? location.pathname + location.search : '#' + l);
+  applyStatic();
+}
+function setTheme(th) { document.documentElement.dataset.theme = th; store.set('theme', th); }
+function validSave(s) { return s && s.v === 1 && Array.isArray(s.m) && s.m.length === W * H && !s.over && [3, 5, 7].includes(s.days) && typeof s.time === 'number'; }
+function save() { if (S && !S.over && !S.demo) store.set('save', S); }
+
+/* ===================== Início e fim ===================== */
+function randSeed() { return Math.floor(Math.random() * 1000000); }   // só escolhe a semente; a partida usa o gerador semeado
+function showStart() {
+  PAUSED = false;
+  ['oPause', 'oBuild', 'oCraft', 'oEvent', 'oEnd', 'oHelp'].forEach((x) => { $('#' + x).hidden = true; });
+  const days = store.get('days') || 5;
+  document.querySelectorAll('input[name="mode"]').forEach((r) => { r.checked = +r.value === days; });
+  $('#seedIn').value = String(randSeed()); $('#seedErr').hidden = true;
+  $('#speedIn').value = String(SETTINGS.speed); $('#guideIn').checked = SETTINGS.guide;
+  applyStatic();
+  $('#oStart').hidden = false; $('#bPlay').focus();
+}
+function startGame(seed, days) {
+  MSGQ.length = 0; FX.length = 0; $('#toasts').textContent = '';
+  newState(seed, days); store.set('days', days);
+  ['oStart', 'oPause', 'oBuild', 'oCraft', 'oEvent', 'oEnd', 'oHelp'].forEach((x) => { $('#' + x).hidden = true; });
+  PAUSED = false; HELD.clear(); save(); cv.focus({ preventScroll: true });
+}
+function readSeed() {
+  const v = $('#seedIn').value.trim();
+  if (!/^\d{1,6}$/.test(v)) { $('#seedErr').textContent = t('seed.bad'); $('#seedErr').hidden = false; $('#seedIn').focus(); return null; }
+  return +v;
+}
+$('#bPlay').addEventListener('click', () => {
+  const seed = readSeed(); if (seed == null) return;
+  const r = document.querySelector('input[name="mode"]:checked'); startGame(seed, r ? +r.value : 5);
+});
+$('#bCont').addEventListener('click', () => {
+  const sv = store.get('save'); if (!validSave(sv)) { showStart(); return; }
+  S = sv; S.inp = { x: 0, y: 0 }; MSGQ.length = 0; FX.length = 0;
+  $('#oStart').hidden = true; PAUSED = false; cv.focus({ preventScroll: true });
+});
+$('#bSeedRand').addEventListener('click', () => { $('#seedIn').value = String(randSeed()); $('#seedErr').hidden = true; });
+$('#speedIn').addEventListener('change', (e) => { SETTINGS.speed = +e.target.value; store.set('settings', SETTINGS); });
+$('#speedIn2').addEventListener('change', (e) => { SETTINGS.speed = +e.target.value; store.set('settings', SETTINGS); });
+$('#guideIn').addEventListener('change', (e) => { SETTINGS.guide = e.target.checked; store.set('settings', SETTINGS); });
+$('#guideIn2').addEventListener('change', (e) => { SETTINGS.guide = e.target.checked; store.set('settings', SETTINGS); });
+$('#bResume').addEventListener('click', () => { PAUSED = false; closePanel('oPause'); });
+$('#bRestart').addEventListener('click', () => { if (confirm(t('confirm.restart'))) startGame(S.seed, S.days); });
+$('#bMenu').addEventListener('click', () => { save(); showStart(); });
+$('#bSame').addEventListener('click', () => startGame(S.seed, S.days));
+$('#bNew2').addEventListener('click', showStart);
+$('#bNew').addEventListener('click', () => { save(); showStart(); });
+$('#bHelp').addEventListener('click', () => { if ($('#oStart').hidden && S && !S.over) openPanel('oHelp'); else { $('#oHelp').hidden = false; $('#oHelp').querySelector('button').focus(); } });
+$('#lang').addEventListener('change', (e) => setLang(e.target.value));
+$('#bTheme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closePanel(b.closest('.overlay').id)));
+$('#buildList').addEventListener('click', (e) => { const b = e.target.closest('[data-build]'); if (!b) return; if (buildNext()) { renderBuild(); uiTick(); const nb = $('#buildList [data-build]') || $('#oBuild [data-close]'); if (nb && !nb.disabled) nb.focus(); else $('#oBuild [data-close]').focus(); } });
+$('#craftList').addEventListener('click', (e) => { const b = e.target.closest('[data-craft]'); if (!b) return; if (craft(b.dataset.craft)) { renderCraft(); uiTick(); $('#oCraft [data-close]').focus(); } });
+$('#evA').addEventListener('click', () => { chooseEvent('a'); $('#oEvent').hidden = true; cv.focus({ preventScroll: true }); });
+$('#evB').addEventListener('click', () => { chooseEvent('b'); $('#oEvent').hidden = true; cv.focus({ preventScroll: true }); });
+$('#aAct').addEventListener('click', () => interact());
+$('#aEat').addEventListener('click', () => S && !S.over && eat());
+$('#aFuel').addEventListener('click', () => S && !S.over && addWood());
+$('#aBuild').addEventListener('click', () => openPanel('oBuild'));
+$('#aCraft').addEventListener('click', () => openPanel('oCraft'));
+$('#aSleep').addEventListener('click', () => S && !S.over && toggleSleep());
+$('#aPause').addEventListener('click', () => { if (S && !S.over) { PAUSED = true; openPanel('oPause'); } });
+document.querySelectorAll('.overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o && ['oBuild', 'oCraft', 'oHelp'].includes(o.id)) closePanel(o.id); }));
+
+/* Teclado */
+const HELD = new Set();
+const KEYMOVE = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.key === 'Enter' && e.target.id === 'seedIn') $('#bPlay').click(); return; }
+  const ov = overlayOpen();
+  if (ov) {
+    if (e.code === 'Escape' && ['oBuild', 'oCraft', 'oHelp'].includes(ov)) { e.preventDefault(); closePanel(ov); }
+    else if (e.code === 'Escape' && ov === 'oPause') { e.preventDefault(); PAUSED = false; closePanel(ov); }
+    else if (ov === 'oEvent' && (e.key === '1' || e.key === '2')) { e.preventDefault(); const b = e.key === '1' ? $('#evA') : $('#evB'); if (!b.disabled) b.click(); }
+    else if ((ov === 'oBuild' && e.code === 'KeyB') || (ov === 'oCraft' && e.code === 'KeyC')) { e.preventDefault(); closePanel(ov); }
+    return;
+  }
+  if (!S || S.over) return;
+  if (KEYMOVE[e.code]) { HELD.add(e.code); e.preventDefault(); return; }
+  if (e.repeat) return;
+  const onButton = tag === 'BUTTON';
+  switch (e.code) {
+    case 'KeyE': interact(); break;
+    case 'Space': if (onButton) return; e.preventDefault(); interact(); break;
+    case 'KeyQ': eat(); break;
+    case 'KeyF': addWood(); break;
+    case 'KeyB': openPanel('oBuild'); break;
+    case 'KeyC': openPanel('oCraft'); break;
+    case 'KeyZ': toggleSleep(); break;
+    case 'Escape': case 'KeyP': PAUSED = true; openPanel('oPause'); break;
+    default: return;
+  }
+});
+window.addEventListener('keyup', (e) => { HELD.delete(e.code); });
+window.addEventListener('blur', () => HELD.clear());
+function inputVec() {
+  let x = 0, y = 0;
+  for (const c of HELD) { x += KEYMOVE[c][0]; y += KEYMOVE[c][1]; }
+  return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+}
+
+/* Mouse e toque: toque no chão anda; num recurso, vai até ele e colhe */
+cv.addEventListener('click', (e) => {
+  if (!running()) return;
+  const r = cv.getBoundingClientRect(), wx = CAM.x + (e.clientX - r.left) / TS, wy = CAM.y + (e.clientY - r.top) / TS;
+  if (S.sleep) { wake('msg.wake'); return; }
+  const wolf = S.wolves.find((w) => Math.hypot(w.x - wx, w.y - 0.1 - wy) < 0.6);
+  if (wolf) { if (Math.hypot(wolf.x - S.p.x, wolf.y - S.p.y) < 1.6) { S.path = null; hitWolf(wolf); } else planPath(Math.floor(wolf.x), Math.floor(wolf.y), false); return; }
+  let tx = Math.floor(wx), ty = Math.floor(wy);
+  // árvores são altas: um toque na copa, logo acima da casa, também vale para a árvore
+  if (!tileTarget(tx, ty) && inMap(tx, ty + 1) && S.m[idx(tx, ty + 1)] === O.TREE && wy - ty > 0.45) ty += 1;
+  const k = tileTarget(tx, ty);
+  if (k) {
+    if (rectDist(S.p.x, S.p.y, tx, ty) <= 0.8) { S.path = null; S.pend = null; doTarget({ k, x: tx, y: ty }); }
+    else if (!planPath(tx, ty, true)) msg('msg.noPath');
+  } else if (inMap(tx, ty) && !planPath(tx, ty, false)) msg('msg.noPath');
+});
+
+/* Laço principal */
+let LAST_T = performance.now(), ACC = 0, FRAME_DT = 0.016, SAVE_T = 0, UI_T = 0;
+function frame(now) {
+  const el = Math.min(0.25, (now - LAST_T) / 1000); LAST_T = now; FRAME_DT = el;
+  const tm = now / 1000;
+  if (running()) {
+    ACC += el * SETTINGS.speed * (S.sleep ? 6 : 1);
+    let n = 0;
+    while (ACC >= DT && n < 600) { S.inp = S.sleep ? { x: 0, y: 0 } : inputVec(); if (S.inp.x || S.inp.y) { if (S.sleep) wake('msg.wake'); } step(DT); ACC -= DT; n++; if (!running()) { ACC = 0; break; } }
+    SAVE_T += el; if (SAVE_T > 2) { SAVE_T = 0; save(); }
+  } else ACC = 0;
+  for (const fx of FX) fx.t += el; while (FX.length && FX[0].t > 1.6) FX.shift();
+  HURT = Math.max(0, HURT - el * 1.5); BUILT_FX = Math.max(0, BUILT_FX - el * 0.9);
+  if (S) { render(tm); UI_T += el; if (UI_T > 0.08) { UI_T = 0; uiTick(); } }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (S && !S.over && !overlayOpen()) { PAUSED = true; openPanel('oPause'); } } });
+window.addEventListener('pagehide', save);
+new ResizeObserver(() => { resize(); if (S) render(performance.now() / 1000); }).observe($('#stage'));
+
+/* Arranque */
+(function init() {
+  const h = (location.hash || '').slice(1), sl = store.get('lang'), nl = (navigator.language || 'pt').slice(0, 2);
+  LANG = LANGS.includes(h) ? h : LANGS.includes(sl) ? sl : LANGS.includes(nl) ? nl : 'pt';
+  const th = store.get('theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = th;
+  const st = store.get('settings'); if (st && typeof st === 'object') SETTINGS = { speed: [1, 2, 3].includes(st.speed) ? st.speed : 1, guide: st.guide !== false };
+  resize();
+  // mostra um mapa de fundo atrás da tela inicial
+  newState(2026, 5); S.demo = 1; MSGQ.length = 0;
+  showStart();
+  requestAnimationFrame(frame);
+})();
+window.addEventListener('hashchange', () => { const h = (location.hash || '').slice(1); if (LANGS.includes(h) && h !== LANG) setLang(h); });
+</script>
+</body>
+</html>
