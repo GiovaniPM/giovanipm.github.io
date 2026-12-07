@@ -47,6 +47,8 @@ header.top{position:relative;z-index:15;display:flex;align-items:center;gap:14px
 .ver{display:inline-flex;align-items:center;font-size:11.5px;font-weight:500;color:var(--mut);background:var(--sub);border:1px solid var(--bd);border-radius:999px;padding:1px 9px;vertical-align:middle;font-family:var(--mono)}
 .dot{display:none;align-items:center;gap:6px;font-size:12px;color:var(--put);font-weight:500}
 #ui.dirty .dot{display:inline-flex}
+@media (max-width:480px){.ro .ro-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.ro{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--mut);background:var(--sub);border:1px solid var(--bd);border-radius:999px;padding:1px 9px;white-space:nowrap}
 .seg{display:flex;padding:3px;gap:2px;background:var(--sub);border:1px solid var(--bd);border-radius:10px}
 .seg button{border:0;background:transparent;border-radius:7px;height:28px;padding:0 14px;color:var(--mut);box-shadow:none}
 .seg button:hover{color:var(--txt);background:transparent;transform:none}
@@ -347,6 +349,11 @@ const AUTH=[['none','Nenhuma'],['bearer','Bearer Token'],['basic','Basic (usuár
 
 const app=document.getElementById('app');
 const dataEl=document.getElementById('api-data');
+/* Cópia somente leitura (Exportar ▾ → HTML somente leitura): o bloco de dados traz data-readonly="1".
+   O app fica no modo Visualizar, sem editar, importar, salvar nem começar documento novo. É uma trava de interface:
+   quem abrir o arquivo num editor de texto ainda pode mudar o conteúdo. */
+const RO=dataEl.dataset.readonly==='1';
+const RO_OK=new Set(['goto','ep','schema','toggle','run','copyCurl','export','exportPostman','exportPytest','exportPdf','exportMd','exportIris']);
 let state;
 try{state=JSON.parse(dataEl.textContent);}catch(e){state=blank();}
 normalize(state);
@@ -427,20 +434,21 @@ function render(){
   document.title=(state.info.title||'API')+' — Documentação';
   const m=document.getElementById('main'),n=document.getElementById('nav');
   const ms=m?m.scrollTop:0,ns=n?n.scrollTop:0;
-  root.innerHTML=topbar()+`<div class="layout"><aside id="side"><div class="search"><input id="q" placeholder="Filtrar endpoints…" value="${esc(ui.q)}"></div><nav id="nav">${nav()}</nav><div class="side-foot">Os dados ficam dentro deste arquivo HTML. Use <b>Salvar</b> (Ctrl+S) para gravar as alterações.</div></aside><main id="main"><div class="wrap">${ui.mode==='view'?viewMain():editMain()}</div></main></div>`;
+  root.innerHTML=topbar()+`<div class="layout"><aside id="side"><div class="search"><input id="q" placeholder="Filtrar endpoints…" value="${esc(ui.q)}"></div><nav id="nav">${nav()}</nav><div class="side-foot">${RO?'Cópia somente leitura desta documentação: não é possível editar, importar nem salvar.':'Os dados ficam dentro deste arquivo HTML. Use <b>Salvar</b> (Ctrl+S) para gravar as alterações.'}</div></aside><main id="main"><div class="wrap">${ui.mode==='view'?viewMain():editMain()}</div></main></div>`;
   document.getElementById('main').scrollTop=ms;document.getElementById('nav').scrollTop=ns;
   if(ui.dirty)root.classList.add('dirty');
 }
 function refreshChrome(){
-  const t=root.querySelector('header.top');if(t)t.outerHTML=topbar();
+  // só título e versão mudam com a edição; trocar a barra inteira fecharia um menu aberto e trocaria os botões
+  const b=root.querySelector('header.top .brand');if(b){const tmp=document.createElement('div');tmp.innerHTML=topbar();b.replaceWith(tmp.querySelector('.brand'));}
   const n=document.getElementById('nav');if(n){const s=n.scrollTop;n.innerHTML=nav();n.scrollTop=s;}
   document.title=(state.info.title||'API')+' — Documentação';
   if(ui.sel.type==='ep'){const e=epById(ui.sel.id),h=document.getElementById('edh-t');if(e&&h)h.innerHTML=edTitle(e);}
 }
 function topbar(){
-  return `<header class="top"><div class="brand"><span class="logo">{ }</span><b>${esc(state.info.title||'API')}</b>${state.info.version?`<span class="ver">v${esc(state.info.version)}</span>`:''}<span class="dot" title="Alterações não salvas">● não salvo</span></div>
-  <div class="seg"><button data-act="mode" data-v="view" class="${ui.mode==='view'?'on':''}">Visualizar</button><button data-act="mode" data-v="edit" class="${ui.mode==='edit'?'on':''}">Editar</button></div>
-  <div class="acts"><button class="primary" data-act="save" title="Ctrl+S">Salvar</button><details class="menu"><summary>Exportar ▾</summary><div class="menu-pop"><button data-act="export">OpenAPI 3<small>Especificação JSON (Swagger, Redoc, geradores de código)</small></button><button data-act="exportPostman">Postman<small>Collection v2.1, pronta para importar no Postman</small></button><button data-act="exportPytest">Testes Python<small>App de testes test_*.py (pytest + requests)</small></button><button data-act="exportIris">InterSystems IRIS<small>Classe %CSP.REST (.cls) com rotas e stubs</small></button><button data-act="exportMd">Markdown<small>Arquivo .md para README, wiki ou repositório</small></button><button data-act="exportPdf">PDF<small>Documento para impressão ou “Salvar como PDF”</small></button></div></details><details class="menu"><summary>Importar ▾</summary><div class="menu-pop"><button data-act="importSpec">Swagger / OpenAPI<small>Arquivo .json ou .yaml (Swagger 2.0 ou OpenAPI 3)</small></button><button data-act="importUrl">Swagger por URL<small>Baixa a especificação de um endereço (ex.: …/swagger.json)</small></button><button data-act="importPostman">Collection do Postman<small>Arquivo .json exportado pelo Postman (v2.0 ou v2.1)</small></button></div></details><button data-act="new">Novo</button></div></header>`;
+  return `<header class="top"><div class="brand"><span class="logo">{ }</span><b>${esc(state.info.title||'API')}</b>${state.info.version?`<span class="ver">v${esc(state.info.version)}</span>`:''}<span class="dot" title="Alterações não salvas">● não salvo</span>${RO?'<span class="ro" title="Esta cópia só abre no modo Visualizar"><span aria-hidden="true">🔒</span><span class="ro-t">Somente leitura</span></span>':''}</div>
+  ${RO?'':`<div class="seg"><button data-act="mode" data-v="view" class="${ui.mode==='view'?'on':''}">Visualizar</button><button data-act="mode" data-v="edit" class="${ui.mode==='edit'?'on':''}">Editar</button></div>`}
+  <div class="acts">${RO?'':'<button class="primary" data-act="save" title="Ctrl+S">Salvar</button>'}<details class="menu"><summary>Exportar ▾</summary><div class="menu-pop"><button data-act="export">OpenAPI 3<small>Especificação JSON (Swagger, Redoc, geradores de código)</small></button><button data-act="exportPostman">Postman<small>Collection v2.1, pronta para importar no Postman</small></button><button data-act="exportPytest">Testes Python<small>App de testes test_*.py (pytest + requests)</small></button><button data-act="exportIris">InterSystems IRIS<small>Classe %CSP.REST (.cls) com rotas e stubs</small></button><button data-act="exportMd">Markdown<small>Arquivo .md para README, wiki ou repositório</small></button>${RO?'':'<button data-act="exportHtml">HTML somente leitura<small>Cópia deste arquivo que só abre no modo Visualizar, sem editar, importar ou salvar</small></button>'}<button data-act="exportPdf">PDF<small>Documento para impressão ou “Salvar como PDF”</small></button></div></details>${RO?'':'<details class="menu"><summary>Importar ▾</summary><div class="menu-pop"><button data-act="importSpec">Swagger / OpenAPI<small>Arquivo .json ou .yaml (Swagger 2.0 ou OpenAPI 3)</small></button><button data-act="importUrl">Swagger por URL<small>Baixa a especificação de um endereço (ex.: …/swagger.json)</small></button><button data-act="importPostman">Collection do Postman<small>Arquivo .json exportado pelo Postman (v2.0 ou v2.1)</small></button></div></details><button data-act="new">Novo</button>'}</div></header>`;
 }
 function groups(){
   const q=ui.q.trim().toLowerCase();const map=new Map();
@@ -629,6 +637,7 @@ function edSchema(i){
 function scrollToEl(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function act(a,t){
   const id=t.dataset.id;
+  if(RO&&!RO_OK.has(a))return;
   switch(a){
     case 'mode':ui.mode=t.dataset.v;render();break;
     case 'save':save();break;
@@ -638,6 +647,7 @@ function act(a,t){
     case 'exportPdf':closeMenus();exportPdf();break;
     case 'exportMd':closeMenus();exportMarkdown();break;
     case 'exportIris':closeMenus();exportIris();break;
+    case 'exportHtml':closeMenus();exportHtml();break;
     case 'importSpec':closeMenus();fileInput.accept='.json,.yaml,.yml,application/json';fileInput.click();break;
     case 'importPostman':closeMenus();fileInput.accept='.json,application/json';fileInput.click();break;
     case 'importUrl':closeMenus();importUrl();break;
@@ -678,44 +688,60 @@ root.addEventListener('focusin',ev=>{const el=ev.target;if(el.dataset&&el.datase
 root.addEventListener('input',ev=>{
   const el=ev.target,d=el.dataset;
   if(el.id==='q'){ui.q=el.value;const n=document.getElementById('nav');n.innerHTML=nav();if(ui.mode==='view')document.querySelector('#main .wrap').innerHTML=viewMain();return;}
-  if(d.p){setP(state,d.p,el.type==='checkbox'?el.checked:el.value);markDirty();
+  if(d.p&&!RO){setP(state,d.p,el.type==='checkbox'?el.checked:el.value);markDirty();
     if(d.json){const bad=el.value&&!isJson(el.value);el.classList.toggle('bad',!!bad);const st=el.parentElement.querySelector('.jsonst');if(st)st.textContent=bad?'JSON inválido (será tratado como texto)':'';}
     return;}
   if(d.try){const t=tv(d.try);if(d.k==='__body')t.body=el.value;else t.p[d.k]=el.value;const u=document.getElementById('url-'+d.try),e=epById(d.try);if(u&&e)u.textContent=buildUrl(e);return;}
   if(d.cred){ui.cred[d.cred]=el.value;}
 });
+/* O campo perde o foco (e dispara 'change') no pointerdown do clique seguinte. Redesenhar a barra superior ou a lateral nesse
+   instante troca o botão que está sob o ponteiro, e o clique se perde. Com o ponteiro pressionado, o redesenho espera o clique terminar. */
+let ptrDown=false;const afterPtr=new Set();
+function whenFree(fn){if(ptrDown)afterPtr.add(fn);else fn();}
+document.addEventListener('pointerdown',()=>{ptrDown=true;},true);
+const ptrEnd=()=>{if(!ptrDown)return;ptrDown=false;if(afterPtr.size)setTimeout(()=>{const fs=[...afterPtr];afterPtr.clear();fs.forEach(f=>f());},0);};
+document.addEventListener('pointerup',ptrEnd,true);document.addEventListener('pointercancel',ptrEnd,true);
 root.addEventListener('change',ev=>{
   const el=ev.target,d=el.dataset;
   if(d.ui==='server'){ui.server=+el.value;root.querySelectorAll('[id^="url-"]').forEach(u=>{const e=epById(u.id.slice(4));if(e)u.textContent=buildUrl(e);});return;}
-  if(d.p){
+  if(d.p&&!RO){
     if(/^tags\.\d+\.name$/.test(d.p)&&ui.oldTag!=null&&ui.oldTag!==el.value){const old=ui.oldTag;state.endpoints.forEach(e=>{if(e.tag===old)e.tag=el.value;});ui.oldTag=el.value;}
-    if(d.rr){render();return;}
-    refreshChrome();
+    if(d.rr){whenFree(render);return;}
+    whenFree(refreshChrome);
   }
 });
 fileInput.addEventListener('change',async()=>{
-  const f=fileInput.files[0];if(!f)return;fileInput.value='';
+  const f=fileInput.files[0];if(!f)return;fileInput.value='';if(RO)return;
   await importText(await f.text(),f.name);
 });
 let dragN=0;
-window.addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragN++;document.body.classList.add('drag');}});
+window.addEventListener('dragenter',e=>{if(!RO&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragN++;document.body.classList.add('drag');}});
 window.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;document.body.classList.remove('drag');}});
 window.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault();});
-window.addEventListener('drop',async e=>{dragN=0;document.body.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();await importText(await f.text(),f.name);});
+window.addEventListener('drop',async e=>{dragN=0;document.body.classList.remove('drag');const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();
+  if(RO){toast('Esta cópia é somente leitura: não é possível importar.',true);return;}await importText(await f.text(),f.name);});
 document.addEventListener('click',e=>{const d=e.target.closest('details.menu');root.querySelectorAll('details.menu[open]').forEach(x=>{if(x!==d)x.removeAttribute('open');});});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();}});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(RO)toast('Esta cópia é somente leitura: não é possível salvar.',true);else save();}});
 window.addEventListener('beforeunload',e=>{if(ui.dirty){e.preventDefault();e.returnValue='';}});
 
 /* ---------- persistência no próprio HTML ---------- */
 function fileName(){let n='';try{n=decodeURIComponent(location.pathname.split('/').pop()||'');}catch(e){}return /\.html?$/i.test(n)?n:'api-docs.html';}
-function buildHtml(){
+function buildHtml(ro){
   const clone=document.documentElement.cloneNode(true);
   clone.querySelector('#app').innerHTML='';
-  clone.querySelector('#api-data').textContent='\n'+JSON.stringify(state,null,1).replace(/<\//g,'<\\/').replace(/<!--/g,'<\\u0021--')+'\n';
+  const de=clone.querySelector('#api-data');
+  if(ro||RO)de.setAttribute('data-readonly','1');else de.removeAttribute('data-readonly');
+  de.textContent='\n'+JSON.stringify(state,null,1).replace(/<\//g,'<\\/').replace(/<!--/g,'<\\u0021--')+'\n';
   const tt=clone.querySelector('title');if(tt)tt.textContent=(state.info.title||'API')+' — Documentação';
   return '<!DOCTYPE html>\n'+clone.outerHTML;
 }
+/* cópia somente leitura: o mesmo arquivo, com o JSON atual (inclusive alterações ainda não salvas) e data-readonly="1" */
+function exportHtml(){
+  download(slug(state.info.title)+'-somente-leitura.html',buildHtml(true),'text/html');
+  toast('Cópia somente leitura baixada. Ela abre só no modo Visualizar.');
+}
 async function save(){
+  if(RO)return;
   const html=buildHtml();
   if(window.showSaveFilePicker){
     try{
