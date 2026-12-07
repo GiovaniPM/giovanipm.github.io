@@ -1060,8 +1060,9 @@ function render(){
 /* ---------- road map ----------
    Atividades não encerradas (fora de Finished e Canceled), nesta ordem: 1) sem predecessor pendente (predecessor fora de Finished e Canceled vai para o fim);
    2) Priorizado Gestão; 3) Legal; 4) Auditoria; 5) em andamento (WIP, SIT, UAT ou Deploy);
-   6) maior retorno por time (Retorno ÷ times envolvidos); 7) maior Retorno; 8) mais antiga (criação; sem ela, o início mais antigo entre os times).
-   Atividade sem Retorno vem depois das que têm, nos critérios 6 e 7. Depois da ordenação, nenhuma atividade fica à frente da sua predecessora. */
+   6) maior Retorno; 7) menos horas (soma das horas dos times, da menor para a maior);
+   8) mais antiga (criação; sem ela, o início mais antigo entre os times).
+   Atividade sem Retorno vem depois das que têm, no critério 6; atividade sem horas vem depois das que têm, no critério 7. Depois da ordenação, nenhuma atividade fica à frente da sua predecessora. */
 // predecessor ainda não encerrado, qualquer que seja o status da própria atividade
 const rmBlocked = a => { const p = predOf(a); return !!(p && !isClosed(p.status)); };
 const rmTeams = a => Object.keys(a.times||{}).filter(t=>a.times[t]).length;
@@ -1074,6 +1075,7 @@ function rmSince(a){
   return {t:Infinity, l:'sem data'};
 }
 const rmDesc = (x, y) => x==null && y==null ? 0 : x==null ? 1 : y==null ? -1 : y - x;
+const rmAsc = (x, y) => x==null && y==null ? 0 : x==null ? 1 : y==null ? -1 : x - y;
 const RM_ACTIVE = ['WIP','SIT','UAT','Deploy'], rmActive = a => RM_ACTIVE.includes(a.status);
 const RM_RULES = [
   ['predecessor concluído', (a,b)=>rmBlocked(a)-rmBlocked(b)],
@@ -1081,8 +1083,8 @@ const RM_RULES = [
   ['Legal', (a,b)=>(b.legal===true)-(a.legal===true)],
   ['Auditoria', (a,b)=>(b.auditoria===true)-(a.auditoria===true)],
   ['em andamento', (a,b)=>rmActive(b)-rmActive(a)],
-  ['retorno por time', (a,b)=>rmDesc(rmPer(a), rmPer(b))],
   ['retorno', (a,b)=>rmDesc(typeof a.retorno==='number'?a.retorno:null, typeof b.retorno==='number'?b.retorno:null)],
+  ['menos horas', (a,b)=>rmAsc(horasTotal(a), horasTotal(b))],
   ['mais antiga', (a,b)=>{ const x = rmSince(a).t, y = rmSince(b).t; return x===y ? 0 : x < y ? -1 : 1; }],
 ];
 function roadmap(rows){
@@ -1114,15 +1116,15 @@ const rmWait = a => { if (!rmBlocked(a)) return ''; const p = predOf(a); return 
    quando são eles que decidem. Os critérios depois do que decidiu nem chegam a ser comparados. */
 let rmList = [];
 const RM_NAMES = {'predecessor concluído':'Predecessor concluído','Priorizado Gestão':'Priorizado Gestão','Legal':'Legal','Auditoria':'Auditoria',
-  'em andamento':'Em andamento (WIP, SIT, UAT, Deploy)','retorno por time':'Maior retorno por time','retorno':'Maior Retorno','mais antiga':'Mais antiga'};
+  'em andamento':'Em andamento (WIP, SIT, UAT, Deploy)','retorno':'Maior Retorno','menos horas':'Menos horas','mais antiga':'Mais antiga'};
 const RM_MEETS = {
   'predecessor concluído': a=>!rmBlocked(a),
   'Priorizado Gestão': a=>a.priorizadoGestao===true,
   'Legal': a=>a.legal===true,
   'Auditoria': a=>a.auditoria===true,
   'em andamento': rmActive,
-  'retorno por time': a=>(rmPer(a)||0) > 0,
   'retorno': a=>typeof a.retorno==='number' && a.retorno > 0,
+  'menos horas': a=>horasTotal(a) != null,
   'mais antiga': a=>rmSince(a).t !== Infinity,
 };
 function rmValue(a, key){
@@ -1133,8 +1135,8 @@ function rmValue(a, key){
     case 'Legal': return yn(a.legal===true);
     case 'Auditoria': return yn(a.auditoria===true);
     case 'em andamento': return a.status || '—';
-    case 'retorno por time': { const v = rmPer(a); return v == null ? 'sem Retorno' : `${fmtBRL(v)} (${Math.max(1, rmTeams(a))} ${plural(Math.max(1, rmTeams(a)), 'time', 'times')})`; }
     case 'retorno': return typeof a.retorno==='number' ? fmtBRL(a.retorno) : 'sem Retorno';
+    case 'menos horas': { const h = horasTotal(a); return h == null ? 'sem horas' : fmtH(h); }
     case 'mais antiga': return rmSince(a).l;
   }
   return '';
@@ -1189,9 +1191,8 @@ function roadmapHTML(rows){
   const how = `<div class="rm-how"><b>Ordem do road map</b>, critério a critério; o seguinte só desempata o anterior:<ol>
     <li>Predecessor concluído: atividade cujo predecessor ainda não está em Finished nem em Canceled vem depois de todas as outras e nunca à frente do próprio predecessor</li>
     <li>Priorizado Gestão</li><li>Legal</li><li>Auditoria</li><li>Em andamento: status WIP, SIT, UAT ou Deploy</li>
-    <li>Maior retorno por time necessário (Retorno ÷ times envolvidos; sem time, conta como 1)</li>
-    <li>Maior Retorno</li><li>Mais antiga: data de criação ou, sem ela, o início mais antigo entre os times</li></ol>
-    Atividades sem Retorno vêm depois das que têm, nos critérios 6 e 7. ${fin ? `${fin} ${plural(fin,'atividade encerrada (Finished ou Canceled) fica','atividades encerradas (Finished ou Canceled) ficam')} fora do road map.` : ''} Os filtros acima valem aqui também, menos o de status: o road map sempre ordena todas as atividades em aberto.${msSel.fStatus.size ? `<p class="rm-stnote" role="status"><b>O filtro de status (${esc([...msSel.fStatus].join(', '))}) não vale no road map.</b> Ele continua valendo nas outras áreas.</p>` : ''}</div>`;
+    <li>Maior Retorno</li><li>Menos horas: a soma das horas dos times, da menor para a maior; desempata atividades com o mesmo Retorno</li><li>Mais antiga: data de criação ou, sem ela, o início mais antigo entre os times</li></ol>
+    Atividades sem Retorno vêm depois das que têm, no critério 6, e atividades sem horas vêm depois das que têm, no critério 7. ${fin ? `${fin} ${plural(fin,'atividade encerrada (Finished ou Canceled) fica','atividades encerradas (Finished ou Canceled) ficam')} fora do road map.` : ''} Os filtros acima valem aqui também, menos o de status: o road map sempre ordena todas as atividades em aberto.${msSel.fStatus.size ? `<p class="rm-stnote" role="status"><b>O filtro de status (${esc([...msSel.fStatus].join(', '))}) não vale no road map.</b> Ele continua valendo nas outras áreas.</p>` : ''}</div>`;
   rmList = list;
   if (!list.length) return how + `<div class="empty">Nenhuma atividade pendente.</div>`;
   return how + `<table class="rm-table"><thead><tr><th>#</th><th>Request</th><th>Descrição</th><th>Status</th><th>Sistema originador</th><th>Times</th><th>Marcadores</th><th class="money">Retorno</th><th class="money">Horas</th></tr></thead><tbody>` +
@@ -1239,7 +1240,7 @@ function advRules(a, ctx){
   if (open && typeof a.retorno==='number' && ctx.highRet != null && a.retorno >= ctx.highRet && a.priorizacao !== 'Priorizado' && a.priorizadoGestao !== true)
     add(2, 'Retorno alto sem prioridade', `Retorno de ${fmtBRL(a.retorno)}, entre os 25% maiores das atividades abertas, e a atividade não está priorizada. Leve à gestão.`);
   if (a.retorno != null && typeof a.retorno !== 'number' && String(a.retorno).trim()) add(2, 'Retorno inválido', `O Retorno “${a.retorno}” não é um número. Corrija para que ele conte no road map.`);
-  else if (open && typeof a.retorno !== 'number') add(1, 'Sem Retorno', 'Estime o Retorno: ele pesa nos critérios 6 e 7 do road map.');
+  else if (open && typeof a.retorno !== 'number') add(1, 'Sem Retorno', 'Estime o Retorno: ele pesa no critério 6 do road map.');
   if (open && (a.legal===true || a.auditoria===true) && !teams.some(t=>parseD(a.times[t].deploy)))
     add(2, 'Obrigação sem prazo', `É ${[a.legal===true && 'Legal', a.auditoria===true && 'Auditoria'].filter(Boolean).join(' e ')} e nenhum time tem data de deploy. Registre o prazo.`);
   // cronograma por time
