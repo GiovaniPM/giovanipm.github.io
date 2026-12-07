@@ -97,6 +97,7 @@ tbody tr:hover{background:var(--surface2)}
 .fhint{font-size:12px;color:var(--muted);margin-top:2px}
 .rm-how{padding:12px 14px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--muted);line-height:1.5}
 .rm-how ol{margin:4px 0 0;padding-left:20px}.rm-how b{color:var(--text)}
+.rm-stnote{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--warn);background:var(--surface2);border-radius:4px;color:var(--text)}
 td.rm-pos{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;width:3.5em}
 .rm-why{display:block;font-size:11.5px;color:var(--muted);font-weight:400;min-width:16em}
 .rm-per{display:block;font-size:11.5px;color:var(--muted)}
@@ -145,10 +146,15 @@ td.rm-pos{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;wid
 .kb-card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:grab;font-size:13px;transition:opacity .15s,box-shadow .15s,border-color .15s}
 .kb-card:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .kb-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.kb-id{display:flex;align-items:center;gap:6px;min-width:0}
+.kb-rm{flex:none;border:1px solid var(--accent);color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kb-desc{margin:3px 0 0;line-height:1.35;overflow-wrap:anywhere}
 .kb-card .flagset,.kb-card .chips{margin-top:6px}
 .kb-pred{margin-top:5px;font-size:11.5px;color:var(--muted)}
 .kb-hrs{margin-top:5px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kb-pri{margin-top:5px;font-size:11.5px;color:var(--muted)}.kb-pri b{color:var(--text);font-weight:600}
+.kb-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:8px}
+.kb-tools label.kb-opt{margin-top:0}
 .mcell .h{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .adv-h{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hrs-bad{color:var(--danger,#c4352b)}
@@ -220,6 +226,7 @@ h3{font-size:13px;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.04e
 .tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px}
 .tile b{display:block;font-size:26px;font-weight:650;line-height:1.15}
+.tile b.long{font-size:21px;line-height:1.43}
 .tile span{font-size:12px;color:var(--muted)}
 .hbars{display:flex;flex-direction:column;gap:2px}
 .hrow{display:grid;grid-template-columns:var(--lw,112px) 1fr 3.2em;gap:10px;align-items:center;padding:4px 6px;margin:0 -6px;border:0;border-radius:6px;background:none;text-align:left;cursor:default;width:calc(100% + 12px)}
@@ -356,10 +363,12 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SEED = JSON.parse($('#seed').textContent);
 const DRAFT_KEY = 'atividades-po-rascunho';
-const STATUS_ORDER = ['Analysis','Sizing','WIP','SIT','UAT','Deploy','Finished','Stand-by','Blocked'];
+const STATUS_ORDER = ['Analysis','Sizing','WIP','SIT','UAT','Deploy','Finished','Stand-by','Blocked','Canceled'];
+// status que encerram a atividade: Finished (concluída) e Canceled (cancelada)
+const CLOSED = ['Finished','Canceled'], isClosed = s => CLOSED.includes(s);
 const STATUS_COLOR = {
   'Analysis':'#7c5cd6','Sizing':'#8a6bd8','WIP':'#2a7de1','SIT':'#0f8f8f',
-  'UAT':'#0c8a6c','Deploy':'#3d9a2e','Finished':'#5d6b7a','Stand-by':'#b87500','Blocked':'#c4352b'
+  'UAT':'#0c8a6c','Deploy':'#3d9a2e','Finished':'#5d6b7a','Stand-by':'#b87500','Blocked':'#c4352b','Canceled':'#a3456f'
 };
 const TIPOS = ['BL','MP','PJ'];
 const PRIORIZACAO = ['Priorizar','Priorizado','Esperando'];
@@ -387,6 +396,7 @@ function normalize(data){
     if (a.status==='Validation') a.status = 'SIT';
     if (a.status==='Homologation' || a.status==='Validated') a.status = 'UAT';
     if (a.status==='???') a.status = 'Finished';
+    if (['Cancelled','Cancelado','Cancelada','Cancel','CANCELED','canceled'].includes(a.status)) a.status = 'Canceled';
     const sis = data.times.find(t=>t.toLowerCase()===String(a.sistema||'').trim().toLowerCase()); if (sis) a.sistema = sis;
     Object.values(a.times).forEach(e=>{ if (e && 'hml' in e){ if (!e.uat) e.uat = e.hml; delete e.hml; }
       if (e && 'horas' in e){ const n = parseHoras(e.horas); if (typeof n === 'number') e.horas = n; else if (n === '') delete e.horas; /* inválido fica como veio, marcado na tela */ } });
@@ -915,10 +925,10 @@ function descendants(id){
   return out;
 }
 // a predecessora ainda não terminou e esta atividade já está em andamento
-const predPending = a => { const p = predOf(a); return !!(p && p.status!=='Finished' && ACTIVE.includes(a.status)); };
+const predPending = a => { const p = predOf(a); return !!(p && !isClosed(p.status) && ACTIVE.includes(a.status)); };
 function predCell(a){
   const p = predOf(a); if (!p) return '<span class="muted">—</span>';
-  return `<span class="pred" title="${esc(actName(p))}"><span class="mono">${esc(p.request || '(sem request)')}</span>${badge(p.status)}${predPending(a)?'<span class="pwarn">⚠ ainda não concluída</span>':''}</span>`;
+  return `<span class="pred" title="${esc(actName(p))}"><span class="mono">${esc(p.request || '(sem request)')}</span>${badge(p.status)}${predPending(a)?'<span class="pwarn">⚠ ainda não concluída</span>':''}${p.status==='Canceled' && !isClosed(a.status)?'<span class="pwarn">⚠ cancelada</span>':''}</span>`;
 }
 
 /* ---------- filtros / render ---------- */
@@ -980,12 +990,13 @@ function refreshOptions(){
   msFill('fPrior', [...PRIORIZACAO, ...uniq(A.map(a=>a.priorizacao)).filter(v=>!PRIORIZACAO.includes(v)), [PRIOR_NONE, 'Sem priorização']]);
   fillList('#lOwner', uniq(A.map(a=>a.owner)));
 }
-function filtered(){
+// semStatus: ignora o filtro de status (usado pelo road map e pelo selo RM do Kanban)
+function filtered(semStatus = false){
   const q = $('#q').value.trim().toLowerCase(), F = id => msSel[id], st=F('fStatus'), si=F('fSistema'), ti=F('fTipo'), tm=F('fTime'), pr=F('fPrior'), fl=F('fFlag'), pd=F('fPred');
   const PD = { aguarda: a=>rmBlocked(a), com: a=>!!predOf(a), sem: a=>!predOf(a), eh: a=>succsOf(a.id).length > 0 };
   let r = db.atividades.filter(a=>{
     if (pr.size && !pr.has(a.priorizacao || PRIOR_NONE)) return false;
-    if (st.size && !st.has(a.status)) return false;
+    if (!semStatus && st.size && !st.has(a.status)) return false;
     if (si.size && !si.has(a.sistema)) return false;
     if (ti.size && !ti.has(a.tipo)) return false;
     if (tm.size && ![...tm].some(t=>a.times[t])) return false;
@@ -1023,10 +1034,10 @@ function renderKpis(){
 function th(k,label,cls=''){ const arrow = sort.k===k ? (sort.dir>0?' ▲':' ▼') : ''; return `<th data-k="${k}" class="${cls}">${label}${arrow}</th>`; }
 function render(){
   renderKpis();
-  const rows = filtered();
+  const rows = filtered(view === 'roadmap');
   $('#count').textContent = `${rows.length} de ${db.atividades.length} atividades`;
   $('#content').className = rows.length && view==='insights' ? 'insights' : 'card';
-  if (view==='kanban' && (rows.length || kbFocus)){ $('#content').innerHTML = kanbanHTML(rows); kbMark(kbFocus); return; }
+  if (view==='kanban' && (rows.length || kbFocus || db.atividades.length)){ $('#content').innerHTML = kanbanHTML(rows); kbMark(kbFocus); return; }
   if (view!=='kanban'){ kbFocus = null; kbPeek = false; }
   if (!rows.length){ $('#content').innerHTML = db.atividades.length ? `<div class="empty">Nenhuma atividade encontrada.</div>`
       : `<div class="empty">Nenhuma atividade ainda. Abra um JSON ou uma planilha Excel, crie uma atividade ou <button type="button" class="btn sm" data-sample>carregue o exemplo</button> com 40 atividades fictícias.</div>`; return; }
@@ -1047,12 +1058,12 @@ function render(){
   }
 }
 /* ---------- road map ----------
-   Atividades não concluídas, nesta ordem: 1) sem predecessor pendente (predecessor fora de Finished vai para o fim);
+   Atividades não encerradas (fora de Finished e Canceled), nesta ordem: 1) sem predecessor pendente (predecessor fora de Finished e Canceled vai para o fim);
    2) Priorizado Gestão; 3) Legal; 4) Auditoria; 5) em andamento (WIP, SIT, UAT ou Deploy);
    6) maior retorno por time (Retorno ÷ times envolvidos); 7) maior Retorno; 8) mais antiga (criação; sem ela, o início mais antigo entre os times).
    Atividade sem Retorno vem depois das que têm, nos critérios 6 e 7. Depois da ordenação, nenhuma atividade fica à frente da sua predecessora. */
-// predecessor ainda não concluído, qualquer que seja o status da própria atividade
-const rmBlocked = a => { const p = predOf(a); return !!(p && p.status!=='Finished'); };
+// predecessor ainda não encerrado, qualquer que seja o status da própria atividade
+const rmBlocked = a => { const p = predOf(a); return !!(p && !isClosed(p.status)); };
 const rmTeams = a => Object.keys(a.times||{}).filter(t=>a.times[t]).length;
 const rmPer = a => typeof a.retorno==='number' ? a.retorno / Math.max(1, rmTeams(a)) : null;
 function rmSince(a){
@@ -1075,7 +1086,7 @@ const RM_RULES = [
   ['mais antiga', (a,b)=>{ const x = rmSince(a).t, y = rmSince(b).t; return x===y ? 0 : x < y ? -1 : 1; }],
 ];
 function roadmap(rows){
-  const sorted = rows.filter(a=>a.status!=='Finished').sort((a,b)=>{
+  const sorted = rows.filter(a=>!isClosed(a.status)).sort((a,b)=>{
     for (const [,f] of RM_RULES){ const d = f(a,b); if (d) return d; }
     return String(a.request||'').localeCompare(String(b.request||''),'pt-BR');
   });
@@ -1176,11 +1187,11 @@ window.addEventListener('scroll', ()=>{ if (rmPop.hidden) return; const tr = rmP
 function roadmapHTML(rows){
   const list = roadmap(rows), fin = rows.length - list.length;
   const how = `<div class="rm-how"><b>Ordem do road map</b>, critério a critério; o seguinte só desempata o anterior:<ol>
-    <li>Predecessor concluído: atividade cujo predecessor ainda não está em Finished vem depois de todas as outras e nunca à frente do próprio predecessor</li>
+    <li>Predecessor concluído: atividade cujo predecessor ainda não está em Finished nem em Canceled vem depois de todas as outras e nunca à frente do próprio predecessor</li>
     <li>Priorizado Gestão</li><li>Legal</li><li>Auditoria</li><li>Em andamento: status WIP, SIT, UAT ou Deploy</li>
     <li>Maior retorno por time necessário (Retorno ÷ times envolvidos; sem time, conta como 1)</li>
     <li>Maior Retorno</li><li>Mais antiga: data de criação ou, sem ela, o início mais antigo entre os times</li></ol>
-    Atividades sem Retorno vêm depois das que têm, nos critérios 6 e 7. ${fin ? `${fin} ${plural(fin,'atividade concluída (Finished) fica','atividades concluídas (Finished) ficam')} fora do road map.` : ''} Os filtros acima valem aqui também.</div>`;
+    Atividades sem Retorno vêm depois das que têm, nos critérios 6 e 7. ${fin ? `${fin} ${plural(fin,'atividade encerrada (Finished ou Canceled) fica','atividades encerradas (Finished ou Canceled) ficam')} fora do road map.` : ''} Os filtros acima valem aqui também, menos o de status: o road map sempre ordena todas as atividades em aberto.${msSel.fStatus.size ? `<p class="rm-stnote" role="status"><b>O filtro de status (${esc([...msSel.fStatus].join(', '))}) não vale no road map.</b> Ele continua valendo nas outras áreas.</p>` : ''}</div>`;
   rmList = list;
   if (!list.length) return how + `<div class="empty">Nenhuma atividade pendente.</div>`;
   return how + `<table class="rm-table"><thead><tr><th>#</th><th>Request</th><th>Descrição</th><th>Status</th><th>Sistema originador</th><th>Times</th><th>Marcadores</th><th class="money">Retorno</th><th class="money">Horas</th></tr></thead><tbody>` +
@@ -1205,16 +1216,18 @@ function advCycle(a){ // a atividade volta a si mesma subindo pelos predecessore
 }
 function advRules(a, ctx){
   const out = [], add = (sev, rule, txt) => out.push({sev, rule, txt});
-  const open = a.status !== 'Finished', p = predOf(a), rank = statusRank(a.status), T = today0();
+  const open = !isClosed(a.status), p = predOf(a), rank = statusRank(a.status), T = today0();
   const teams = db.times.filter(t=>a.times[t]).concat(Object.keys(a.times||{}).filter(t=>a.times[t] && !db.times.includes(t)));
   // dependências
   if (advCycle(a)) add(3, 'Ciclo de dependência', 'Seguindo os predecessores, a cadeia volta a esta atividade. Desfaça o ciclo: nenhuma delas consegue terminar primeiro.');
-  if (p && p.status !== 'Finished'){
+  if (p && !isClosed(p.status)){
     if (ACTIVE.includes(a.status)) add(3, 'Avança sem o predecessor', `Está em ${a.status}, mas o predecessor ${reqOf(p)} está em ${p.status || 'sem status'}. Confirme com os times se pode seguir; se não, passe para Stand-by ou Blocked até ele terminar.`);
-    else if (!open) add(2, 'Concluída antes do predecessor', `Está em Finished, mas o predecessor ${reqOf(p)} está em ${p.status || 'sem status'}. Revise o vínculo ou o status do predecessor.`);
+    else if (a.status === 'Finished') add(2, 'Concluída antes do predecessor', `Está em Finished, mas o predecessor ${reqOf(p)} está em ${p.status || 'sem status'}. Revise o vínculo ou o status do predecessor.`);
     if (open && STOPPED.includes(p.status)) add(3, 'Predecessor parado', `O predecessor ${reqOf(p)} está em ${p.status}, e esta atividade depende dele. Escale o impedimento do predecessor.`);
   }
-  const waiting = succsOf(a.id).filter(x=>x.status !== 'Finished');
+  if (open && p && p.status === 'Canceled') add(2, 'Predecessor cancelado', `O predecessor ${reqOf(p)} foi cancelado. Revise o vínculo: remova o predecessor ou cancele também esta atividade.`);
+  const waiting = succsOf(a.id).filter(x=>!isClosed(x.status));
+  if (a.status === 'Canceled' && waiting.length) add(2, 'Cancelada com dependentes', `Foi cancelada, mas ${waiting.length} ${plural(waiting.length, 'atividade aberta depende', 'atividades abertas dependem')} dela (${waiting.map(reqOf).join(', ')}). Revise essas atividades.`);
   if (open && waiting.length && !ACTIVE.includes(a.status) && !advCycle(a)){
     const vip = waiting.filter(x=>x.priorizadoGestao===true || x.legal===true);
     add(vip.length ? 3 : 2, 'Segura outras atividades', `${waiting.length} ${plural(waiting.length, 'atividade depende', 'atividades dependem')} desta (${waiting.map(reqOf).join(', ')}), e ela está em ${a.status || 'sem status'}.${vip.length ? ` ${vip.map(reqOf).join(', ')} ${plural(vip.length, 'tem', 'têm')} Priorizado Gestão ou Legal.` : ''} Priorize-a para liberar a cadeia.`);
@@ -1256,7 +1269,7 @@ function advRules(a, ctx){
 }
 let advMin = 1;
 function advisorHTML(rows){
-  const rets = db.atividades.filter(a=>a.status!=='Finished' && typeof a.retorno==='number').map(a=>a.retorno).sort((x,y)=>x-y);
+  const rets = db.atividades.filter(a=>!isClosed(a.status) && typeof a.retorno==='number').map(a=>a.retorno).sort((x,y)=>x-y);
   const reqCount = new Map(); db.atividades.forEach(a=>{ const r = String(a.request||'').trim().toLowerCase(); if (r) reqCount.set(r, (reqCount.get(r)||0) + 1); });
   // retorno alto: no quartil superior e acima da mediana (com valores repetidos, o quartil pode coincidir com a mediana)
   const q3 = rets[Math.floor(rets.length * 0.75)], med = rets[Math.floor(rets.length / 2)];
@@ -1287,7 +1300,7 @@ function advisorHTML(rows){
    - Ctrl+clique, Ctrl+Enter ou o botão 🔗 fixa essa visão; Esc ou "Mostrar todas" volta. Nesse modo os filtros não valem;
    - arrastar o cartão para outra coluna muda o status (no toque: segure o cartão antes de arrastar); Shift+→ e Shift+← fazem o mesmo pelo teclado.
    As setas vão da predecessora para a atividade que depende dela. */
-let kbFocus = null, kbPeek = false, kbHover = null, kbShown = null, kbLinksAll = false, kbDrag = null, kbNoClick = 0;
+let kbPos = new Map(), kbFocus = null, kbPeek = false, kbHover = null, kbShown = null, kbLinksAll = false, kbHideEmpty = false, kbDrag = null, kbNoClick = 0;
 const kbCardEl = id => id ? $(`#content .kb-card[data-kb="${CSS.escape(id)}"]`) : null;
 function related(id){
   const out = new Map([[id, 'self']]);
@@ -1298,16 +1311,18 @@ function related(id){
 }
 function kbCard(a){
   const n = related(a.id).size - 1, p = predOf(a);
-  return `<article class="kb-card" tabindex="0" data-kb="${esc(a.id)}" aria-roledescription="cartão arrastável" aria-label="${esc(`${reqOf(a)} ${a.descricao || ''}, ${a.status || 'sem status'}${n ? `, ${n} ${plural(n, 'relacionada', 'relacionadas')}` : ''}`)}">` +
-    `<div class="kb-top"><span class="mono">${esc(reqOf(a))}</span>${n ? `<button type="button" class="kb-rel" data-kb-only="${esc(a.id)}" title="Mostrar só as relacionadas" aria-label="Mostrar só as ${n} ${plural(n, 'atividade relacionada', 'atividades relacionadas')} a ${esc(reqOf(a))}"><span aria-hidden="true">🔗</span> ${n}</button>` : ''}</div>` +
+  return `<article class="kb-card" tabindex="0" data-kb="${esc(a.id)}" aria-roledescription="cartão arrastável" aria-label="${esc(`${reqOf(a)} ${a.descricao || ''}, ${a.status || 'sem status'}${kbPos.has(a.id) ? `, posição ${kbPos.get(a.id)} no road map` : ''}, priorização ${a.priorizacao || 'não definida'}${n ? `, ${n} ${plural(n, 'relacionada', 'relacionadas')}` : ''}`)}">` +
+    `<div class="kb-top"><span class="kb-id">${kbPos.has(a.id) ? `<span class="kb-rm" title="Posição ${kbPos.get(a.id)} no road map">RM ${kbPos.get(a.id)}º</span>` : ''}<span class="mono">${esc(reqOf(a))}</span></span>${n ? `<button type="button" class="kb-rel" data-kb-only="${esc(a.id)}" title="Mostrar só as relacionadas" aria-label="Mostrar só as ${n} ${plural(n, 'atividade relacionada', 'atividades relacionadas')} a ${esc(reqOf(a))}"><span aria-hidden="true">🔗</span> ${n}</button>` : ''}</div>` +
     `<p class="kb-desc">${esc(a.descricao)}</p>` +
+    `<div class="kb-pri">Priorização: ${a.priorizacao ? `<b><span aria-hidden="true">${PRIOR_ICON[a.priorizacao] || '•'}</span> ${esc(a.priorizacao)}</b>` : 'sem priorização'}</div>` +
     (flagTags(a) ? `<div class="flagset">${flagTags(a)}</div>` : '') +
     (rmTeams(a) ? `<div class="chips">${db.times.filter(t=>a.times[t]).map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>` : '') +
-    (p ? `<div class="kb-pred">↳ Predecessor: <span class="mono">${esc(reqOf(p))}</span> (${esc(p.status || '—')})${p.status!=='Finished' && a.status!=='Finished' ? ' <span class="pwarn">⚠ não concluído</span>' : ''}</div>` : '') +
+    (p ? `<div class="kb-pred">↳ Predecessor: <span class="mono">${esc(reqOf(p))}</span> (${esc(p.status || '—')})${!isClosed(a.status) ? (p.status==='Canceled' ? ' <span class="pwarn">⚠ cancelado</span>' : !isClosed(p.status) ? ' <span class="pwarn">⚠ não concluído</span>' : '') : ''}</div>` : '') +
     `<div class="kb-hrs">Horas: ${horasCell(a)}</div>` +
     `<span class="kb-tag" hidden></span></article>`;
 }
 function kanbanHTML(rows){
+  kbPos = new Map(roadmap(filtered(true)).map((a, i)=>[a.id, i + 1]));
   let list = rows, banner = '';
   const f = kbFocus && byId(kbFocus);
   if (f){
@@ -1319,9 +1334,14 @@ function kanbanHTML(rows){
   } else { kbFocus = null; kbPeek = false; }
   const cols = [...STATUS_ORDER, ...uniq(list.map(a=>a.status)).filter(x=>!STATUS_ORDER.includes(x))];
   if (list.some(a=>!a.status)) cols.push('');
-  const how = `<div class="kb-how">Uma coluna por status. <b>Arraste</b> um cartão para outra coluna para mudar o status (no celular, toque e segure antes de arrastar; pelo teclado, <kbd>Shift</kbd>+<kbd>→</kbd> e <kbd>Shift</kbd>+<kbd>←</kbd>). Passe o mouse ou o foco numa atividade para destacar as relacionadas: ↑ predecessoras e ↓ as que dependem dela, com setas que vão da predecessora para a dependente. Segure <kbd>Ctrl</kbd> (<kbd>⌘</kbd> no Mac) sobre a atividade para ver só as relacionadas; <kbd>Ctrl</kbd>+clique, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ou o botão 🔗 fixa a visão, e <kbd>Esc</kbd> volta. Clique ou <kbd>Enter</kbd> abre a atividade.<br>` +
-    `<label class="kb-opt"><input type="checkbox" data-kb-links${kbLinksAll ? ' checked' : ''}> Mostrar todas as setas de dependência</label></div>`;
-  return how + banner + `<div class="kb">` + cols.map(st=>{
+  const how = `<div class="kb-how">Uma coluna por status. <b>Arraste</b> um cartão para outra coluna para mudar o status (no celular, toque e segure antes de arrastar; pelo teclado, <kbd>Shift</kbd>+<kbd>→</kbd> e <kbd>Shift</kbd>+<kbd>←</kbd>). Passe o mouse ou o foco numa atividade para destacar as relacionadas: ↑ predecessoras e ↓ as que dependem dela, com setas que vão da predecessora para a dependente. Segure <kbd>Ctrl</kbd> (<kbd>⌘</kbd> no Mac) sobre a atividade para ver só as relacionadas; <kbd>Ctrl</kbd>+clique, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ou o botão 🔗 fixa a visão, e <kbd>Esc</kbd> volta. Clique ou <kbd>Enter</kbd> abre a atividade. O selo <b>RM</b> é a posição da atividade no road map, que segue os filtros do topo menos o de status; atividades em Finished e Canceled não têm selo.<br>` +
+    `<div class="kb-tools">` +
+    `<label class="kb-opt"><input type="checkbox" data-kb-links${kbLinksAll ? ' checked' : ''}> Mostrar todas as setas de dependência</label>` +
+    `<label class="kb-opt"><input type="checkbox" data-kb-hide${kbHideEmpty ? ' checked' : ''}> Ocultar colunas vazias</label></div></div>`;
+  const shown = kbHideEmpty ? cols.filter(st=>list.some(a=>(a.status || '')===st)) : cols, hid = cols.length - shown.length;
+  const hidNote = hid ? `<p class="kb-how" role="status">${hid} ${plural(hid, 'coluna vazia oculta', 'colunas vazias ocultas')}. Para arrastar um cartão para uma delas, desmarque <b>Ocultar colunas vazias</b>.</p>` : '';
+  if (!list.length) return how + banner + `<div class="empty">Nenhuma atividade encontrada com esses filtros.</div>`;
+  return how + banner + hidNote + `<div class="kb">` + shown.map(st=>{
     const cs = list.filter(a=>(a.status || '')===st);
     return `<section class="kb-col" data-st="${esc(st)}" aria-label="${esc(st || 'Sem status')}: ${cs.length}"><h3>${st ? badge(st) : '<span class="muted">Sem status</span>'}<span class="n">${cs.length}</span></h3>` +
       `<div class="kb-cards">${cs.length ? cs.map(kbCard).join('') : '<p class="kb-empty">Nenhuma</p>'}</div></section>`;
@@ -1477,6 +1497,7 @@ function insightsHTML(rows){
   const nAct = rows.filter(a=>ACTIVE.includes(a.status)).length;
   const nStop = rows.filter(a=>STOPPED.includes(a.status)).length;
   const nFin = rows.filter(a=>a.status==='Finished').length;
+  const nCan = rows.filter(a=>a.status==='Canceled').length;
   const upcoming = parts.flatMap(p=>DATE_FIELDS.map(([k,l])=>({p,k,l,d:parseD(p.e[k])})))
     .filter(x=>x.d && x.d>=T && x.d<=new Date(+T+60*DAY)).sort((x,y)=>x.d-y.d);
   const tiles = [
@@ -1484,13 +1505,14 @@ function insightsHTML(rows){
     [nAct, 'Em andamento (WIP, SIT, UAT, Deploy)'],
     [nStop, 'Paradas (Stand-by, Blocked)'],
     [nFin, plural(nFin,'Concluída','Concluídas')],
+    [nCan, plural(nCan,'Cancelada','Canceladas')],
     [N ? nf1.format(parts.length/N) : '0', 'Times por atividade, em média'],
     [upcoming.length, 'Marcos nos próximos 60 dias'],
   ];
   { const vals = rows.filter(a=>typeof a.retorno==='number');
     const tot = vals.reduce((t,a)=>t+a.retorno,0);
     tiles.push([vals.length ? BRLc.format(tot) : '—', vals.length ? `Retorno somado: ${fmtBRL(tot)} (${vals.length} de ${N} ${plural(N,'atividade','atividades')} com valor)` : 'Retorno: nenhuma atividade com valor']); }
-  let h = `<div class="tiles">${tiles.map(([v,l])=>`<div class="tile"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+  let h = `<div class="tiles">${tiles.map(([v,l])=>`<div class="tile"><b${String(v).length > 7 ? ' class="long"' : ''}>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
 
   // status
   const sc = countBy(rows, st);
@@ -1578,12 +1600,12 @@ function insightsHTML(rows){
     upcoming.length ? `<div class="tscroll"><table class="list"><thead><tr><th>Data</th><th>Marco</th><th>Time</th><th>Request</th><th>Descrição</th><th class="money">Horas</th></tr></thead><tbody>${upcoming.slice(0,12).map(x=>`<tr data-id="${esc(x.p.a.id)}"><td>${fmtDate(x.p.e[x.k])}</td><td>${esc(x.l)}</td><td>${esc(x.p.t)}</td><td class="mono">${esc(x.p.a.request)}</td><td>${esc(x.p.a.descricao)}</td><td class="money">${horasCell(x.p.a)}</td></tr>`).join('')}</tbody></table></div>${upcoming.length>12?`<p class="sub" style="margin-top:6px">Mostrando 12 de ${upcoming.length}.</p>`:''}`
                     : `<p class="ins-empty">Nenhum marco nos próximos 60 dias.</p>`, 'span2');
   // abertas há mais tempo
-  const open = rows.filter(a=>a.status!=='Finished').map(a=>{
+  const open = rows.filter(a=>!isClosed(a.status)).map(a=>{
     const ds = Object.values(a.times).map(e=>parseD(e && e.inicio)).filter(Boolean);
     const d = ds.length ? new Date(Math.min(...ds)) : null;
     return {a, d, days: d ? Math.round((T-d)/DAY) : null};
   }).filter(x=>x.d && x.days>=0).sort((x,y)=>y.days-x.days).slice(0,8);
-  h += insCard('Abertas há mais tempo', 'Atividades não concluídas, pela data de início mais antiga entre os times. Clique para abrir.',
+  h += insCard('Abertas há mais tempo', 'Atividades não encerradas (fora de Finished e Canceled), pela data de início mais antiga entre os times. Clique para abrir.',
     open.length ? `<div class="tscroll"><table class="list"><thead><tr><th>Request</th><th>Descrição</th><th>Status</th><th>Início</th><th>Dias</th><th class="money">Horas</th></tr></thead><tbody>${open.map(x=>`<tr data-id="${esc(x.a.id)}"><td class="mono">${esc(x.a.request)}</td><td>${esc(x.a.descricao)}</td><td>${badge(x.a.status)}</td><td>${fmtDate(x.a.times && Object.values(x.a.times).map(e=>e&&e.inicio).filter(v=>parseD(v)).sort()[0])}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${x.days}</td><td class="money">${horasCell(x.a)}</td></tr>`).join('')}</tbody></table></div>`
                 : `<p class="ins-empty">Nenhuma atividade aberta tem data de início preenchida.</p>`, 'wide');
 
@@ -1693,6 +1715,7 @@ $('#content').addEventListener('click', e=>{
   if (e.target.closest('[data-kb-all]')){ const id = kbFocus; kbFocus = null; render(); const c = id && $(`#content .kb-card[data-kb="${CSS.escape(id)}"]`); if (c) c.focus(); return; }
   const ko = e.target.closest('[data-kb-only]'); if (ko){ kbIsolate(ko.dataset.kbOnly); return; }
   const kl = e.target.closest('[data-kb-links]'); if (kl){ kbLinksAll = kl.checked; kbMark(kbShown || kbFocus); return; }
+  const kh = e.target.closest('[data-kb-hide]'); if (kh){ kbHideEmpty = kh.checked; render(); const c = $('#content [data-kb-hide]'); if (c) c.focus(); return; }
   const kc = e.target.closest('.kb-card'); if (kc){ if (Date.now() - kbNoClick < 400) return; if (e.ctrlKey || e.metaKey) kbIsolate(kc.dataset.kb); else openEditor(db.atividades.find(a=>a.id===kc.dataset.kb)); return; }
   const fb = e.target.closest('[data-filter]');
   if (fb){
