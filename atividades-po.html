@@ -217,6 +217,25 @@ h3{font-size:13px;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.04e
   --h1:#1f3350;--h1t:#e7eaee;--h2:#184f95;--h2t:#fff;--h3:#256abf;--h3t:#fff;--h4:#5598e7;--h4t:#0b0b0b;--h5:#9ec5f4;--h5t:#0b0b0b}}
 :root[data-theme="dark"]{--viz-1:#3987e5;--cat-1:#3987e5;--cat-2:#d95926;--cat-3:#199e70;--cat-x:#6b7685;--axis:#383835;
   --h1:#1f3350;--h1t:#e7eaee;--h2:#184f95;--h2t:#fff;--h3:#256abf;--h3t:#fff;--h4:#5598e7;--h4t:#0b0b0b;--h5:#9ec5f4;--h5t:#0b0b0b}
+/* gauges: paleta categórica em ordem fixa, um passo por tema (validada: CVD e visão normal nos dois temas) */
+:root{--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;--g6:#008a17;--g7:#6a4ce2;--g8:#ec4647}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b;--g6:#0aac23;--g7:#9887ef;--g8:#eb6263}}
+:root[data-theme="dark"]{--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b;--g6:#0aac23;--g7:#9887ef;--g8:#eb6263}
+.gauge{display:block;width:100%;max-width:300px;margin:0 auto;overflow:visible}
+.gauge path[data-tip]{cursor:pointer}
+.gauge path[data-tip]:hover{filter:brightness(1.12)}
+.gtrack{fill:var(--surface2)}
+.gtot{font-size:28px;font-weight:650;fill:var(--text);font-variant-numeric:tabular-nums}
+.gsub{font-size:11.5px;fill:var(--muted)}
+.glegend{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:2px 8px;margin-top:10px}
+.gli{display:flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--text);text-align:left;min-width:0}
+button.gli{cursor:pointer}
+.gli:hover,.gli:focus-visible{background:var(--surface2)}
+.gli:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.gli i{flex:none;width:10px;height:10px;border-radius:3px}
+.gli .gl{overflow-wrap:break-word;min-width:0}
+.gli .gv{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (forced-colors:active){.gauge path{stroke:CanvasText;stroke-width:1}}
 .insights{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
 .ins-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
 .ins-card.wide{grid-column:1/-1}
@@ -1488,6 +1507,31 @@ function hbars(items, o={}){
                     : `<div class="hrow" tabindex="0" ${tipA(t)}>${inner}</div>`;
   }).join('') + `</div>`;
 }
+// gauge em meio círculo: cada item é uma fatia proporcional ao total do próprio gauge.
+// As cores seguem a ordem fixa da paleta categórica (--g1 … --g8), validada nos temas claro e escuro.
+function gaugeCard(title, sub, items){
+  const tot = items.reduce((s,i)=>s+i.value,0);
+  const lbl = i => `${i.value} ${plural(i.value,'atividade','atividades')} · ${i.label}${i.of?` (${i.of})`:''} · ${pct(i.value,tot)}% do gauge`;
+  const tv = tview(['Fatia','Status somados','Atividades','%'], items.map(i=>[i.label, i.of || i.label, i.value, pct(i.value,tot)+'%']).concat([['Total','',tot,tot?'100%':'0%']]));
+  if (!tot) return insCard(title, sub, `<p class="ins-empty">Nenhuma atividade nesses status.</p>` + tv);
+  const cx=120, cy=118, R=104, r=68, gap = 2/((R+r)/2), live = items.filter(i=>i.value).length;
+  const pt = (rad, a) => `${(cx + rad*Math.cos(a)).toFixed(2)} ${(cy - rad*Math.sin(a)).toFixed(2)}`;
+  let acc = 0, paths = '';
+  items.forEach((i,k)=>{
+    if (!i.value) return;
+    let a0 = Math.PI*(1 - acc/tot); acc += i.value; let a1 = Math.PI*(1 - acc/tot);
+    if (live > 1){ if (acc - i.value > 0) a0 -= gap/2; if (acc < tot) a1 += gap/2; }
+    if (a0 <= a1) a1 = a0 - 0.001;
+    const big = a0 - a1 > Math.PI ? 1 : 0;
+    paths += `<path d="M ${pt(R,a0)} A ${R} ${R} 0 ${big} 1 ${pt(R,a1)} L ${pt(r,a1)} A ${r} ${r} 0 ${big} 0 ${pt(r,a0)} Z" style="fill:var(--g${k+1})" data-tip="${esc(lbl(i))}"${filt(i.value?i.filter:null)}></path>`;
+  });
+  const svg = `<svg class="gauge" viewBox="0 0 240 128" role="img" aria-label="${esc(title + ': ' + items.map(i=>`${i.label} ${i.value}`).join(', ') + `, total ${tot}`)}">
+    <path d="M ${pt(R,Math.PI)} A ${R} ${R} 0 0 1 ${pt(R,0)} L ${pt(r,0)} A ${r} ${r} 0 0 0 ${pt(r,Math.PI)} Z" class="gtrack"></path>${paths}
+    <text x="${cx}" y="${cy-14}" text-anchor="middle" class="gtot">${tot}</text><text x="${cx}" y="${cy+2}" text-anchor="middle" class="gsub">${plural(tot,'atividade','atividades')}</text></svg>`;
+  const leg = `<div class="glegend">${items.map((i,k)=>{ const inner = `<i style="background:var(--g${k+1})"></i><span class="gl">${esc(i.label)}</span><span class="gv">${i.value} <span class="muted">(${pct(i.value,tot)}%)</span></span>`;
+    return i.value ? `<button type="button" class="gli" ${tipA(lbl(i))}${filt(i.filter)}>${inner}</button>` : `<div class="gli" tabindex="0" ${tipA(lbl(i))}>${inner}</div>`; }).join('')}</div>`;
+  return insCard(title, sub, svg + leg + tv);
+}
 function countBy(rows, f){ const m=new Map(); rows.forEach(a=>{ const k=f(a); m.set(k,(m.get(k)||0)+1); }); return m; }
 function insightsHTML(rows){
   const N = rows.length, T = today0(), DAY = 864e5;
@@ -1514,6 +1558,18 @@ function insightsHTML(rows){
     const tot = vals.reduce((t,a)=>t+a.retorno,0);
     tiles.push([vals.length ? BRLc.format(tot) : '—', vals.length ? `Retorno somado: ${fmtBRL(tot)} (${vals.length} de ${N} ${plural(N,'atividade','atividades')} com valor)` : 'Retorno: nenhuma atividade com valor']); }
   let h = `<div class="tiles">${tiles.map(([v,l])=>`<div class="tile"><b${String(v).length > 7 ? ' class="long"' : ''}>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+
+  // gauges: fluxo, status em aberto e situação
+  const nOf = list => rows.filter(a=>list.includes(a.status)).length;
+  const UP = ['Analysis','Sizing'], DOWN = ['WIP','SIT','UAT','Deploy','Blocked'];
+  const grp = (label, list) => ({label, value:nOf(list), filter:{fStatus:list}, of:list.join(' + ')});
+  const one = s => ({label:s, value:nOf([s]), filter:{fStatus:s}});
+  h += gaugeCard('UpStream × DownStream', 'UpStream soma Analysis e Sizing; DownStream soma WIP, SIT, UAT, Deploy e Blocked; Stand-by tem fatia própria. Finished e Canceled ficam fora. Clique para filtrar.',
+    [grp('UpStream', UP), grp('DownStream', DOWN), one('Stand-by')]);
+  h += gaugeCard('Status em andamento', 'Uma fatia por status, na ordem do fluxo. Finished e Canceled ficam fora. Clique para filtrar.',
+    ['Analysis','Sizing','WIP','SIT','UAT','Deploy','Stand-by','Blocked'].map(one));
+  h += gaugeCard('Situação das atividades', 'To Be soma Analysis, Sizing e Stand-by; Working soma WIP, SIT, UAT, Deploy e Blocked. Todas as atividades com status entram. Clique para filtrar.',
+    [grp('To Be', [...UP, 'Stand-by']), grp('Working', DOWN), one('Canceled'), one('Finished')]);
 
   // status
   const sc = countBy(rows, st);
@@ -1721,9 +1777,9 @@ $('#content').addEventListener('click', e=>{
   const fb = e.target.closest('[data-filter]');
   if (fb){
     const f = JSON.parse(fb.dataset.filter);
-    Object.entries(f).forEach(([k,v])=>{ if (k==='q') $('#q').value = v; else msSet(k, [v]); });
+    Object.entries(f).forEach(([k,v])=>{ if (k==='q') $('#q').value = v; else msSet(k, [].concat(v)); });
     view = 'lista'; document.querySelectorAll('#view button').forEach(x=>x.classList.toggle('on', x.dataset.v==='lista'));
-    tipEl.classList.remove('show'); render(); window.scrollTo({top:0}); toast('Filtro aplicado: ' + Object.values(f).join(' · ')); return;
+    tipEl.classList.remove('show'); render(); window.scrollTo({top:0}); toast('Filtro aplicado: ' + Object.values(f).map(v=>[].concat(v).join(', ')).join(' · ')); return;
   }
   const op = e.target.closest('[data-open]'); if (op){ openEditor(db.atividades.find(a=>a.id===op.dataset.open)); return; }
   const av = e.target.closest('[data-adv]'); if (av){ advMin = +av.dataset.adv; render(); const b = $('#content [data-adv="' + advMin + '"]'); if (b) b.focus(); return; }
