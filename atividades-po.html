@@ -176,6 +176,13 @@ label.kb-opt input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
 .kb-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .kb-card.kb-dragging{opacity:.35}
 .kb-ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 10px 28px rgba(0,0,0,.28);opacity:.96;cursor:grabbing;margin:0}
+.kb-adv{position:fixed;left:0;top:0;z-index:31;pointer-events:none;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:hidden;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);padding:10px 12px;visibility:hidden;opacity:0;transition:opacity .12s}
+.kb-adv.show{visibility:visible;opacity:1}
+.kb-adv h4{margin:0 0 6px;font-size:12.5px;font-weight:650;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.kb-adv h4 .n{font-weight:500;color:var(--muted);font-size:12px}
+.kb-adv .adv-list{margin:0;gap:5px}.kb-adv .adv-list li{font-size:12.5px;line-height:1.4}
+.kb-adv .ok{margin:0;font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.kb-adv{transition:none}}
 .kb-col.kb-over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 body.kb-drag,body.kb-drag *{user-select:none;cursor:grabbing!important}
 .toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px}
@@ -1052,11 +1059,15 @@ function renderKpis(){
 }
 function th(k,label,cls=''){ const arrow = sort.k===k ? (sort.dir>0?' ▲':' ▼') : ''; return `<th data-k="${k}" class="${cls}">${label}${arrow}</th>`; }
 function render(){
+  const advId = kbAdvFor && kbAdvFor.dataset.kb; kbAdvHide();
   renderKpis();
   const rows = filtered(view === 'roadmap');
   $('#count').textContent = `${rows.length} de ${db.atividades.length} atividades`;
   $('#content').className = rows.length && view==='insights' ? 'insights' : 'card';
-  if (view==='kanban' && (rows.length || kbFocus || db.atividades.length)){ $('#content').innerHTML = kanbanHTML(rows); kbMark(kbFocus); return; }
+  if (view==='kanban' && (rows.length || kbFocus || db.atividades.length)){ $('#content').innerHTML = kanbanHTML(rows); kbMark(kbFocus);
+    // o cartão que mostrava o balão continua sob o mouse ou com foco (por exemplo, Ctrl pressionado): o balão volta
+    if (advId && advId === kbHover){ const c = kbCardEl(advId); if (c) kbAdvShow(c, 0); }
+    return; }
   if (view!=='kanban'){ kbFocus = null; kbPeek = false; }
   if (!rows.length){ $('#content').innerHTML = db.atividades.length ? `<div class="empty">Nenhuma atividade encontrada.</div>`
       : `<div class="empty">Nenhuma atividade ainda. Abra um JSON ou uma planilha Excel, crie uma atividade ou <button type="button" class="btn sm" data-sample>carregue o exemplo</button> com 40 atividades fictícias.</div>`; return; }
@@ -1288,12 +1299,18 @@ function advRules(a, ctx){
   return out.sort((x,y)=>y.sev - x.sev);
 }
 let advMin = 1;
-function advisorHTML(rows){
+// contexto das regras, sempre sobre todas as atividades (o mesmo na área Advisor e no Kanban)
+function advCtx(){
   const rets = db.atividades.filter(a=>!isClosed(a.status) && typeof a.retorno==='number').map(a=>a.retorno).sort((x,y)=>x-y);
   const reqCount = new Map(); db.atividades.forEach(a=>{ const r = String(a.request||'').trim().toLowerCase(); if (r) reqCount.set(r, (reqCount.get(r)||0) + 1); });
   // retorno alto: no quartil superior e acima da mediana (com valores repetidos, o quartil pode coincidir com a mediana)
   const q3 = rets[Math.floor(rets.length * 0.75)], med = rets[Math.floor(rets.length / 2)];
-  const ctx = { highRet: rets.length >= 4 && q3 > med ? q3 : null, reqCount };
+  return { highRet: rets.length >= 4 && q3 > med ? q3 : null, reqCount };
+}
+const advSev = v => `<span class="sev s${v}"><span aria-hidden="true">${ADV_SEV[v][0]}</span> ${ADV_SEV[v][1]}</span>`;
+const advItems = s => `<ul class="adv-list">${s.map(i=>`<li class="s${i.sev}">${advSev(i.sev)} <b>${esc(i.rule)}.</b> ${esc(i.txt)}</li>`).join('')}</ul>`;
+function advisorHTML(rows){
+  const ctx = advCtx();
   const all = rows.map(a=>({a, s:advRules(a, ctx)}));
   const n = {3:0, 2:0, 1:0}, byRule = new Map();
   all.forEach(x=>x.s.forEach(i=>{ n[i.sev]++; const k = i.rule; const v = byRule.get(k) || {sev:i.sev, n:0}; v.n++; v.sev = Math.max(v.sev, i.sev); byRule.set(k, v); }));
@@ -1301,13 +1318,13 @@ function advisorHTML(rows){
   const shown = all.map(x=>({a:x.a, s:x.s.filter(i=>i.sev >= advMin)})).filter(x=>x.s.length)
     .sort((x,y)=>score(y) - score(x) || String(x.a.request||'').localeCompare(String(y.a.request||''), 'pt-BR'));
   const clean = all.filter(x=>!x.s.length).length;
-  const sev = v => `<span class="sev s${v}"><span aria-hidden="true">${ADV_SEV[v][0]}</span> ${ADV_SEV[v][1]}</span>`;
+  const sev = advSev;
   const how = `<div class="rm-how"><b>Advisor</b>: analisa cada atividade com regras fixas, aqui no navegador, sem enviar nada e sem IA. As sugestões são pontos de atenção para conversar com os times, não decisões. Olha dependências, prioridade e retorno, cronograma de cada time e cadastro. Gravidade: ▲ Alta, ● Média, ○ Baixa. Sem alteração há mais de ${ADV_STALE} dias conta como desatualizada. Os filtros acima valem aqui também.</div>`;
   const bar = `<div class="adv-bar"><span class="adv-stat"><b>${n[3]}</b> alta · <b>${n[2]}</b> média · <b>${n[1]}</b> baixa, em <b>${all.length - clean}</b> de ${all.length} ${plural(all.length,'atividade','atividades')}</span>` +
     `<div class="seg" role="group" aria-label="Gravidade mínima">${[[1,'Todas'],[2,'Média e alta'],[3,'Só alta']].map(([v,l])=>`<button type="button" data-adv="${v}" class="${advMin===v?'on':''}" aria-pressed="${advMin===v}">${l}</button>`).join('')}</div></div>` +
     (byRule.size ? `<details class="adv-rules"><summary>Sugestões por regra</summary><div class="tscroll"><table><thead><tr><th>Regra</th><th>Maior gravidade</th><th>Sugestões</th></tr></thead><tbody>${[...byRule].sort((x,y)=>y[1].sev - x[1].sev || y[1].n - x[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${sev(v.sev)}</td><td style="text-align:right">${v.n}</td></tr>`).join('')}</tbody></table></div></details>` : '');
   const cards = shown.map(x=>`<article class="adv-card"><div class="adv-head"><button type="button" class="adv-open" data-open="${esc(x.a.id)}"><span class="mono">${esc(reqOf(x.a))}</span> ${esc(x.a.descricao)}</button>${badge(x.a.status)}${flagTags(x.a) ? `<span class="flagset">${flagTags(x.a)}</span>` : ''}<span class="adv-h">Horas: ${horasCell(x.a)}</span></div>` +
-    `<ul class="adv-list">${x.s.map(i=>`<li class="s${i.sev}">${sev(i.sev)} <b>${esc(i.rule)}.</b> ${esc(i.txt)}</li>`).join('')}</ul></article>`).join('');
+    `${advItems(x.s)}</article>`).join('');
   const foot = `<p class="adv-ok">${clean ? `${clean} ${plural(clean,'atividade não tem','atividades não têm')} nenhuma sugestão.` : ''}${shown.length < all.length - clean ? ` ${all.length - clean - shown.length} com sugestões só abaixo da gravidade escolhida.` : ''}</p>`;
   return `<div class="adv">${how}${bar}${cards || '<div class="empty">Nenhuma sugestão nesta gravidade.</div>'}${foot}</div>`;
 }
@@ -1354,7 +1371,7 @@ function kanbanHTML(rows){
   } else { kbFocus = null; kbPeek = false; }
   const cols = [...STATUS_ORDER, ...uniq(list.map(a=>a.status)).filter(x=>!STATUS_ORDER.includes(x))];
   if (list.some(a=>!a.status)) cols.push('');
-  const how = `<div class="kb-how">Uma coluna por status. <b>Arraste</b> um cartão para outra coluna para mudar o status (no celular, toque e segure antes de arrastar; pelo teclado, <kbd>Shift</kbd>+<kbd>→</kbd> e <kbd>Shift</kbd>+<kbd>←</kbd>). Passe o mouse ou o foco numa atividade para destacar as relacionadas: ↑ predecessoras e ↓ as que dependem dela, com setas que vão da predecessora para a dependente. Segure <kbd>Ctrl</kbd> (<kbd>⌘</kbd> no Mac) sobre a atividade para ver só as relacionadas; <kbd>Ctrl</kbd>+clique, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ou o botão 🔗 fixa a visão, e <kbd>Esc</kbd> volta. Clique ou <kbd>Enter</kbd> abre a atividade. O selo <b>RM</b> é a posição da atividade no road map, que segue os filtros do topo menos o de status; atividades em Finished e Canceled não têm selo.<br>` +
+  const how = `<div class="kb-how">Uma coluna por status. <b>Arraste</b> um cartão para outra coluna para mudar o status (no celular, toque e segure antes de arrastar; pelo teclado, <kbd>Shift</kbd>+<kbd>→</kbd> e <kbd>Shift</kbd>+<kbd>←</kbd>). Passe o mouse ou o foco numa atividade para destacar as relacionadas: ↑ predecessoras e ↓ as que dependem dela, com setas que vão da predecessora para a dependente. Um balão mostra também as sugestões do Advisor para a atividade. Segure <kbd>Ctrl</kbd> (<kbd>⌘</kbd> no Mac) sobre a atividade para ver só as relacionadas; <kbd>Ctrl</kbd>+clique, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ou o botão 🔗 fixa a visão, e <kbd>Esc</kbd> volta. Clique ou <kbd>Enter</kbd> abre a atividade. O selo <b>RM</b> é a posição da atividade no road map, que segue os filtros do topo menos o de status; atividades em Finished e Canceled não têm selo.<br>` +
     `<div class="kb-tools">` +
     `<label class="kb-opt"><input type="checkbox" data-kb-links${kbLinksAll ? ' checked' : ''}> Mostrar todas as setas de dependência</label>` +
     `<label class="kb-opt"><input type="checkbox" data-kb-hide${kbHideEmpty ? ' checked' : ''}> Ocultar colunas vazias</label></div></div>`;
@@ -1445,7 +1462,7 @@ function kbSetStatus(id, st, keepFocus){
 }
 function kbStartDrag(x, y){
   const d = kbDrag, r = d.card.getBoundingClientRect();
-  d.on = true; d.dx = x - r.left; d.dy = y - r.top;
+  d.on = true; d.dx = x - r.left; d.dy = y - r.top; kbAdvHide();
   d.ghost = d.card.cloneNode(true); d.ghost.classList.add('kb-ghost'); d.ghost.classList.remove('kb-dim','kb-hl','kb-self');
   d.ghost.removeAttribute('tabindex'); d.ghost.setAttribute('aria-hidden', 'true'); d.ghost.style.width = r.width + 'px';
   document.body.appendChild(d.ghost); document.body.classList.add('kb-drag');
@@ -1713,6 +1730,7 @@ function fillPred(sel, cur){
     (skip.size ? ' Atividades que já dependem desta não aparecem na lista, para não formar um ciclo.' : '');
 }
 function openEditor(a){
+  kbAdvHide();
   editingId = a ? a.id : null;
   const f = $('#form'); f.reset();
   const src = a || {request:'',ritm:'',descricao:'',status:'',tipo:'BL',sistema:'',owner:'',times:{}};
@@ -1796,6 +1814,53 @@ $('#content').addEventListener('keydown', e=>{
   if (e.key==='Escape' && kbFocus && view==='kanban' && !$('#drawer').classList.contains('open')){ e.preventDefault(); const id = kbFocus; kbFocus = null; render(); const c = $(`#content .kb-card[data-kb="${CSS.escape(id)}"]`); if (c) c.focus(); return; }
 });
 // passar o mouse ou o foco destaca as relacionadas; ao sair, volta ao estado do modo "só as relacionadas"
+/* Advisor no Kanban: ao passar o mouse (ou focar pelo teclado) num cartão, um balão mostra as sugestões do Advisor
+   daquela atividade, com as mesmas regras da área Advisor. Some ao sair do cartão, ao arrastar, com Esc e quando o cartão sai da tela. */
+const kbAdvEl = document.createElement('div'); kbAdvEl.className = 'kb-adv'; kbAdvEl.id = 'kbAdv'; kbAdvEl.setAttribute('role','tooltip'); document.body.appendChild(kbAdvEl);
+let kbAdvT = null, kbAdvFor = null, kbAdvPend = null;
+function kbAdvShow(card, delay = 250){
+  if (kbAdvFor === card || kbAdvPend === card) return;
+  kbAdvHide(); kbAdvPend = card;
+  kbAdvT = setTimeout(()=>kbAdvOpen(card), delay);
+}
+function kbAdvOpen(card){
+  kbAdvPend = null;
+  if (view!=='kanban' || !card.isConnected || (kbDrag && kbDrag.on) || $('#drawer').classList.contains('open')) return;
+  const a = byId(card.dataset.kb); if (!a) return;
+  const s = advRules(a, advCtx());
+  kbAdvEl.innerHTML = `<h4>Advisor · <span class="mono">${esc(reqOf(a))}</span>${s.length ? ` <span class="n">${s.length} ${plural(s.length,'sugestão','sugestões')}</span>` : ''}</h4>` +
+    (s.length ? advItems(s) : `<p class="ok">Nenhuma sugestão do Advisor para esta atividade.</p>`);
+  kbAdvEl.classList.add('show'); kbAdvFor = card; card.setAttribute('aria-describedby', 'kbAdv');
+  kbAdvPlace();
+}
+// posição: à direita do cartão; sem espaço, à esquerda; senão, abaixo (ou acima) dele. Cartão fora da tela: o balão some.
+function kbAdvPlace(){
+  const card = kbAdvFor; if (!card) return;
+  if (!card.isConnected){ kbAdvHide(); return; }
+  const r = card.getBoundingClientRect(), w = kbAdvEl.offsetWidth, h = kbAdvEl.offsetHeight, W = innerWidth, H = innerHeight, g = 8;
+  if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > W){ kbAdvHide(); return; }
+  let L, T;
+  if (r.right + g + w <= W - g) L = r.right + g;
+  else if (r.left - g - w >= g) L = r.left - g - w;
+  if (L !== undefined) T = Math.min(Math.max(g, r.top), H - h - g);
+  else { L = Math.min(Math.max(g, r.left), W - w - g); T = r.bottom + g + h <= H - g ? r.bottom + g : Math.max(g, r.top - g - h); }
+  kbAdvEl.style.left = Math.round(L) + 'px'; kbAdvEl.style.top = Math.round(Math.max(g, T)) + 'px';
+}
+function kbAdvHide(){
+  clearTimeout(kbAdvT); kbAdvPend = null;
+  kbAdvEl.classList.remove('show');
+  if (kbAdvFor) kbAdvFor.removeAttribute('aria-describedby');
+  kbAdvFor = null;
+}
+$('#content').addEventListener('mouseover', e=>{ if (kbDrag && kbDrag.on) return; const c = e.target.closest('.kb-card'); if (c) kbAdvShow(c); });
+$('#content').addEventListener('mouseout', e=>{ if (!e.target.closest('.kb-card')) return; if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.kb-card')) return; if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.kb-card') && kbAdvFor === document.activeElement) return; kbAdvHide(); });
+$('#content').addEventListener('focusin', e=>{ const c = e.target.closest('.kb-card'); if (c && e.target === c && !(kbDrag && kbDrag.on)) kbAdvShow(c, 0); });
+$('#content').addEventListener('focusout', e=>{ if (e.target.matches && e.target.matches('.kb-card') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.kb-card'))) kbAdvHide(); });
+$('#content').addEventListener('pointerdown', e=>{ if (e.target.closest('.kb-card')) kbAdvHide(); });
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && kbAdvFor){ kbAdvHide(); } });
+window.addEventListener('scroll', ()=>{ if (kbAdvFor) kbAdvPlace(); }, true);
+window.addEventListener('resize', ()=>{ if (kbAdvFor) kbAdvPlace(); });
+window.addEventListener('blur', kbAdvHide);
 $('#content').addEventListener('mouseover', e=>{ if (kbDrag && kbDrag.on) return; const c = e.target.closest('.kb-card'); if (c){ kbHover = c.dataset.kb; if (kbShown !== c.dataset.kb) kbMark(c.dataset.kb); } });
 $('#content').addEventListener('mouseout', e=>{ if (kbDrag && kbDrag.on) return; if (!e.target.closest('.kb-card')) return; if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.kb-card')) return; kbHover = document.activeElement && document.activeElement.matches && document.activeElement.matches('.kb-card') ? document.activeElement.dataset.kb : null; kbMark(kbFocus); });
 $('#content').addEventListener('focusin', e=>{ const c = e.target.closest('.kb-card'); if (c && !(kbDrag && kbDrag.on)){ kbHover = c.dataset.kb; if (kbShown !== c.dataset.kb) kbMark(c.dataset.kb); } });
