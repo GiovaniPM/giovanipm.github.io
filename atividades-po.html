@@ -92,7 +92,7 @@ tbody tr:hover{background:var(--surface2)}
 .dmeta{margin:2px 0 0;font-size:12px;color:var(--muted)}
 .dbody{padding:16px 18px;overflow:auto;flex:1}
 .dfoot{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .grid .full{grid-column:1/-1}
 .fhint{font-size:12px;color:var(--muted);margin-top:2px}
 .rm-how{padding:12px 14px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--muted);line-height:1.5}
@@ -194,7 +194,7 @@ input[aria-invalid=true]{border-color:var(--danger);outline-color:var(--danger)}
 .pred{display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:nowrap}
 .pwarn{font-size:11.5px;color:var(--danger,#c4352b);font-weight:600}
 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-label input,label select,label textarea{color:var(--text);font-size:14px}
+label input,label select,label textarea{color:var(--text);font-size:14px;min-width:0}
 label.ms-o{flex-direction:row;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:14px;color:var(--text)}
 .ms-o:hover,.ms-o:focus-within{background:var(--surface2)}
 .ms-o input{margin:0;padding:0;width:16px;height:16px;flex:none;accent-color:var(--accent)}
@@ -207,7 +207,7 @@ h3{font-size:13px;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.04e
 .team[open] summary::before{transform:rotate(90deg)}
 .team summary b{min-width:70px}
 .team .tb{padding:4px 12px 12px}
-.dates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
 /* insights */
@@ -293,7 +293,7 @@ table.heat{width:auto;min-width:100%}
 @media (prefers-reduced-motion:reduce){.vtip,.drawer,.toast{transition:none}}
 @media (max-width:700px){
   header,main{padding-left:16px;padding-right:16px}
-  .grid,.dates{grid-template-columns:1fr 1fr}
+  .grid,.dates{grid-template-columns:repeat(2,minmax(0,1fr))}
   .desc{max-width:260px}
 }
 </style>
@@ -1255,11 +1255,11 @@ function advRules(a, ctx){
   // prioridade e retorno
   if (open && a.priorizadoGestao===true && STOPPED.includes(a.status)) add(3, 'Prioridade da gestão parada', `Tem Priorizado Gestão e está em ${a.status}. Leve o impedimento à gestão.`);
   if (open && ACTIVE.includes(a.status) && a.priorizacao==='Esperando') add(2, 'Priorização desatualizada', `Está em ${a.status}, mas a priorização ainda é Esperando. Atualize para Priorizado.`);
-  if (open && !a.priorizacao) add(1, 'Sem priorização', 'Defina a priorização: Priorizar, Priorizado ou Esperando.');
+  if (open && !a.priorizacao) add(2, 'Sem priorização', 'Defina a priorização: Priorizar, Priorizado ou Esperando.');
   if (open && typeof a.retorno==='number' && ctx.highRet != null && a.retorno >= ctx.highRet && a.priorizacao !== 'Priorizado' && a.priorizadoGestao !== true)
     add(2, 'Retorno alto sem prioridade', `Retorno de ${fmtBRL(a.retorno)}, entre os 25% maiores das atividades abertas, e a atividade não está priorizada. Leve à gestão.`);
   if (a.retorno != null && typeof a.retorno !== 'number' && String(a.retorno).trim()) add(2, 'Retorno inválido', `O Retorno “${a.retorno}” não é um número. Corrija para que ele conte no road map.`);
-  else if (open && typeof a.retorno !== 'number') add(1, 'Sem Retorno', 'Estime o Retorno: ele pesa no critério 6 do road map.');
+  else if (open && typeof a.retorno !== 'number') add(3, 'Sem Retorno', 'Estime o Retorno: ele pesa no critério 6 do road map.');
   if (open && (a.legal===true || a.auditoria===true) && !teams.some(t=>parseD(a.times[t].deploy)))
     add(2, 'Obrigação sem prazo', `É ${[a.legal===true && 'Legal', a.auditoria===true && 'Auditoria'].filter(Boolean).join(' e ')} e nenhum time tem data de deploy. Registre o prazo.`);
   // cronograma por time
@@ -1270,18 +1270,18 @@ function advRules(a, ctx){
       const late = [['deploy',5],['uat',4],['sit',3]].find(([k,r])=>{ const d = parseD(e[k]); return d && d < T && (rank < r || STOPPED.includes(a.status)); });
       if (late){ const k = late[0], l = DATE_FIELDS.find(x=>x[0]===k)[1];
         add(k==='deploy' ? 3 : 2, 'Marco vencido', `${t}: ${l} previsto para ${fmtDate(e[k])} já passou e a atividade está em ${a.status || 'sem status'}. Atualize a data ou o status.`); }
-      if (!String(e.task||'').trim()) add(1, 'Time sem task', `${t} está envolvido, mas sem task registrada.`);
+      if (!String(e.task||'').trim()) add(3, 'Time sem task', `${t} está envolvido, mas sem task registrada.`);
     }
   });
   if (open && ACTIVE.includes(a.status) && teams.length && !teams.some(t=>DATE_FIELDS.some(([k])=>parseD(a.times[t][k]))))
     add(1, 'Sem cronograma', `Está em ${a.status} sem nenhuma data nos times. Registre o início e os marcos.`);
   // cadastro
-  if (open && !teams.length) add(2, 'Sem times', 'Nenhum time envolvido. Indique quem vai trabalhar na atividade.');
+  if (open && !teams.length) add(3, 'Sem times', 'Nenhum time envolvido. Indique quem vai trabalhar na atividade.');
   const r = String(a.request||'').trim().toLowerCase();
-  if (!r) add(2, 'Sem request', 'Sem número de request: ele é a chave da ida e volta pelo Excel.');
+  if (!r) add(3, 'Sem request', 'Sem número de request: ele é a chave da ida e volta pelo Excel.');
   else if (ctx.reqCount.get(r) > 1) add(2, 'Request repetido', `O request ${a.request} aparece em ${ctx.reqCount.get(r)} atividades. A importação do Excel exige request único.`);
   const miss = [['owner','Business Owner'],['sistema','sistema originador'],['tipo','tipo']].filter(([k])=>!String(a[k]||'').trim()).map(([,l])=>l);
-  if (open && miss.length) add(1, 'Cadastro incompleto', `Preencha: ${miss.join(', ')}.`);
+  if (open && miss.length) add(2, 'Cadastro incompleto', `Preencha: ${miss.join(', ')}.`);
   const upd = new Date(a.atualizadoEm || a.criadoEm || NaN);
   if (open && !isNaN(upd)){ const d = Math.floor((T - upd) / 864e5);
     if (d > ADV_STALE) add(STOPPED.includes(a.status) ? 2 : 1, 'Sem atualização', `Sem alteração no app há ${d} dias. Confirme o status com os times.`); }
