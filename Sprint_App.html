@@ -93,6 +93,10 @@ svg text{font-family:inherit}
 .note{color:var(--mut);font-size:12px;margin:8px 2px}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .hide{display:none!important}
+tr.sel{background:#e6f0fa}
+tr.sel td{border-bottom-color:#9cc8f0}
+.modal footer{flex-wrap:wrap}
+.ov input[type=radio]{accent-color:var(--blue)}
 .dim{color:var(--mut)}
 /* Insights */
 .ins{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--mut);border-radius:8px;background:#fff;margin-bottom:10px}
@@ -160,9 +164,11 @@ body.priv .privbadge{display:inline-block}
     <button class="btn pri" id="bExpXlsx" type="button" title="Gerar planilha .xlsx no mesmo layout da planilha original">⬇ Exportar Excel</button>
     <button class="btn ghost" id="bExpJson" type="button">Backup JSON</button>
     <button class="btn ghost" id="bImp" type="button">Restaurar JSON</button>
+    <button class="btn ghost" id="bDb" type="button" title="Importar/exportar o JSON das sprints em um banco de dados SQLite (também é possível arrastar o arquivo .db para esta página)">Banco SQLite</button>
     <button class="btn ghost" id="bReset" type="button">Limpar dados</button>
     <input type="file" id="fileX" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide">
     <input type="file" id="file" accept=".json,application/json" class="hide">
+    <input type="file" id="fileDb" accept=".db,.sqlite,.sqlite3,.db3,application/vnd.sqlite3,application/x-sqlite3" class="hide">
   </div>
   <nav id="nav">
     <button data-t="dash" class="on" type="button">Dashboard</button>
@@ -180,6 +186,7 @@ body.priv .privbadge{display:inline-block}
   <section id="t-par" class="hide"></section>
 </main>
 <div id="modalRoot"></div>
+<div id="dbRoot"></div>
 
 <script>/*!
 
@@ -1723,9 +1730,25 @@ async function exportXlsx(){
 }
 
 
-async function importFile(f){
+function adoptState(ns,label,ext){
+  if(!ns||!Array.isArray(ns.rows)||!ns.params||!Array.isArray(ns.params.pessoas)) throw new Error('Conteúdo inválido: use um JSON de sprint exportado por este aplicativo.');
+  ['tiposJira','etapas','pessoas','tipos','hp','senior'].forEach(k=>{ if(!Array.isArray(ns.params[k])) ns.params[k]=[]; });
+  if(!ns.metas||typeof ns.metas!=='object') ns.metas = {capex:0,opex:0};
+  if(!Array.isArray(ns.extras)) ns.extras = [];
+  if(typeof ns.sprint!=='string'||!ns.sprint.trim()) ns.sprint = 'Sprint';
+  if(typeof ns.inicio!=='string') ns.inicio = (ext!=='json' && S.sprint===ns.sprint) ? (S.inicio||'') : '';
+  if(typeof ns.fim!=='string') ns.fim = (ext!=='json' && S.sprint===ns.sprint) ? (S.fim||'') : '';
+  if(!ISO_RE.test(ns.inicio)||!ISO_RE.test(ns.fim)||ns.fim<ns.inicio){ ns.inicio=''; ns.fim=''; }
+  if(!Array.isArray(ns.feriados)) ns.feriados = ext!=='json' ? (S.feriados||[]).slice() : [];
+  const msg = `Importar ${label}?\n\n• ${ns.rows.length} atividades (${ns.rows.filter(r=>r.alocada).length} firmadas)\n• ${ns.params.pessoas.length} pessoas\n• ${ns.sprint||''}\n\nIsso substitui os dados atuais do app.`;
+  if(!confirm(msg)) return false;
+  S = ns; dirty = false; $('#saved').classList.remove('show'); updTitle(); refreshAll();
+  return true;
+}
+async function importFile(f,hp){
   if(!f) return;
   const ext = (f.name.split('.').pop()||'').toLowerCase();
+  if(DB_EXT.includes(ext)){ openDbModal(f,hp); return; }
   try{
     let ns;
     if(ext==='xlsx'||ext==='xlsm'){
@@ -1734,17 +1757,468 @@ async function importFile(f){
     }else if(ext==='json'){
       ns = JSON.parse(await f.text());
       if(!ns||!Array.isArray(ns.rows)||!ns.params) throw new Error('Arquivo JSON inválido. Use um JSON exportado por este aplicativo.');
-    }else throw new Error('Formato não suportado. Selecione um arquivo .xlsx (ou .json exportado pelo app).');
-    if(typeof ns.inicio!=='string') ns.inicio = (ext!=='json' && S.sprint===ns.sprint) ? (S.inicio||'') : '';
-    if(typeof ns.fim!=='string') ns.fim = (ext!=='json' && S.sprint===ns.sprint) ? (S.fim||'') : '';
-    if(!ISO_RE.test(ns.inicio)||!ISO_RE.test(ns.fim)||ns.fim<ns.inicio){ ns.inicio=''; ns.fim=''; }
-    if(!Array.isArray(ns.feriados)) ns.feriados = ext!=='json' ? (S.feriados||[]).slice() : [];
-    const msg = `Importar "${f.name}"?\n\n• ${ns.rows.length} atividades (${ns.rows.filter(r=>r.alocada).length} firmadas)\n• ${ns.params.pessoas.length} pessoas\n• ${ns.sprint||''}\n\nIsso substitui os dados atuais do app.`;
-    if(!confirm(msg)) return;
-    S = ns; dirty = false; $('#saved').classList.remove('show'); updTitle(); refreshAll();
+    }else throw new Error('Formato não suportado. Selecione um arquivo .xlsx, um .json exportado pelo app ou um banco SQLite (.db).');
+    adoptState(ns,'"'+f.name+'"',ext);
   }catch(err){ alert('Não foi possível importar: '+(err&&err.message?err.message:err)); }
 }
 function exportJson(){ download('sprint-dados.json',JSON.stringify(S,null,2),'application/json'); dirty=false; $('#saved').classList.remove('show'); }
+
+/* ---------- SQLite embutido (leitor e gravador do formato de arquivo, sem bibliotecas externas) ---------- */
+const SQLiteLite = (function(){
+  const MAGIC = 'SQLite format 3\u0000';
+  const PAGE = 4096;                       /* tamanho de página dos bancos gerados pelo app */
+  const TBL_SQL = 'CREATE TABLE sprints (\n  id INTEGER PRIMARY KEY,\n  nome TEXT NOT NULL,\n  inicio TEXT,\n  fim TEXT,\n  atividades INTEGER,\n  atualizado_em TEXT,\n  json TEXT NOT NULL\n)';
+  const enc = new TextEncoder();
+
+  /* ======================= LEITURA ======================= */
+  function open(buf){
+    if(!(buf instanceof Uint8Array)) buf = new Uint8Array(buf);
+    if(buf.length < 100) throw new Error('Arquivo muito pequeno para ser um banco SQLite.');
+    for(let i=0;i<16;i++) if(buf[i]!==MAGIC.charCodeAt(i)) throw new Error('O arquivo não é um banco SQLite 3 válido.');
+    const dv = new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+    let ps = dv.getUint16(16); if(ps===1) ps = 65536;
+    if(ps<512 || (ps&(ps-1))!==0) throw new Error('Tamanho de página inválido no cabeçalho do banco.');
+    const U = ps - buf[20];
+    const nPages = Math.floor(buf.length/ps);
+    const encoding = dv.getUint32(56) || 1;
+    const wal = buf[18]===2 || buf[19]===2;
+    const dec = new TextDecoder(encoding===2?'utf-16le':encoding===3?'utf-16be':'utf-8');
+
+    function varint(p){
+      let v = 0;
+      for(let i=0;i<8;i++){ const b = buf[p+i]; v = v*128 + (b&0x7f); if(!(b&0x80)) return [v,i+1]; }
+      return [v*256 + buf[p+8], 9];
+    }
+    function localSize(P){
+      const X = U-35; if(P<=X) return P;
+      const M = Math.floor((U-12)*32/255)-23;
+      const K = M + ((P-M)%(U-4));
+      return K<=X ? K : M;
+    }
+    function payload(start,P){
+      const local = localSize(P);
+      if(P<=local) return buf.subarray(start,start+P);
+      const out = new Uint8Array(P); out.set(buf.subarray(start,start+local),0);
+      let got = local, pg = dv.getUint32(start+local), guard = 0;
+      while(got<P){
+        if(pg<1 || pg>nPages || ++guard>nPages) throw new Error('Cadeia de páginas de overflow corrompida.');
+        const off = (pg-1)*ps, take = Math.min(P-got,U-4);
+        out.set(buf.subarray(off+4,off+4+take),got); got += take; pg = dv.getUint32(off);
+      }
+      return out;
+    }
+    function record(b){
+      const [hs,l0] = varint2(b,0); let p = l0; const types = [];
+      while(p<hs){ const [t,l] = varint2(b,p); types.push(t); p += l; }
+      const bdv = new DataView(b.buffer,b.byteOffset,b.byteLength);
+      let q = hs; const vals = [];
+      for(const t of types){
+        let v = null;
+        if(t===0) v = null;
+        else if(t===8) v = 0; else if(t===9) v = 1;
+        else if(t>=1 && t<=6){
+          const n = [0,1,2,3,4,6,8][t]; let x = 0n;
+          for(let i=0;i<n;i++) x = (x<<8n) | BigInt(b[q+i]);
+          const bits = BigInt(n*8); if(x >> (bits-1n)) x -= (1n<<bits);
+          v = Number(x); q += n; vals.push(v); continue;
+        }
+        else if(t===7){ v = bdv.getFloat64(q); q += 8; vals.push(v); continue; }
+        else if(t>=12){
+          const n = t%2===0 ? (t-12)/2 : (t-13)/2;
+          const raw = b.subarray(q,q+n); q += n;
+          v = t%2===0 ? raw.slice() : dec.decode(raw);
+        }
+        vals.push(v);
+      }
+      return vals;
+    }
+    function varint2(b,p){
+      let v = 0;
+      for(let i=0;i<8;i++){ const x = b[p+i]; v = v*128 + (x&0x7f); if(!(x&0x80)) return [v,i+1]; }
+      return [v*256 + b[p+8], 9];
+    }
+    function walk(pg,cb,seen,depth){
+      if(pg<1 || pg>nPages) throw new Error('Página inválida ('+pg+').');
+      if(seen.has(pg) || depth>40) throw new Error('Estrutura de árvore inválida.');
+      seen.add(pg);
+      const off = (pg-1)*ps, h = off + (pg===1?100:0), type = buf[h];
+      if(type===0x0D){
+        const n = dv.getUint16(h+3);
+        for(let i=0;i<n;i++){
+          const c = off + dv.getUint16(h+8+2*i);
+          const [P,l1] = varint(c), [rid,l2] = varint(c+l1);
+          cb(rid, payload(c+l1+l2,P));
+        }
+      }else if(type===0x05){
+        const n = dv.getUint16(h+3);
+        for(let i=0;i<n;i++) walk(dv.getUint32(off + dv.getUint16(h+12+2*i)),cb,seen,depth+1);
+        walk(dv.getUint32(h+8),cb,seen,depth+1);
+      }else throw new Error('Tipo de página não suportado (tabela WITHOUT ROWID ou índice).');
+    }
+    function scan(root,cb){ walk(root,cb,new Set(),0); }
+
+    /* colunas a partir do CREATE TABLE */
+    function parseCols(sql){
+      const cols = []; if(!sql) return cols;
+      let i = sql.indexOf('('); if(i<0) return cols;
+      let depth = 0, q = null, cur = '', parts = [];
+      for(i=i+1;i<sql.length;i++){
+        const ch = sql[i];
+        if(q){ cur += ch; if(ch===q) q = null; continue; }
+        if(ch==='"'||ch==="'"||ch==='`'){ q = ch; cur += ch; continue; }
+        if(ch==='['){ q = ']'; cur += ch; continue; }
+        if(ch==='('){ depth++; cur += ch; continue; }
+        if(ch===')'){ if(depth===0){ parts.push(cur); cur = ''; break; } depth--; cur += ch; continue; }
+        if(ch===',' && depth===0){ parts.push(cur); cur = ''; continue; }
+        cur += ch;
+      }
+      if(cur.trim()) parts.push(cur);
+      for(let p of parts){
+        p = p.trim(); if(!p) continue;
+        if(/^(constraint|primary\s+key|unique|check|foreign\s+key)\b/i.test(p)) continue;
+        let name, rest, m;
+        if((m=/^"((?:[^"]|"")*)"\s*/.exec(p))) name = m[1].replace(/""/g,'"');
+        else if((m=/^`([^`]*)`\s*/.exec(p))) name = m[1];
+        else if((m=/^\[([^\]]*)\]\s*/.exec(p))) name = m[1];
+        else if((m=/^'([^']*)'\s*/.exec(p))) name = m[1];
+        else { m = /^(\S+)\s*/.exec(p); name = m?m[1]:p; }
+        rest = p.slice(m?m[0].length:name.length);
+        cols.push({name, ipk:/^integer\s+primary\s+key\b/i.test(rest)});
+      }
+      return cols;
+    }
+    let schemaCache = null;
+    function tables(){
+      if(schemaCache) return schemaCache;
+      const out = [];
+      scan(1,(rid,b)=>{
+        const v = record(b);
+        if(v[0]==='table' && v[3]>0 && !/^sqlite_/i.test(v[1])) out.push({name:v[1],root:v[3],sql:v[4],cols:parseCols(v[4])});
+      });
+      return (schemaCache = out);
+    }
+    function objects(){
+      const out = [];
+      scan(1,(rid,b)=>{ const v = record(b); if(typeof v[1]==='string' && !/^sqlite_/i.test(v[1])) out.push({type:v[0],name:v[1]}); });
+      return out;
+    }
+    function rows(t){
+      const res = [];
+      scan(t.root,(rid,b)=>{
+        const v = record(b), o = {_rowid:rid};
+        t.cols.forEach((c,i)=>{ o[c.name] = c.ipk ? rid : (v[i]===undefined?null:v[i]); });
+        for(let i=t.cols.length;i<v.length;i++) o['_c'+i] = v[i];
+        res.push(o);
+      });
+      return res;
+    }
+    return {tables,objects,rows,wal,pageSize:ps,pages:nPages,encoding};
+  }
+
+  /* ======================= GRAVAÇÃO ======================= */
+  function varintBytes(v){
+    let b = BigInt(v);
+    if(b<=0x7fn) return [Number(b)];
+    if(b>0x00ffffffffffffffn){
+      const out = new Array(9); out[8] = Number(b&0xffn); b >>= 8n;
+      for(let i=7;i>=0;i--){ out[i] = Number(b&0x7fn)|0x80; b >>= 7n; }
+      return out;
+    }
+    const t = []; while(b>0n){ t.push(Number(b&0x7fn)); b >>= 7n; }
+    t.reverse(); for(let i=0;i<t.length-1;i++) t[i] |= 0x80; return t;
+  }
+  function intBytes(v,n){ let x = BigInt(v); if(x<0n) x += (1n<<BigInt(n*8)); const o = []; for(let i=n-1;i>=0;i--) o.push(Number((x>>BigInt(i*8))&0xffn)); return o; }
+  function mkRecord(vals){
+    const types = [], bodies = [];
+    for(const v of vals){
+      if(v===null || v===undefined){ types.push(0); bodies.push([]); }
+      else if(typeof v==='number'){
+        if(v===0){ types.push(8); bodies.push([]); }
+        else if(v===1){ types.push(9); bodies.push([]); }
+        else if(v>=-128 && v<=127){ types.push(1); bodies.push(intBytes(v,1)); }
+        else if(v>=-32768 && v<=32767){ types.push(2); bodies.push(intBytes(v,2)); }
+        else if(v>=-8388608 && v<=8388607){ types.push(3); bodies.push(intBytes(v,3)); }
+        else if(v>=-2147483648 && v<=2147483647){ types.push(4); bodies.push(intBytes(v,4)); }
+        else if(Math.abs(v)<2**47){ types.push(5); bodies.push(intBytes(v,6)); }
+        else { types.push(6); bodies.push(intBytes(v,8)); }
+      }else{ const u = enc.encode(String(v)); types.push(13+2*u.length); bodies.push(u); }
+    }
+    let hdr = []; types.forEach(t=>hdr.push(...varintBytes(t)));
+    let hs = hdr.length+1; while(varintBytes(hs).length+hdr.length!==hs) hs = varintBytes(hs).length+hdr.length;
+    const total = hs + bodies.reduce((a,b)=>a+b.length,0), out = new Uint8Array(total);
+    let p = 0; varintBytes(hs).forEach(x=>out[p++]=x); hdr.forEach(x=>out[p++]=x);
+    bodies.forEach(b=>{ for(let i=0;i<b.length;i++) out[p++] = b[i]; });
+    return out;
+  }
+  function localSizeW(P){ const U = PAGE, X = U-35; if(P<=X) return P; const M = Math.floor((U-12)*32/255)-23, K = M+((P-M)%(U-4)); return K<=X?K:M; }
+  function w32(p,o,v){ p[o]=(v>>>24)&255; p[o+1]=(v>>>16)&255; p[o+2]=(v>>>8)&255; p[o+3]=v&255; }
+  function w16(p,o,v){ p[o]=(v>>>8)&255; p[o+1]=v&255; }
+
+  /* monta uma árvore B de tabela; devolve a página raiz */
+  function buildTable(recs,pages,alloc){
+    const U = PAGE, cells = [];
+    for(const r of recs){
+      const P = r.rec.length, local = localSizeW(P), head = [...varintBytes(P),...varintBytes(r.rowid)];
+      const cell = new Uint8Array(head.length+local+(P>local?4:0)); cell.set(head,0); cell.set(r.rec.subarray(0,local),head.length);
+      if(P>local){
+        const rest = r.rec.subarray(local), n = Math.ceil(rest.length/(U-4)), first = alloc(n);
+        for(let i=0;i<n;i++){
+          const pg = new Uint8Array(PAGE), chunk = rest.subarray(i*(U-4),(i+1)*(U-4));
+          w32(pg,0,i<n-1?first+i+1:0); pg.set(chunk,4); pages.set(first+i,pg);
+        }
+        w32(cell,head.length+local,first);
+      }
+      cells.push({rowid:r.rowid,bytes:cell});
+    }
+    const leaves = [];
+    const flushLeaf = group=>{
+      const pg = new Uint8Array(PAGE); let end = PAGE; pg[0] = 0x0D; w16(pg,3,group.length);
+      group.forEach((c,i)=>{ end -= c.bytes.length; pg.set(c.bytes,end); w16(pg,8+2*i,end); });
+      w16(pg,5,end); const no = alloc(1); pages.set(no,pg); leaves.push({no,max:group.length?group[group.length-1].rowid:0});
+    };
+    let grp = [], used = 0;
+    for(const c of cells){
+      if(grp.length && used+c.bytes.length+2 > U-8){ flushLeaf(grp); grp = []; used = 0; }
+      grp.push(c); used += c.bytes.length+2;
+    }
+    flushLeaf(grp);
+    let level = leaves;
+    while(level.length>1){
+      const MAXC = 200, groups = Math.ceil(level.length/MAXC), size = Math.ceil(level.length/groups), next = [];
+      for(let g=0;g<level.length;g+=size){
+        const ch = level.slice(g,g+size), pg = new Uint8Array(PAGE); let end = PAGE;
+        pg[0] = 0x05; w16(pg,3,ch.length-1); w32(pg,8,ch[ch.length-1].no);
+        for(let i=0;i<ch.length-1;i++){
+          const k = varintBytes(ch[i].max), cell = new Uint8Array(4+k.length); w32(cell,0,ch[i].no); cell.set(k,4);
+          end -= cell.length; pg.set(cell,end); w16(pg,12+2*i,end);
+        }
+        w16(pg,5,end); const no = alloc(1); pages.set(no,pg); next.push({no,max:ch[ch.length-1].max});
+      }
+      level = next;
+    }
+    return level[0].no;
+  }
+
+  /* sprints: [{nome,inicio,fim,atividades,atualizado_em,json}] → Uint8Array de um banco SQLite completo */
+  function write(sprints){
+    const pages = new Map(); let count = 1;                       /* página 1 reservada ao sqlite_master */
+    const alloc = n=>{ const f = count+1; count += n; return f; };
+    const recs = sprints.map((s,i)=>({rowid:i+1,rec:mkRecord([null,s.nome,s.inicio||null,s.fim||null,s.atividades==null?null:s.atividades,s.atualizado_em||null,s.json])}));
+    const root = buildTable(recs,pages,alloc);
+    const p1 = new Uint8Array(PAGE);
+    for(let i=0;i<16;i++) p1[i] = MAGIC.charCodeAt(i);
+    w16(p1,16,PAGE); p1[18] = 1; p1[19] = 1; p1[20] = 0; p1[21] = 64; p1[22] = 32; p1[23] = 32;
+    w32(p1,24,1); w32(p1,28,count); w32(p1,40,1); w32(p1,44,4); w32(p1,56,1); w32(p1,92,1); w32(p1,96,3045000);
+    const mrec = mkRecord(['table','sprints','sprints',root,TBL_SQL]), head = [...varintBytes(mrec.length),1];
+    const cell = new Uint8Array(head.length+mrec.length); cell.set(head,0); cell.set(mrec,head.length);
+    const off = PAGE-cell.length; p1.set(cell,off);
+    p1[100] = 0x0D; w16(p1,103,1); w16(p1,105,off); w16(p1,108,off);
+    pages.set(1,p1);
+    const out = new Uint8Array(count*PAGE);
+    for(let n=1;n<=count;n++) out.set(pages.get(n),(n-1)*PAGE);
+    return out;
+  }
+
+  /* ======================= SPRINTS NO BANCO ======================= */
+  const isSprint = o => !!(o && typeof o==='object' && Array.isArray(o.rows) && o.params && Array.isArray(o.params.pessoas));
+  function textOf(v){
+    if(typeof v==='string') return v;
+    if(v instanceof Uint8Array) return new TextDecoder('utf-8').decode(v);
+    return null;
+  }
+  /* percorre todas as tabelas e devolve as sprints (JSON) encontradas, em qualquer tabela/coluna */
+  function findSprints(db){
+    const found = [], skipped = [], others = [];
+    for(const t of db.tables()){
+      let rows;
+      try{ rows = db.rows(t); }catch(e){ skipped.push({table:t.name,reason:e.message}); continue; }
+      let hit = 0;
+      for(const r of rows){
+        for(const k of Object.keys(r)){
+          if(k==='_rowid') continue;
+          const s = textOf(r[k]); if(!s) continue;
+          const tr = s.trim(); if(tr.charCodeAt(0)!==123 || tr.length<30) continue;
+          let o; try{ o = JSON.parse(tr); }catch(e){ continue; }
+          if(!isSprint(o)) continue;
+          hit++;
+          found.push({table:t.name,rowid:r._rowid,coluna:k,data:o,nome:String(o.sprint||r.nome||('Sprint '+r._rowid)),
+            inicio:o.inicio||'',fim:o.fim||'',atividades:o.rows.length,atualizado_em:(typeof r.atualizado_em==='string'?r.atualizado_em:'')});
+          break;
+        }
+      }
+      if(!hit) others.push(t.name);
+    }
+    return {sprints:found,skipped,others};
+  }
+  return {open,write,findSprints,isSprint};
+})();
+
+/* ---------- Banco SQLite: exportar / importar o JSON das sprints ---------- */
+const DB = {name:'',handle:null,sprints:[],others:[],skipped:[],foreign:[],wal:false,sel:-1,msg:'',tone:'',loaded:false};
+const DB_TYPES = [{description:'Banco SQLite',accept:{'application/vnd.sqlite3':['.db','.sqlite','.sqlite3','.db3']}}];
+const DB_EXT = ['db','sqlite','sqlite3','db3'];
+const normName = s => String(s||'').trim().toLowerCase();
+function dbStamp(){ const d = new Date(), p = n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+function dbSetMsg(t,tone){ DB.msg = t||''; DB.tone = tone||''; }
+function dbPickDefault(){
+  const cur = normName(S.sprint), i = isEmpty() ? -1 : DB.sprints.findIndex(x=>normName(x.nome)===cur);
+  DB.sel = i>=0 ? i : (DB.sprints.length ? 0 : -1);
+}
+async function dbLoad(f,handle){
+  try{
+    const db = SQLiteLite.open(new Uint8Array(await f.arrayBuffer()));
+    const r = SQLiteLite.findSprints(db);
+    DB.name = handle?handle.name:f.name; DB.handle = handle||null; DB.sprints = r.sprints; DB.others = r.others; DB.skipped = r.skipped; DB.wal = db.wal; DB.loaded = true;
+    dbPickDefault();
+    const n = r.sprints.length;
+    let m = n ? `${n} sprint(s) encontrada(s) no banco "${f.name}". Selecione uma para importar.` : `Nenhuma sprint (JSON) foi encontrada no banco "${f.name}". Você ainda pode exportar a sprint atual: será gerado um banco com a tabela "sprints".`;
+    if(db.wal) m += ' Atenção: o banco usa o modo WAL; alterações recentes podem estar no arquivo -wal (que não é lido). Se faltar algo, faça um checkpoint e tente de novo.';
+    dbSetMsg(m,db.wal?'warn':'ok');
+  }catch(e){
+    DB.loaded = false; DB.handle = null; DB.sprints = []; DB.others = []; DB.skipped = []; DB.sel = -1; DB.name = '';
+    dbSetMsg('Não foi possível ler o banco: '+(e&&e.message?e.message:e),'bad');
+  }
+}
+function dbReset(){ Object.assign(DB,{name:'',handle:null,sprints:[],others:[],skipped:[],wal:false,sel:-1,loaded:false}); dbSetMsg('Banco novo: ao exportar, você escolhe onde salvar (sugestão: sprints.db). Se escolher um banco existente, as sprints dele são mantidas.','ok'); }
+function closeDb(){ $('#dbRoot').innerHTML = ''; document.removeEventListener('keydown',dbEsc); }
+function dbEsc(e){ if(e.key==='Escape') closeDb(); }
+function openDbModal(f,hp){
+  document.removeEventListener('keydown',dbEsc); document.addEventListener('keydown',dbEsc);
+  if(f) Promise.resolve(hp).then(h=>dbLoad(f,h&&h.kind==='file'?h:null)).then(renderDb); else renderDb();
+}
+async function dbPick(){
+  if(typeof window.showOpenFilePicker==='function'){
+    try{
+      const [h] = await window.showOpenFilePicker({types:DB_TYPES,multiple:false});
+      await dbLoad(await h.getFile(),h); renderDb(); return;
+    }catch(e){ if(e&&e.name==='AbortError') return; }
+  }
+  $('#fileDb').click();
+}
+function renderDb(){
+  document.removeEventListener('keydown',dbEsc); document.addEventListener('keydown',dbEsc);
+  const cur = normName(S.sprint), hasCur = !isEmpty();
+  const rows = DB.sprints.map((x,i)=>`<tr class="clk${i===DB.sel?' sel':''}" data-i="${i}">
+      <td><input type="radio" name="dbsel" value="${i}" ${i===DB.sel?'checked':''} aria-label="Selecionar ${esc(x.nome)}"></td>
+      <td><b>${esc(x.nome)}</b>${hasCur&&normName(x.nome)===cur?' <span class="tag ok">mesmo nome da sprint atual</span>':''}</td>
+      <td>${x.inicio&&x.fim?esc(fmtD(x.inicio)+' a '+fmtD(x.fim)):'<span class="dim">—</span>'}</td>
+      <td class="n">${x.atividades}</td>
+      <td>${esc(x.atualizado_em)||'<span class="dim">—</span>'}</td>
+      <td class="dim">${esc(x.table)}</td></tr>`).join('');
+  const list = DB.sprints.length
+    ? `<div class="tw" style="max-height:42vh"><table><thead><tr><th></th><th>Sprint</th><th>Período</th><th class="n">Atividades</th><th>Atualizada em</th><th>Tabela</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<div class="empty">${DB.loaded?'Nenhuma sprint neste banco.':'Selecione um banco para listar as sprints.'}</div>`;
+  const outras = DB.others.concat(DB.skipped.map(s=>s.table));
+  const warnOut = outras.length ? `<div class="note">Este banco tem outras tabelas (${esc(outras.join(', '))}). O arquivo exportado guarda apenas as sprints; o banco original não é alterado.</div>` : '';
+  $('#dbRoot').innerHTML = `<div class="ov" id="dbov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dbTitle">
+    <header><h2 id="dbTitle">Banco de dados SQLite — JSON das sprints</h2><button class="btn ghost sm" type="button" id="dbx">Fechar ✕</button></header>
+    <div style="padding:18px 20px">
+      <p class="note" style="margin:0 0 12px">Selecione um banco SQLite (.db, .sqlite, .sqlite3) para ver as sprints guardadas nele. É possível <b>importar</b> uma delas para o app ou <b>exportar</b> a sprint atual (em JSON) para o banco. Um mesmo banco pode guardar várias sprints; se a sprint já existir, ela é substituída (após confirmação).</p>
+      <div class="filters">
+        <button class="btn pri" type="button" id="dbPick">Selecionar banco…</button>
+        <button class="btn" type="button" id="dbNew">Usar banco novo</button>
+        <span class="dim">${DB.loaded?'Banco: <b>'+esc(DB.name)+'</b>':'Nenhum banco selecionado'}</span>
+      </div>
+      ${list}${warnOut}
+      <div class="note" id="dbMsg" role="status" aria-live="polite" style="${DB.tone==='bad'?'color:var(--bad)':DB.tone==='warn'?'color:#8a5a00':DB.tone==='ok'?'color:var(--ok)':''}">${esc(DB.msg)}</div>
+    </div>
+    <footer>
+      <button class="btn" type="button" id="dbJson" ${DB.sel<0?'disabled':''} title="Baixa o JSON da sprint selecionada, sem alterar o app">Baixar JSON da selecionada</button>
+      <span class="sp"></span>
+      <button class="btn pri" type="button" id="dbImp" ${DB.sel<0?'disabled':''}>⬆ Importar sprint selecionada</button>
+      <button class="btn pri" type="button" id="dbExp" ${hasCur?'':'disabled'} title="${hasCur?'Grava o JSON da sprint atual no banco e baixa o arquivo atualizado':'Importe ou crie dados na sprint antes de exportar'}">⬇ Exportar sprint atual (${esc(S.sprint)})</button>
+    </footer></div></div>`;
+  $('#dbx').onclick = closeDb;
+  $('#dbov').addEventListener('mousedown',e=>{ if(e.target.id==='dbov') closeDb(); });
+  $('#dbPick').onclick = dbPick;
+  $('#dbNew').onclick = ()=>{ dbReset(); renderDb(); };
+  $$('#dbRoot tr.clk').forEach(tr=>tr.addEventListener('click',()=>{ DB.sel = +tr.dataset.i; renderDb(); }));
+  $('#dbImp').onclick = dbImport;
+  $('#dbExp').onclick = dbExport;
+  $('#dbJson').onclick = dbSaveJson;
+}
+function dbImport(){
+  const it = DB.sprints[DB.sel]; if(!it) return;
+  try{
+    const ns = JSON.parse(JSON.stringify(it.data));
+    if(adoptState(ns,'"'+it.nome+'" do banco "'+DB.name+'"','json')) closeDb();
+  }catch(e){ dbSetMsg('Não foi possível importar: '+(e&&e.message?e.message:e),'bad'); renderDb(); }
+}
+function dbSaveJson(){
+  const it = DB.sprints[DB.sel]; if(!it) return;
+  const slug = String(it.nome).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase() || 'sprint';
+  download('sprint-'+slug+'.json',JSON.stringify(it.data,null,2),'application/json');
+  dbSetMsg('JSON da sprint "'+it.nome+'" baixado.','ok'); renderDb();
+}
+const dbJs = x => JSON.stringify(x.data!==undefined?x.data:JSON.parse(x.json));
+async function dbExport(){
+  if(isEmpty()){ dbSetMsg('Não há dados na sprint atual para exportar.','bad'); renderDb(); return; }
+  /* 1) destino: o arquivo original (mesmo nome) quando o navegador permite gravar direto nele */
+  let handle = DB.handle, picked = false, fsNote = '';
+  try{
+    if(handle){
+      if((await handle.queryPermission({mode:'readwrite'}))!=='granted' && (await handle.requestPermission({mode:'readwrite'}))!=='granted') throw new Error('permissão de gravação negada para "'+handle.name+'"');
+    }else if(typeof window.showSaveFilePicker==='function'){
+      handle = await window.showSaveFilePicker({suggestedName:DB.name||'sprints.db',types:DB_TYPES}); picked = true;
+    }
+  }catch(e){
+    if(e&&e.name==='AbortError') return;
+    handle = null; fsNote = ' Não foi possível gravar direto no arquivo ('+(e&&e.message?e.message:e)+').';
+  }
+  /* 2) conteúdo atual do destino (evita sobrescrever sprints gravadas por outra pessoa/sessão) */
+  let base = DB.sprints, others = DB.others.concat(DB.skipped.map(s=>s.table)), foreign = [];
+  if(handle){
+    try{
+      const file = await handle.getFile();
+      if(file.size>0){
+        const db = SQLiteLite.open(new Uint8Array(await file.arrayBuffer())), r = SQLiteLite.findSprints(db);
+        base = r.sprints; others = r.others.concat(r.skipped.map(s=>s.table));
+        foreign = db.objects().filter(o=>!(o.type==='table' && o.name==='sprints'));
+      }else if(!picked) base = [];
+    }catch(e){ dbSetMsg('O arquivo "'+handle.name+'" não é um banco SQLite válido ('+(e&&e.message?e.message:e)+'). Nada foi alterado.','bad'); renderDb(); return; }
+    if(foreign.length){
+      dbSetMsg('O banco "'+handle.name+'" contém objetos que não pertencem a este app ('+foreign.map(o=>o.name).join(', ')+'). Para não perder dados, ele não foi alterado. Use "Usar banco novo" para salvar as sprints em outro arquivo.','bad'); renderDb(); return;
+    }
+  }
+  /* 3) mescla a sprint atual */
+  const nome = String(S.sprint||'').trim() || 'Sprint';
+  const mine = {nome,inicio:S.inicio||'',fim:S.fim||'',atividades:S.rows.length,atualizado_em:dbStamp(),json:JSON.stringify(S)};
+  let list = base.map(x=>({nome:x.nome,inicio:x.inicio,fim:x.fim,atividades:x.atividades,atualizado_em:x.atualizado_em,json:JSON.stringify(x.data)}));
+  const k = normName(nome), at = list.findIndex(x=>normName(x.nome)===k);
+  if(at>=0){
+    const old = list[at];
+    if(!confirm('A sprint "'+old.nome+'" já existe no banco'+(handle?' "'+handle.name+'"':'')+(old.atualizado_em?' (atualizada em '+old.atualizado_em+')':'')+'.\n\nSubstituir pela sprint atual do app?')) return;
+    list[at] = mine;
+    list = list.filter((x,i)=>i===at || normName(x.nome)!==k);
+  }else list.push(mine);
+  /* 4) gera e confere o arquivo */
+  const check = (bytes)=>{
+    const c = SQLiteLite.findSprints(SQLiteLite.open(bytes));
+    if(c.sprints.length!==list.length || c.sprints.some((s,i)=>JSON.stringify(s.data)!==JSON.stringify(JSON.parse(list[i].json)))) throw new Error('a verificação do arquivo gerado falhou.');
+    return c;
+  };
+  let bytes, chk, fname;
+  try{
+    bytes = SQLiteLite.write(list); chk = check(bytes);
+    if(handle){
+      const w = await handle.createWritable(); await w.write(bytes); await w.close();
+      check(new Uint8Array(await (await handle.getFile()).arrayBuffer()));       /* relê do disco */
+      fname = handle.name;
+    }else{
+      fname = DB.name || 'sprints.db';
+      download(fname,new Blob([bytes],{type:'application/vnd.sqlite3'}),'application/vnd.sqlite3');
+    }
+  }catch(e){ dbSetMsg('Não foi possível gravar o banco: '+(e&&e.message?e.message:e),'bad'); renderDb(); return; }
+  dirty = false; $('#saved').classList.remove('show');
+  Object.assign(DB,{name:fname,handle:handle||null,sprints:chk.sprints,others:[],skipped:[],loaded:true,wal:false});
+  DB.sel = DB.sprints.findIndex(x=>normName(x.nome)===k);
+  const verbo = at>=0?'atualizada':'incluída';
+  dbSetMsg(handle
+    ? `Sprint "${nome}" ${verbo} diretamente em "${fname}" (${list.length} sprint(s) no banco). Nenhum arquivo novo foi criado.`
+    : `Arquivo "${fname}" baixado com ${list.length} sprint(s) — "${nome}" ${verbo}.${fsNote} Este navegador não grava direto no arquivo: se já existir um "${fname}" na pasta, o download pode virar "${fname.replace(/(\.[^.]+)?$/,' (1)$1')}". Use Edge/Chrome para gravar sempre no mesmo arquivo.`,
+    handle?'ok':'warn');
+  renderDb();
+}
 
 /* ---------- Modo privacidade (oculta valores monetários) ---------- */
 function setPriv(on){
@@ -1774,8 +2248,10 @@ $('#fileX').addEventListener('change',e=>{ importFile(e.target.files[0]); e.targ
 $('#bExpJson').onclick=exportJson;
 $('#bImp').onclick=()=>$('#file').click();
 $('#file').addEventListener('change',e=>{ importFile(e.target.files[0]); e.target.value=''; });
+$('#bDb').onclick=()=>openDbModal();
+$('#fileDb').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) dbLoad(f).then(renderDb); });
 window.addEventListener('dragover',e=>e.preventDefault());
-window.addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer&&e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]); });
+window.addEventListener('drop',e=>{ e.preventDefault(); const dt=e.dataTransfer, f=dt&&dt.files[0]; if(!f) return; const it=dt.items&&dt.items[0]; const hp=(it&&typeof it.getAsFileSystemHandle==='function')?it.getAsFileSystemHandle().catch(()=>null):null; importFile(f,hp); });
 $('#bReset').onclick=()=>{ if(confirm('Limpar todos os dados do app? Exporte antes, se quiser guardar as alterações.')){ S=EMPTY(); dirty=false; $('#saved').classList.remove('show'); updTitle(); refreshAll(); } };
 updTitle(); show('dash');
 })();
