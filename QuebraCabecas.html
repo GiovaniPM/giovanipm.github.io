@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https://thumb.wikimedia.org https://upload.wikimedia.org; connect-src https://commons.wikimedia.org; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Quebra-Cabeça de Obras-Primas · Giovani Perotto Mesquita</title>
+<meta name="description" content="Quebra-cabeça com uma biblioteca de 200 pinturas e gravuras em domínio público, de Giotto a Klimt, 8 sorteadas a cada jogo. Peças com encaixes, de 12 a 150, opção de girar, dica, recordes e jogo salvo no navegador. As imagens são buscadas no Wikimedia Commons na hora do sorteio.">
+<style>
+  :root {
+    --bg: #FFF7EC; --surface: #FFFFFF; --ink: #2B1B3D; --text: #3E3350; --muted: #756986; --line: #F1E2CF;
+    --accent: #0E8074; --accent-ink: #FFFFFF; --accent-soft: #E2F6F2; --gold: #FFB703; --pink: #C2185B; --radius: 14px;
+    --stage: #E8DCC6; --board: #FFFDF8; --board-line: #A8957A; --sel: #C2185B; --hint: #0E8074;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #1A1328; --surface: #241A36; --ink: #F7F0FF; --text: #E2D8F0; --muted: #A898C0; --line: #3A2D52;
+    --accent: #5FD3C4; --accent-ink: #10251F; --accent-soft: #1D3A38; --gold: #FFC94D; --pink: #FF6F91;
+    --stage: #120D1C; --board: #2A2040; --board-line: #6B5A8C; --sel: #FF6F91; --hint: #5FD3C4;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; padding-top: max(6px, env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .bar a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .bar a:hover { text-decoration: underline; }
+  .bar h1 { flex: 1; min-width: 0; margin: 0; font-size: 1.15rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctrls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .btn { min-height: 36px; min-width: 36px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  select.btn { padding: 5px 8px; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .status { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 5px 12px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: .9rem; color: var(--ink); }
+  .status #stArt { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .stage { position: relative; flex: 1; min-height: 0; background: var(--stage); overflow: hidden; }
+  #cv { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  #cv.dragging { cursor: grabbing; }
+  #cv:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+  .tools { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 20px); }
+  .tools .btn { box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+  .toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 10px; background: rgba(20, 12, 32, .86); color: #fff; font-size: .92rem; pointer-events: none; text-align: center; }
+  .toast:empty { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 18px 20px; width: min(760px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow: auto; }
+  dialog::backdrop { background: rgba(20, 10, 30, .55); }
+  dialog h2 { margin: 0 0 10px; color: var(--ink); font-size: 1.3rem; }
+  dialog h3 { margin: 16px 0 6px; color: var(--ink); font-size: 1.05rem; }
+  dialog a { color: var(--accent); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 700; color: var(--ink); margin-bottom: 8px; padding: 0; }
+  .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .art { position: relative; display: flex; flex-direction: column; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--bg); }
+  .art input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .art img { display: block; width: 100%; height: 96px; object-fit: cover; }
+  .art .ph { height: 96px; display: grid; place-items: center; background: var(--line); color: var(--muted); font-size: 1.6rem; }
+  .art:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+  .art .at { padding: 6px 8px; font-size: .8rem; line-height: 1.25; color: var(--muted); }
+  .art .at b { display: block; color: var(--ink); font-size: .84rem; }
+  .art:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .art:has(input:checked)::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 800; }
+  .art:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .own { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .own label.btn:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .own input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-top: 14px; align-items: end; }
+  .opts label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--ink); font-weight: 600; }
+  .opts label.chk { flex-direction: row; align-items: center; gap: 8px; min-height: 36px; }
+  .opts input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .opts select, .opts input[type="text"] { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; padding: 4px 8px; }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rec { font-weight: 700; color: var(--pink); }
+  .drawrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0 0 8px; }
+  .drawrow .muted { font-size: .85rem; }
+  #libBox { margin: 12px 0 0; } #libBox summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  .cred.libl { list-style: decimal; padding-left: 2.2em; gap: 6px; } .cred li.lib { display: list-item; font-size: .86rem; }
+  .cred { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .cred li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: start; font-size: .9rem; }
+  .cred img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; }
+  .cred b { color: var(--ink); }
+  .help ul { padding-left: 20px; margin: 0; display: grid; gap: 6px; }
+  ol.src { padding-left: 22px; font-size: .88rem; display: grid; gap: 4px; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: .85em; background: var(--bg); }
+  @media (max-width: 900px) { .ctrls .btn .lbl { display: none; } .tools .btn .lbl { display: none; } }
+  @media (max-width: 480px) { .ctrls .btn { padding: 5px 6px; min-width: 34px; } .bar { padding: 6px 8px; } .bar h1 { font-size: 1rem; flex: 1 1 calc(100% - 40px); } .bar #back .lbl { display: none; } .ctrls { gap: 4px; } .status { gap: 2px 10px; font-size: .84rem; } .cred li { grid-template-columns: 64px 1fr; } .cred img { width: 64px; height: 50px; } }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  @media print { .bar, .tools, .status { display: none; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a id="back" href="projects.html"><span aria-hidden="true">←</span> <span class="lbl" data-i18n="back">Projetos</span></a>
+  <h1 id="ttl" data-i18n="title">Quebra-Cabeça de Obras-Primas</h1>
+  <div class="ctrls">
+    <button type="button" class="btn" id="btnNew"><span class="ic" aria-hidden="true">🧩</span><span class="lbl" data-i18n="newGame"></span></button>
+    <button type="button" class="btn" id="btnPeek" aria-pressed="false"><span class="ic" aria-hidden="true">👁️</span><span class="lbl" data-i18n="peek"></span></button>
+    <button type="button" class="btn" id="btnSort"><span class="ic" aria-hidden="true">🔲</span><span class="lbl" data-i18n="sortEdges"></span></button>
+    <button type="button" class="btn" id="btnScatter"><span class="ic" aria-hidden="true">🔀</span><span class="lbl" data-i18n="scatter"></span></button>
+    <button type="button" class="btn" id="btnCredits"><span class="ic" aria-hidden="true">🖼️</span><span class="lbl" data-i18n="credits"></span></button>
+    <button type="button" class="btn" id="btnHelp"><span class="ic" aria-hidden="true">❓</span><span class="lbl" data-i18n="help"></span></button>
+    <button type="button" class="btn" id="btnTheme"><span class="ic" aria-hidden="true">🌙</span></button>
+    <select class="btn" id="langSel">
+      <option value="pt">PT</option><option value="en">EN</option><option value="it">IT</option><option value="es">ES</option>
+    </select>
+  </div>
+</header>
+<div class="status">
+  <span id="stArt"></span>
+  <span><span aria-hidden="true">⏱</span> <span class="sr" data-i18n="timeL"></span> <span class="num" id="stTime">00:00</span></span>
+  <span><span aria-hidden="true">🧩</span> <span class="num" id="stDone"></span></span>
+  <span><span aria-hidden="true">✋</span> <span class="num" id="stMoves"></span></span>
+</div>
+<main class="stage" id="stage">
+  <canvas id="cv" tabindex="0" role="application" aria-describedby="kbdHint"></canvas>
+  <p id="kbdHint" class="sr" data-i18n="kbdHint"></p>
+  <div class="tools">
+    <button type="button" class="btn" id="btnRot" hidden><span class="ic" aria-hidden="true">⟳</span><span class="lbl" data-i18n="rotate"></span></button>
+    <button type="button" class="btn" id="btnHint"><span class="ic" aria-hidden="true">💡</span><span class="lbl" data-i18n="hint"></span></button>
+    <button type="button" class="btn" id="btnZoomOut"><span aria-hidden="true">−</span></button>
+    <button type="button" class="btn" id="btnFit"><span aria-hidden="true">⤢</span></button>
+    <button type="button" class="btn" id="btnZoomIn"><span aria-hidden="true">+</span></button>
+  </div>
+  <div class="toast" id="toast" aria-hidden="true"></div>
+</main>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<dialog id="dlgNew" aria-labelledby="newT">
+  <h2 id="newT" data-i18n="newGame"></h2>
+  <fieldset><legend data-i18n="chooseArt"></legend><div class="drawrow"><span class="muted" id="drawInfo"></span><button type="button" class="btn" id="drawBtn"><span aria-hidden="true">🎲</span> <span data-i18n="drawNew"></span></button></div><p class="muted" id="netMsg" role="status"></p><div class="gal-grid" id="gal"></div></fieldset>
+  <div class="own">
+    <label class="btn" id="ownBtn"><span aria-hidden="true">📁</span> <span data-i18n="ownImage"></span><input type="file" id="fileIn" accept="image/*"></label>
+    <span id="ownMsg" class="muted" role="status"></span>
+  </div>
+  <div class="opts">
+    <label><span data-i18n="piecesL"></span><select id="selN"><option value="12">12</option><option value="24">24</option><option value="48">48</option><option value="96">96</option><option value="150">150</option></select></label>
+    <label><span data-i18n="shapeL"></span><select id="selShape"><option value="classic" data-i18n="shapeClassic"></option><option value="square" data-i18n="shapeSquare"></option></select></label>
+    <label class="chk"><input type="checkbox" id="chkRot"> <span data-i18n="rotL"></span></label>
+    <label><span data-i18n="seedL"></span><input type="text" id="seedIn" inputmode="numeric" maxlength="9" autocomplete="off"></label>
+  </div>
+  <p class="muted" data-i18n="newNote"></p>
+  <div class="row"><button type="button" class="btn" id="newCancel" data-i18n="cancel"></button><button type="button" class="btn primary" id="newGo" data-i18n="start"></button></div>
+</dialog>
+
+<dialog id="dlgWin" aria-labelledby="winT">
+  <h2 id="winT" data-i18n="winT"></h2>
+  <p id="winArt"></p>
+  <dl class="kv" id="winStats"></dl>
+  <p class="rec" id="winRec"></p>
+  <div class="row"><button type="button" class="btn" id="winClose" data-i18n="admire"></button><button type="button" class="btn primary" id="winNew" data-i18n="newGame"></button></div>
+</dialog>
+
+<dialog id="dlgCredits" aria-labelledby="credT">
+  <h2 id="credT" data-i18n="credT"></h2>
+  <p data-i18n="credIntro"></p>
+  <h3 data-i18n="credShownT"></h3>
+  <ul class="cred" id="credList"></ul>
+  <details id="libBox"><summary id="libSum"></summary><ol class="cred libl" id="libList"></ol></details>
+  <h3 data-i18n="credWhyT"></h3>
+  <p id="credWhy"></p>
+  <h3 data-i18n="credSrcT"></h3>
+  <ol class="src" id="credSrc"></ol>
+  <p class="muted" data-i18n="credNote"></p>
+  <div class="row"><button type="button" class="btn primary" data-close data-i18n="close"></button></div>
+</dialog>
+
+<dialog id="dlgHelp" aria-labelledby="helpT">
+  <h2 id="helpT" data-i18n="helpT"></h2>
+  <div class="help" id="helpBody"></div>
+  <div class="row"><button type="button" class="btn primary" data-close data-i18n="close"></button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const LANGS = ['pt', 'en', 'it', 'es'];
+const KP = 'quebracabeca.';
+
+// ============================================================ textos
+const I18N = {
+  title: ['Quebra-Cabeça de Obras-Primas', 'Masterpiece Jigsaw', 'Puzzle dei capolavori', 'Rompecabezas de obras maestras'],
+  back: ['Projetos', 'Projects', 'Progetti', 'Proyectos'],
+  newGame: ['Novo jogo', 'New game', 'Nuova partita', 'Nuevo juego'],
+  peek: ['Espiar', 'Peek', 'Sbircia', 'Espiar'],
+  sortEdges: ['Bordas primeiro', 'Edges first', 'Prima i bordi', 'Bordes primero'],
+  scatter: ['Espalhar', 'Scatter', 'Sparpaglia', 'Esparcir'],
+  credits: ['Imagens', 'Images', 'Immagini', 'Imágenes'],
+  help: ['Como jogar', 'How to play', 'Come si gioca', 'Cómo jugar'],
+  themeDark: ['Tema escuro', 'Dark theme', 'Tema scuro', 'Tema oscuro'],
+  themeLight: ['Tema claro', 'Light theme', 'Tema chiaro', 'Tema claro'],
+  langLabel: ['Idioma', 'Language', 'Lingua', 'Idioma'],
+  rotate: ['Girar', 'Rotate', 'Ruota', 'Girar'],
+  hint: ['Dica', 'Hint', 'Suggerimento', 'Pista'],
+  zoomIn: ['Aproximar', 'Zoom in', 'Ingrandisci', 'Acercar'],
+  zoomOut: ['Afastar', 'Zoom out', 'Rimpicciolisci', 'Alejar'],
+  fit: ['Ajustar à tela', 'Fit to screen', 'Adatta allo schermo', 'Ajustar a la pantalla'],
+  timeL: ['Tempo', 'Time', 'Tempo', 'Tiempo'],
+  kbdHint: ['N ou ] seleciona a próxima peça solta e P ou [ a anterior. Setas movem a peça; com Shift, movem mais. R gira, H mostra o lugar da peça, E espia a obra, + e − dão zoom e 0 ajusta a vista.', 'N or ] selects the next loose piece and P or [ the previous one. Arrow keys move the piece; with Shift, they move further. R rotates, H shows where the piece goes, E peeks at the artwork, + and − zoom and 0 fits the view.', 'N o ] seleziona il pezzo libero successivo e P o [ il precedente. Le frecce spostano il pezzo; con Shift, di più. R ruota, H mostra dove va il pezzo, E sbircia l’opera, + e − fanno lo zoom e 0 adatta la vista.', 'N o ] selecciona la siguiente pieza suelta y P o [ la anterior. Las flechas mueven la pieza; con Shift, más lejos. R gira, H muestra dónde va la pieza, E espía la obra, + y − hacen zoom y 0 ajusta la vista.'],
+  cvLabel: ['Quebra-cabeça de {a}: {n} de {t} peças no lugar', 'Jigsaw of {a}: {n} of {t} pieces in place', 'Puzzle di {a}: {n} di {t} pezzi al loro posto', 'Rompecabezas de {a}: {n} de {t} piezas en su lugar'],
+  chooseArt: ['Escolha a obra', 'Choose the artwork', 'Scegli l’opera', 'Elige la obra'],
+  ownImage: ['Usar uma imagem sua', 'Use your own image', 'Usa una tua immagine', 'Usar una imagen tuya'],
+  ownLoaded: ['Sua imagem está pronta e escolhida.', 'Your image is ready and selected.', 'La tua immagine è pronta e selezionata.', 'Tu imagen está lista y elegida.'],
+  ownFail: ['Não foi possível abrir esta imagem.', 'This image could not be opened.', 'Impossibile aprire questa immagine.', 'No se pudo abrir esta imagen.'],
+  ownTitle: ['Sua imagem', 'Your image', 'La tua immagine', 'Tu imagen'],
+  ownSub: ['fica só neste navegador', 'stays in this browser only', 'resta solo in questo browser', 'queda solo en este navegador'],
+  piecesL: ['Peças', 'Pieces', 'Pezzi', 'Piezas'],
+  shapeL: ['Formato', 'Shape', 'Forma', 'Forma'],
+  shapeClassic: ['Com encaixes', 'Classic tabs', 'Con incastri', 'Con encajes'],
+  shapeSquare: ['Quadradas', 'Squares', 'Quadrati', 'Cuadradas'],
+  rotL: ['Girar peças (mais difícil)', 'Rotate pieces (harder)', 'Ruotare i pezzi (più difficile)', 'Girar piezas (más difícil)'],
+  seedL: ['Semente (opcional)', 'Seed (optional)', 'Seme (facoltativo)', 'Semilla (opcional)'],
+  seedPh: ['ao acaso', 'random', 'a caso', 'al azar'],
+  newNote: ['A mesma semente gera o mesmo corte e a mesma ordem das peças. O jogo fica salvo neste navegador.', 'The same seed gives the same cut and the same order of pieces. The game is saved in this browser.', 'Lo stesso seme dà lo stesso taglio e lo stesso ordine dei pezzi. La partita resta salvata in questo browser.', 'La misma semilla da el mismo corte y el mismo orden de las piezas. El juego queda guardado en este navegador.'],
+  cancel: ['Cancelar', 'Cancel', 'Annulla', 'Cancelar'],
+  start: ['Começar', 'Start', 'Inizia', 'Empezar'],
+  close: ['Fechar', 'Close', 'Chiudi', 'Cerrar'],
+  doneN: ['{n}/{t} no lugar', '{n}/{t} in place', '{n}/{t} al posto', '{n}/{t} en su lugar'],
+  movesN: ['{n} movimentos', '{n} moves', '{n} mosse', '{n} movimientos'],
+  placedSay: ['Encaixou no quadro: {n} de {t} peças no lugar.', 'Fitted on the board: {n} of {t} pieces in place.', 'Incastrato nel quadro: {n} di {t} pezzi al posto.', 'Encajó en el tablero: {n} de {t} piezas en su lugar.'],
+  joinedSay: ['Encaixou: agora são {n} peças juntas.', 'Snapped: {n} pieces are now joined.', 'Incastrato: ora {n} pezzi sono uniti.', 'Encajó: ahora hay {n} piezas juntas.'],
+  selSay: ['Peça {i} de {n} soltas selecionada{x}.', 'Loose piece {i} of {n} selected{x}.', 'Pezzo libero {i} di {n} selezionato{x}.', 'Pieza suelta {i} de {n} seleccionada{x}.'],
+  selEdge: [', de borda', ', edge piece', ', di bordo', ', de borde'],
+  selCorner: [', de canto', ', corner piece', ', d’angolo', ', de esquina'],
+  selGroup: [', grupo de {n} peças', ', group of {n} pieces', ', gruppo di {n} pezzi', ', grupo de {n} piezas'],
+  selRot: [', girada', ', rotated', ', ruotato', ', girada'],
+  noLoose: ['Não há peças soltas.', 'There are no loose pieces.', 'Non ci sono pezzi liberi.', 'No hay piezas sueltas.'],
+  hintSay: ['O lugar está marcado no quadro: linha {r}, coluna {c}.', 'The spot is marked on the board: row {r}, column {c}.', 'Il posto è segnato nel quadro: riga {r}, colonna {c}.', 'El lugar está marcado en el tablero: fila {r}, columna {c}.'],
+  hintRot: [' Antes, gire a peça até ficar na posição normal.', ' First rotate the piece back to its normal position.', ' Prima ruota il pezzo fino alla posizione normale.', ' Antes, gira la pieza hasta su posición normal.'],
+  pickFirst: ['Toque numa peça ou use N para selecionar uma.', 'Tap a piece or press N to select one.', 'Tocca un pezzo o premi N per selezionarne uno.', 'Toca una pieza o pulsa N para seleccionar una.'],
+  peekOn: ['A obra aparece clara no quadro.', 'The artwork shows faintly on the board.', 'L’opera appare in trasparenza nel quadro.', 'La obra aparece tenue en el tablero.'],
+  peekOff: ['Espiar desligado.', 'Peek off.', 'Sbircia disattivato.', 'Espiar desactivado.'],
+  sortedSay: ['Peças de borda enfileiradas primeiro.', 'Edge pieces lined up first.', 'Pezzi di bordo messi in fila per primi.', 'Piezas de borde alineadas primero.'],
+  scatteredSay: ['Peças soltas embaralhadas.', 'Loose pieces shuffled.', 'Pezzi liberi mescolati.', 'Piezas sueltas mezcladas.'],
+  rotSay: ['Peça girada.', 'Piece rotated.', 'Pezzo ruotato.', 'Pieza girada.'],
+  lockedSay: ['Esta peça já está no lugar.', 'This piece is already in place.', 'Questo pezzo è già al suo posto.', 'Esta pieza ya está en su lugar.'],
+  resumed: ['Seu jogo continua de onde parou.', 'Your game continues where you left off.', 'La partita riprende da dove l’avevi lasciata.', 'Tu juego sigue donde lo dejaste.'],
+  saveFail: ['Não deu para guardar o jogo neste navegador.', 'The game could not be saved in this browser.', 'Impossibile salvare la partita in questo browser.', 'No se pudo guardar el juego en este navegador.'],
+  loading: ['Preparando as peças…', 'Cutting the pieces…', 'Preparo i pezzi…', 'Preparando las piezas…'],
+  winT: ['Obra completa!', 'Artwork complete!', 'Opera completata!', '¡Obra completa!'],
+  winTime: ['Tempo', 'Time', 'Tempo', 'Tiempo'],
+  winMoves: ['Movimentos', 'Moves', 'Mosse', 'Movimientos'],
+  winHints: ['Dicas usadas', 'Hints used', 'Suggerimenti usati', 'Pistas usadas'],
+  winPieces: ['Peças', 'Pieces', 'Pezzi', 'Piezas'],
+  winSeed: ['Semente', 'Seed', 'Seme', 'Semilla'],
+  winRec: ['Novo recorde para esta obra, com este número de peças e este formato!', 'New record for this artwork, piece count and shape!', 'Nuovo record per quest’opera, con questo numero di pezzi e questa forma!', '¡Nuevo récord para esta obra, con este número de piezas y esta forma!'],
+  winBest: ['Seu recorde nesta combinação: {t}.', 'Your record for this combination: {t}.', 'Il tuo record in questa combinazione: {t}.', 'Tu récord en esta combinación: {t}.'],
+  winSay: ['Obra completa em {t}, com {m} movimentos.', 'Artwork complete in {t}, with {m} moves.', 'Opera completata in {t}, con {m} mosse.', 'Obra completa en {t}, con {m} movimientos.'],
+  admire: ['Admirar a obra', 'Admire the artwork', 'Ammira l’opera', 'Admirar la obra'],
+  netLoading: ['Buscando as obras no Wikimedia Commons…', 'Fetching the artworks from Wikimedia Commons…', 'Recupero le opere da Wikimedia Commons…', 'Buscando las obras en Wikimedia Commons…'],
+  netFail: ['Não foi possível buscar as imagens no Wikimedia Commons. Confira a conexão e tente de novo, ou use uma imagem sua.', 'The images could not be fetched from Wikimedia Commons. Check the connection and try again, or use your own image.', 'Impossibile recuperare le immagini da Wikimedia Commons. Controlla la connessione e riprova, oppure usa una tua immagine.', 'No se pudieron obtener las imágenes de Wikimedia Commons. Revisa la conexión e inténtalo de nuevo, o usa una imagen tuya.'],
+  retry: ['Tentar de novo', 'Try again', 'Riprova', 'Reintentar'],
+  licOff: ['indisponível: o Commons não marca mais este arquivo como domínio público', 'unavailable: Commons no longer marks this file as public domain', 'non disponibile: Commons non indica più questo file come pubblico dominio', 'no disponible: Commons ya no marca este archivo como dominio público'],
+  credLicLive: ['Licença informada agora pelo Commons: {l}', 'License reported now by Commons: {l}', 'Licenza indicata ora da Commons: {l}', 'Licencia informada ahora por Commons: {l}'],
+  credT: ['Sobre as imagens', 'About the images', 'Le immagini', 'Sobre las imágenes'],
+  credIntro: ["O jogo tem uma biblioteca de 200 obras em domínio público, mas não guarda nenhuma imagem: guarda só a referência de cada arquivo no Wikimedia Commons. Cada vez que você abre “Novo jogo”, ele sorteia 8 obras, sem repetir as 8 da vez anterior, pergunta à API do Commons o endereço e a licença atual delas e baixa só essas imagens, com 330 pixels de largura nas miniaturas e 1280 na obra escolhida. Se o Commons deixar de marcar um arquivo como domínio público, a obra fica indisponível.", "The game has a library of 200 public-domain artworks, but stores no images: it keeps only the reference to each file on Wikimedia Commons. Each time you open “New game”, it draws 8 artworks, never the same 8 as the time before, asks the Commons API for their address and current license, and downloads only those images, 330 pixels wide for thumbnails and 1280 for the chosen artwork. If Commons stops marking a file as public domain, that artwork becomes unavailable.", "Il gioco ha una biblioteca di 200 opere di pubblico dominio, ma non conserva immagini: tiene solo il riferimento a ogni file su Wikimedia Commons. Ogni volta che apri “Nuova partita”, estrae 8 opere, mai le stesse 8 della volta precedente, chiede all’API di Commons il loro indirizzo e la licenza attuale e scarica solo quelle immagini, larghe 330 pixel per le miniature e 1280 per l’opera scelta. Se Commons smette di indicare un file come pubblico dominio, l’opera diventa non disponibile.", "El juego tiene una biblioteca de 200 obras de dominio público, pero no guarda ninguna imagen: guarda solo la referencia de cada archivo en Wikimedia Commons. Cada vez que abres «Nueva partida», sortea 8 obras, nunca las mismas 8 de la vez anterior, pregunta a la API de Commons su dirección y su licencia actual y descarga solo esas imágenes, de 330 píxeles de ancho en las miniaturas y 1280 en la obra elegida. Si Commons deja de marcar un archivo como dominio público, la obra queda no disponible."],
+  drawNew: ["Sortear outras", "Draw others", "Sorteggia altre", "Sortear otras"],
+  drawInfo: ["8 obras sorteadas entre {n}", "8 artworks drawn from {n}", "8 opere estratte tra {n}", "8 obras sorteadas entre {n}"],
+  drawSay: ["Novas obras sorteadas: {a}", "New artworks drawn: {a}", "Nuove opere estratte: {a}", "Nuevas obras sorteadas: {a}"],
+  credShownT: ["Obras sorteadas agora e a do jogo atual", "Artworks drawn now and the one in the current game", "Opere estratte ora e quella della partita in corso", "Obras sorteadas ahora y la de la partida actual"],
+  libAll: ["Toda a biblioteca: {n} obras", "The whole library: {n} artworks", "Tutta la biblioteca: {n} opere", "Toda la biblioteca: {n} obras"],
+  credWd: ["item no Wikidata", "Wikidata item", "elemento su Wikidata", "elemento en Wikidata"],
+  credLicLib: ["Licença marcada no Commons em 20/12/2026: domínio público (o jogo confere de novo quando a obra é sorteada)", "License marked on Commons on 20 Dec 2026: public domain (the game checks again when the artwork is drawn)", "Licenza indicata su Commons il 20/12/2026: pubblico dominio (il gioco ricontrolla quando l’opera viene estratta)", "Licencia marcada en Commons el 20/12/2026: dominio público (el juego vuelve a comprobarla cuando la obra sale sorteada)"],
+  credFile: ['arquivo no Commons', 'file on Commons', 'file su Commons', 'archivo en Commons'],
+  credMuseum: ['obra no museu', 'artwork at the museum', 'opera al museo', 'obra en el museo'],
+  credLic: ['Licença: domínio público', 'License: public domain', 'Licenza: pubblico dominio', 'Licencia: dominio público'],
+  credWhyT: ['Por que são de domínio público', 'Why they are in the public domain', 'Perché sono di pubblico dominio', 'Por qué son de dominio público'],
+  credWhy: ["Os autores das 200 obras morreram entre 1337 (Giotto) e 1926 (Monet e Cassatt), há mais de cem anos, segundo o Wikidata [4]. As 8 obras da primeira seleção foram conferidas uma a uma: os próprios museus as marcam como domínio público, o Art Institute of Chicago no campo is_public_domain da sua API [1] e o Metropolitan Museum no campo isPublicDomain da sua API [2]; o Art Institute liberou essas imagens com a licença CC0 em 2018 [5]. As outras 192 são pinturas escolhidas no Wikidata em 20/12/2026 por estes critérios: autor morto antes de 1926; artigo sobre a obra em pelo menos 15 Wikipédias; título em português, inglês, italiano e espanhol; sem marca de nu; no máximo 8 obras por artista; imagem com proporção entre 0,55 e 1,9; e arquivo marcado como domínio público no Commons [3]. Tiramos à mão 22 obras com violência explícita ou muita nudez e corrigimos 50 títulos com erro, vandalismo ou grafia de Portugal; alguns desses títulos em português foram traduzidos por nós. Sobre as fotografias de quadros: em 1999, um tribunal federal de Nova York decidiu, no caso Bridgeman v. Corel, que cópias fotográficas fiéis de obras bidimensionais em domínio público não têm direitos autorais nos Estados Unidos, por falta de originalidade [6]. Outros países podem tratar o tema de outro jeito; isto não é parecer jurídico.", "The authors of the 200 artworks died between 1337 (Giotto) and 1926 (Monet and Cassatt), more than a hundred years ago, according to Wikidata [4]. The 8 artworks of the first selection were checked one by one: the museums themselves mark them as public domain, the Art Institute of Chicago in the is_public_domain field of its API [1] and the Metropolitan Museum in the isPublicDomain field of its API [2]; the Art Institute released these images under the CC0 license in 2018 [5]. The other 192 are paintings chosen from Wikidata on 20 December 2026 by these criteria: author died before 1926; article about the work in at least 15 Wikipedias; title in Portuguese, English, Italian and Spanish; not marked as nude; at most 8 works per artist; image aspect ratio between 0.55 and 1.9; and file marked as public domain on Commons [3]. We removed by hand 22 works with explicit violence or much nudity and corrected 50 titles with errors, vandalism or European Portuguese spelling; some of those Portuguese titles are our own translations. About photographs of paintings: in 1999 a federal court in New York ruled, in Bridgeman v. Corel, that faithful photographic copies of two-dimensional public-domain works are not protected by copyright in the United States, for lack of originality [6]. Other countries may treat the matter differently; this is not legal advice.", "Gli autori delle 200 opere sono morti tra il 1337 (Giotto) e il 1926 (Monet e Cassatt), più di cento anni fa, secondo Wikidata [4]. Le 8 opere della prima selezione sono state controllate una per una: gli stessi musei le indicano come pubblico dominio, l’Art Institute of Chicago nel campo is_public_domain della sua API [1] e il Metropolitan Museum nel campo isPublicDomain della sua API [2]; l’Art Institute ha rilasciato queste immagini con la licenza CC0 nel 2018 [5]. Le altre 192 sono dipinti scelti su Wikidata il 20/12/2026 con questi criteri: autore morto prima del 1926; voce sull’opera in almeno 15 Wikipedie; titolo in portoghese, inglese, italiano e spagnolo; nessuna indicazione di nudo; al massimo 8 opere per artista; proporzioni dell’immagine tra 0,55 e 1,9; e file indicato come pubblico dominio su Commons [3]. Abbiamo tolto a mano 22 opere con violenza esplicita o molto nudo e corretto 50 titoli con errori, vandalismi o grafia del portoghese europeo; alcuni di questi titoli portoghesi sono traduzioni nostre. Sulle fotografie dei quadri: nel 1999 un tribunale federale di New York ha stabilito, nel caso Bridgeman v. Corel, che le copie fotografiche fedeli di opere bidimensionali di pubblico dominio non sono protette dal diritto d’autore negli Stati Uniti, per mancanza di originalità [6]. Altri paesi possono trattare la questione in modo diverso; questo non è un parere legale.", "Los autores de las 200 obras murieron entre 1337 (Giotto) y 1926 (Monet y Cassatt), hace más de cien años, según Wikidata [4]. Las 8 obras de la primera selección se comprobaron una por una: los propios museos las marcan como dominio público, el Art Institute of Chicago en el campo is_public_domain de su API [1] y el Metropolitan Museum en el campo isPublicDomain de su API [2]; el Art Institute liberó esas imágenes con la licencia CC0 en 2018 [5]. Las otras 192 son pinturas elegidas en Wikidata el 20/12/2026 con estos criterios: autor muerto antes de 1926; artículo sobre la obra en al menos 15 Wikipedias; título en portugués, inglés, italiano y español; sin marca de desnudo; como máximo 8 obras por artista; proporción de la imagen entre 0,55 y 1,9; y archivo marcado como dominio público en Commons [3]. Quitamos a mano 22 obras con violencia explícita o mucho desnudo y corregimos 50 títulos con errores, vandalismo o grafía de Portugal; algunos de esos títulos en portugués son traducciones nuestras. Sobre las fotografías de cuadros: en 1999 un tribunal federal de Nueva York decidió, en el caso Bridgeman v. Corel, que las copias fotográficas fieles de obras bidimensionales de dominio público no tienen derechos de autor en Estados Unidos, por falta de originalidad [6]. Otros países pueden tratar el tema de otra forma; esto no es asesoramiento jurídico."],
+  credSrcT: ['Fontes consultadas em 20 de dezembro de 2026', 'Sources consulted on 20 December 2026', 'Fonti consultate il 20 dicembre 2026', 'Fuentes consultadas el 20 de diciembre de 2026'],
+  credNote: ['Este jogo não tem ligação com os museus nem com a Wikimedia. Para buscar as obras, o navegador se conecta ao Wikimedia Commons, que recebe o seu endereço IP, como acontece com qualquer site; o jogo não envia de onde você veio. Imagens que você abre com “Usar uma imagem sua” ficam só neste navegador e não são enviadas a lugar nenhum.', 'This game is not affiliated with the museums or with Wikimedia. To fetch the artworks, the browser connects to Wikimedia Commons, which receives your IP address, as with any website; the game does not send where you came from. Images you open with “Use your own image” stay in this browser and are not sent anywhere.', 'Questo gioco non è affiliato ai musei né a Wikimedia. Per recuperare le opere, il browser si collega a Wikimedia Commons, che riceve il tuo indirizzo IP, come per qualsiasi sito; il gioco non invia da dove provieni. Le immagini aperte con “Usa una tua immagine” restano in questo browser e non vengono inviate da nessuna parte.', 'Este juego no está vinculado a los museos ni a Wikimedia. Para obtener las obras, el navegador se conecta a Wikimedia Commons, que recibe tu dirección IP, como con cualquier sitio; el juego no envía de dónde vienes. Las imágenes que abres con «Usar una imagen tuya» quedan en este navegador y no se envían a ninguna parte.'],
+  seuratNote: ['Datas divergem: o museu data a pintura de 1884–86, com a borda pintada em 1888–89; o Wikimedia Commons registra 1884.', 'Dates differ: the museum dates the painting 1884–86, with the border added in 1888–89; Wikimedia Commons records 1884.', 'Le date divergono: il museo data il dipinto 1884–86, con il bordo aggiunto nel 1888–89; Wikimedia Commons riporta 1884.', 'Las fechas difieren: el museo fecha la pintura en 1884–86, con el borde añadido en 1888–89; Wikimedia Commons registra 1884.'],
+  imgVia: ['Imagem do Google Art Project, via Commons.', 'Image from the Google Art Project, via Commons.', 'Immagine del Google Art Project, via Commons.', 'Imagen del Google Art Project, vía Commons.'],
+  helpT: ['Como jogar', 'How to play', 'Come si gioca', 'Cómo jugar'],
+  helpHtml: [
+    '<ul><li><b>Objetivo:</b> montar a obra no quadro tracejado. As peças soltas ficam espalhadas em volta dele.</li><li><b>Mover:</b> arraste uma peça com o mouse ou com o dedo. Duas peças vizinhas se encaixam quando você solta uma perto do lugar certo em relação à outra, e daí em diante andam juntas. No quadro, a peça ou o grupo trava quando chega à posição certa.</li><li><b>Ver melhor:</b> a roda do mouse ou a pinça com dois dedos dão zoom, arrastar o fundo move a vista e <b>⤢</b> põe tudo na tela.</li><li><b>Espiar</b> mostra a obra clara no quadro. <b>Bordas primeiro</b> enfileira as peças de borda antes das do meio. <b>Espalhar</b> embaralha as peças soltas. <b>Dica</b> marca por 2 segundos o lugar da peça selecionada.</li><li><b>Girar peças:</b> com essa opção ligada, toque duas vezes na peça ou use <b>⟳ Girar</b>. Só peças na posição normal encaixam no quadro.</li><li><b>Teclado:</b> clique no quebra-cabeça ou chegue a ele com <kbd>Tab</kbd>. <kbd>N</kbd> ou <kbd>]</kbd> seleciona a próxima peça solta e <kbd>P</kbd> ou <kbd>[</kbd> a anterior; as setas movem a peça (com <kbd>Shift</kbd>, uma peça inteira por vez); <kbd>R</kbd> gira (<kbd>Shift</kbd>+<kbd>R</kbd> para o outro lado); <kbd>H</kbd> dá a dica com linha e coluna; <kbd>E</kbd> espia; <kbd>+</kbd> e <kbd>−</kbd> dão zoom; <kbd>0</kbd> ajusta a vista.</li><li><b>Semente:</b> o mesmo número gera o mesmo corte, os mesmos encaixes e a mesma ordem das peças. A posição delas na mesa se adapta ao formato da tela.</li><li><b>Internet:</b> a cada “Novo jogo”, 8 obras são sorteadas entre as 200 da biblioteca e buscadas no Wikimedia Commons; <b>🎲 Sortear outras</b> troca as 8. Sem conexão, dá para jogar com uma imagem sua.</li><li><b>Salvamento:</b> o jogo fica guardado neste navegador e continua quando você voltar. O recorde de tempo é guardado para cada obra, número de peças e formato.</li></ul>',
+    '<ul><li><b>Goal:</b> assemble the artwork inside the dashed frame. Loose pieces are scattered around it.</li><li><b>Move:</b> drag a piece with the mouse or your finger. Two neighbouring pieces snap together when you drop one close to its right place relative to the other, and from then on they move together. On the board, a piece or group locks when it reaches the right position.</li><li><b>See better:</b> the mouse wheel or a two-finger pinch zooms, dragging the background moves the view and <b>⤢</b> fits everything on screen.</li><li><b>Peek</b> shows the artwork faintly on the board. <b>Edges first</b> lines up edge pieces before the middle ones. <b>Scatter</b> shuffles the loose pieces. <b>Hint</b> marks the selected piece’s spot for 2 seconds.</li><li><b>Rotate pieces:</b> with this option on, double-tap a piece or use <b>⟳ Rotate</b>. Only pieces in their normal position fit on the board.</li><li><b>Keyboard:</b> click the puzzle or reach it with <kbd>Tab</kbd>. <kbd>N</kbd> or <kbd>]</kbd> selects the next loose piece and <kbd>P</kbd> or <kbd>[</kbd> the previous one; arrow keys move it (with <kbd>Shift</kbd>, one whole piece at a time); <kbd>R</kbd> rotates (<kbd>Shift</kbd>+<kbd>R</kbd> the other way); <kbd>H</kbd> gives a hint with row and column; <kbd>E</kbd> peeks; <kbd>+</kbd> and <kbd>−</kbd> zoom; <kbd>0</kbd> fits the view.</li><li><b>Seed:</b> the same number gives the same cut, the same tabs and the same order of pieces. Their position on the table adapts to the screen shape.</li><li><b>Internet:</b> at each “New game”, 8 artworks are drawn from the 200 in the library and fetched from Wikimedia Commons; <b>🎲 Draw others</b> swaps the 8. Without a connection, you can play with your own image.</li><li><b>Saving:</b> the game is kept in this browser and resumes when you come back. The best time is kept for each artwork, piece count and shape.</li></ul>',
+    '<ul><li><b>Obiettivo:</b> comporre l’opera nel riquadro tratteggiato. I pezzi liberi sono sparsi intorno.</li><li><b>Spostare:</b> trascina un pezzo con il mouse o con il dito. Due pezzi vicini si incastrano quando ne lasci uno vicino al posto giusto rispetto all’altro, e da lì in poi si muovono insieme. Nel quadro, il pezzo o il gruppo si blocca quando arriva alla posizione giusta.</li><li><b>Vedere meglio:</b> la rotella del mouse o il pizzico con due dita fanno lo zoom, trascinare lo sfondo sposta la vista e <b>⤢</b> mette tutto sullo schermo.</li><li><b>Sbircia</b> mostra l’opera in trasparenza nel quadro. <b>Prima i bordi</b> mette in fila i pezzi di bordo prima di quelli centrali. <b>Sparpaglia</b> mescola i pezzi liberi. <b>Suggerimento</b> segna per 2 secondi il posto del pezzo selezionato.</li><li><b>Ruotare i pezzi:</b> con questa opzione attiva, tocca due volte il pezzo o usa <b>⟳ Ruota</b>. Solo i pezzi nella posizione normale si incastrano nel quadro.</li><li><b>Tastiera:</b> clicca sul puzzle o raggiungilo con <kbd>Tab</kbd>. <kbd>N</kbd> o <kbd>]</kbd> seleziona il pezzo libero successivo e <kbd>P</kbd> o <kbd>[</kbd> il precedente; le frecce lo spostano (con <kbd>Shift</kbd>, un pezzo intero alla volta); <kbd>R</kbd> ruota (<kbd>Shift</kbd>+<kbd>R</kbd> nell’altro senso); <kbd>H</kbd> dà il suggerimento con riga e colonna; <kbd>E</kbd> sbircia; <kbd>+</kbd> e <kbd>−</kbd> fanno lo zoom; <kbd>0</kbd> adatta la vista.</li><li><b>Seme:</b> lo stesso numero dà lo stesso taglio, gli stessi incastri e lo stesso ordine dei pezzi. La loro posizione sul tavolo si adatta alla forma dello schermo.</li><li><b>Internet:</b> a ogni “Nuova partita”, 8 opere vengono estratte tra le 200 della biblioteca e recuperate da Wikimedia Commons; <b>🎲 Sorteggia altre</b> cambia le 8. Senza connessione puoi giocare con una tua immagine.</li><li><b>Salvataggio:</b> la partita resta in questo browser e riprende quando torni. Il miglior tempo è salvato per ogni opera, numero di pezzi e forma.</li></ul>',
+    '<ul><li><b>Objetivo:</b> armar la obra dentro del marco discontinuo. Las piezas sueltas quedan esparcidas alrededor.</li><li><b>Mover:</b> arrastra una pieza con el ratón o con el dedo. Dos piezas vecinas encajan cuando sueltas una cerca de su lugar correcto respecto a la otra, y desde entonces se mueven juntas. En el tablero, la pieza o el grupo se fija cuando llega a la posición correcta.</li><li><b>Ver mejor:</b> la rueda del ratón o el pellizco con dos dedos hacen zoom, arrastrar el fondo mueve la vista y <b>⤢</b> pone todo en pantalla.</li><li><b>Espiar</b> muestra la obra tenue en el tablero. <b>Bordes primero</b> alinea las piezas de borde antes que las del medio. <b>Esparcir</b> mezcla las piezas sueltas. <b>Pista</b> marca durante 2 segundos el lugar de la pieza seleccionada.</li><li><b>Girar piezas:</b> con esta opción activa, toca dos veces la pieza o usa <b>⟳ Girar</b>. Solo las piezas en su posición normal encajan en el tablero.</li><li><b>Teclado:</b> haz clic en el rompecabezas o llega a él con <kbd>Tab</kbd>. <kbd>N</kbd> o <kbd>]</kbd> selecciona la siguiente pieza suelta y <kbd>P</kbd> o <kbd>[</kbd> la anterior; las flechas la mueven (con <kbd>Shift</kbd>, una pieza entera cada vez); <kbd>R</kbd> gira (<kbd>Shift</kbd>+<kbd>R</kbd> al otro lado); <kbd>H</kbd> da la pista con fila y columna; <kbd>E</kbd> espía; <kbd>+</kbd> y <kbd>−</kbd> hacen zoom; <kbd>0</kbd> ajusta la vista.</li><li><b>Semilla:</b> el mismo número da el mismo corte, los mismos encajes y el mismo orden de las piezas. Su posición en la mesa se adapta a la forma de la pantalla.</li><li><b>Internet:</b> en cada «Nueva partida», se sortean 8 obras entre las 200 de la biblioteca y se obtienen de Wikimedia Commons; <b>🎲 Sortear otras</b> cambia las 8. Sin conexión, puedes jugar con una imagen tuya.</li><li><b>Guardado:</b> el juego queda en este navegador y sigue cuando vuelves. El mejor tiempo se guarda para cada obra, número de piezas y forma.</li></ul>'
+  ],
+};
+
+// fontes da página de créditos: [texto nos 4 idiomas, ligações]
+const SOURCES = [
+  [['Art Institute of Chicago, API pública, registros das obras (campo is_public_domain)', 'Art Institute of Chicago, public API, artwork records (is_public_domain field)', 'Art Institute of Chicago, API pubblica, schede delle opere (campo is_public_domain)', 'Art Institute of Chicago, API pública, fichas de las obras (campo is_public_domain)'], [['api.artic.edu', 'https://api.artic.edu/api/v1/artworks/28560?fields=id,title,is_public_domain']]],
+  [['The Metropolitan Museum of Art, Collection API, objeto 45434 (campo isPublicDomain)', 'The Metropolitan Museum of Art, Collection API, object 45434 (isPublicDomain field)', 'The Metropolitan Museum of Art, Collection API, oggetto 45434 (campo isPublicDomain)', 'The Metropolitan Museum of Art, Collection API, objeto 45434 (campo isPublicDomain)'], [['collectionapi.metmuseum.org', 'https://collectionapi.metmuseum.org/public/collection/v1/objects/45434']]],
+  [['Wikimedia Commons, páginas dos arquivos (ligadas na lista) e API, consultada pelo jogo a cada sorteio', 'Wikimedia Commons, file pages (linked in the list) and API, queried by the game at each draw', 'Wikimedia Commons, pagine dei file (collegate nell’elenco) e API, interrogata dal gioco a ogni estrazione', 'Wikimedia Commons, páginas de los archivos (enlazadas en la lista) y API, consultada por el juego en cada sorteo'], [['commons.wikimedia.org/w/api.php', 'https://commons.wikimedia.org/w/api.php']]],
+  [['Wikidata, consultado em 20/12/2026: pinturas (P31 = Q3305213), data de morte do autor (P570), gênero e o que a obra retrata (P136, P180), títulos e número de Wikipédias de cada obra; o item de cada obra está ligado na lista', 'Wikidata, consulted on 20 December 2026: paintings (P31 = Q3305213), author’s date of death (P570), genre and depicted subjects (P136, P180), titles and number of Wikipedias for each work; each work’s item is linked in the list', 'Wikidata, consultato il 20/12/2026: dipinti (P31 = Q3305213), data di morte dell’autore (P570), genere e soggetti raffigurati (P136, P180), titoli e numero di Wikipedie di ogni opera; l’elemento di ogni opera è collegato nell’elenco', 'Wikidata, consultado el 20/12/2026: pinturas (P31 = Q3305213), fecha de muerte del autor (P570), género y lo que retrata la obra (P136, P180), títulos y número de Wikipedias de cada obra; el elemento de cada obra está enlazado en la lista'], [['query.wikidata.org', 'https://query.wikidata.org/'], ['Giotto', 'https://www.wikidata.org/wiki/Q7814'], ['Hokusai', 'https://www.wikidata.org/wiki/Q5586'], ['Van Gogh', 'https://www.wikidata.org/wiki/Q5582'], ['Seurat', 'https://www.wikidata.org/wiki/Q34013'], ['Caillebotte', 'https://www.wikidata.org/wiki/Q295144'], ['Monet', 'https://www.wikidata.org/wiki/Q296'], ['Cassatt', 'https://www.wikidata.org/wiki/Q173223']]],
+  [['Wikipedia (em inglês), “Art Institute of Chicago”, sobre a liberação das imagens em CC0 em 2018', 'Wikipedia, “Art Institute of Chicago”, on the 2018 CC0 image release', 'Wikipedia (in inglese), “Art Institute of Chicago”, sul rilascio delle immagini in CC0 nel 2018', 'Wikipedia (en inglés), «Art Institute of Chicago», sobre la liberación de las imágenes en CC0 en 2018'], [['en.wikipedia.org', 'https://en.wikipedia.org/wiki/Art_Institute_of_Chicago']]],
+  [['Wikipedia (em inglês), “Bridgeman Art Library v. Corel Corp.”, decisão de 1999', 'Wikipedia, “Bridgeman Art Library v. Corel Corp.”, 1999 ruling', 'Wikipedia (in inglese), “Bridgeman Art Library v. Corel Corp.”, sentenza del 1999', 'Wikipedia (en inglés), «Bridgeman Art Library v. Corel Corp.», decisión de 1999'], [['en.wikipedia.org', 'https://en.wikipedia.org/wiki/Bridgeman_Art_Library_v._Corel_Corp.']]],
+];
+
+// ============================================================ obras
+const AIC = ['Art Institute of Chicago', 'Art Institute of Chicago', 'Art Institute of Chicago', 'Art Institute of Chicago'];
+const ARTS = [
+  { id: 'wave', ct: 'File:Tsunami by hokusai 19th century.jpg', artist: 'Katsushika Hokusai', date: ['c. 1830–32', 'c. 1830–32', 'c. 1830–32', 'c. 1830–32'],
+    title: ['Sob a onda ao largo de Kanagawa (A grande onda)', 'Under the Wave off Kanagawa (The Great Wave)', 'Sotto l’onda al largo di Kanagawa (La grande onda)', 'Bajo la ola de Kanagawa (La gran ola)'],
+    kind: ['xilogravura em cores', 'colour woodblock print', 'xilografia a colori', 'xilografía en color'],
+    place: ['The Metropolitan Museum of Art, Nova York, JP1847', 'The Metropolitan Museum of Art, New York, JP1847', 'The Metropolitan Museum of Art, New York, JP1847', 'The Metropolitan Museum of Art, Nueva York, JP1847'],
+    museum: 'https://www.metmuseum.org/art/collection/search/45434', file: 'https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg' },
+  { id: 'bedroom', ct: 'File:Vincent van Gogh - The Bedroom - 1926.417 - Art Institute of Chicago.jpg', artist: 'Vincent van Gogh', date: ['1889', '1889', '1889', '1889'],
+    title: ['O quarto', 'The Bedroom', 'La camera da letto', 'El dormitorio'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1926.417', AIC[1] + ', 1926.417', AIC[2] + ', 1926.417', AIC[3] + ', 1926.417'],
+    museum: 'https://www.artic.edu/artworks/28560', file: 'https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_The_Bedroom_-_1926.417_-_Art_Institute_of_Chicago.jpg' },
+  { id: 'lilies', ct: 'File:Claude Monet - Water Lilies - 1933.1157 - Art Institute of Chicago.jpg', artist: 'Claude Monet', date: ['1906', '1906', '1906', '1906'],
+    title: ['Ninfeias', 'Water Lilies', 'Ninfee', 'Nenúfares'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1933.1157', AIC[1] + ', 1933.1157', AIC[2] + ', 1933.1157', AIC[3] + ', 1933.1157'],
+    museum: 'https://www.artic.edu/artworks/16568', file: 'https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1933.1157_-_Art_Institute_of_Chicago.jpg' },
+  { id: 'jatte', ct: 'File:Georges Seurat - A Sunday on La Grande Jatte -- 1884 - Google Art Project.jpg', artist: 'Georges Seurat', date: ['1884–86', '1884–86', '1884–86', '1884–86'], note: 'seuratNote', via: true,
+    title: ['Uma tarde de domingo na ilha de La Grande Jatte', 'A Sunday on La Grande Jatte — 1884', 'Una domenica pomeriggio sull’isola della Grande Jatte', 'Tarde de domingo en la isla de La Grande Jatte'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1926.224', AIC[1] + ', 1926.224', AIC[2] + ', 1926.224', AIC[3] + ', 1926.224'],
+    museum: 'https://www.artic.edu/artworks/27992', file: 'https://commons.wikimedia.org/wiki/File:Georges_Seurat_-_A_Sunday_on_La_Grande_Jatte_--_1884_-_Google_Art_Project.jpg' },
+  { id: 'rain', ct: 'File:Gustave Caillebotte - Paris Street, Rainy Day - 1964.336 - Art Institute of Chicago.jpg', artist: 'Gustave Caillebotte', date: ['1877', '1877', '1877', '1877'],
+    title: ['Rua de Paris, dia de chuva', 'Paris Street; Rainy Day', 'Strada di Parigi, giorno di pioggia', 'Calle de París, día lluvioso'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1964.336', AIC[1] + ', 1964.336', AIC[2] + ', 1964.336', AIC[3] + ', 1964.336'],
+    museum: 'https://www.artic.edu/artworks/20684', file: 'https://commons.wikimedia.org/wiki/File:Gustave_Caillebotte_-_Paris_Street,_Rainy_Day_-_1964.336_-_Art_Institute_of_Chicago.jpg' },
+  { id: 'beach', ct: 'File:Claude Monet - The Beach at Sainte-Adresse - 1933.439 - Art Institute of Chicago.jpg', artist: 'Claude Monet', date: ['1867', '1867', '1867', '1867'],
+    title: ['A praia de Sainte-Adresse', 'The Beach at Sainte-Adresse', 'La spiaggia di Sainte-Adresse', 'La playa de Sainte-Adresse'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1933.439', AIC[1] + ', 1933.439', AIC[2] + ', 1933.439', AIC[3] + ', 1933.439'],
+    museum: 'https://www.artic.edu/artworks/14598', file: 'https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Beach_at_Sainte-Adresse_-_1933.439_-_Art_Institute_of_Chicago.jpg' },
+  { id: 'wheat', ct: 'File:Claude Monet - Stacks of Wheat (End of Summer) - 1985.1103 - Art Institute of Chicago.jpg', artist: 'Claude Monet', date: ['1890–91', '1890–91', '1890–91', '1890–91'],
+    title: ['Medas de trigo (fim do verão)', 'Stacks of Wheat (End of Summer)', 'Covoni di grano (fine dell’estate)', 'Almiares de trigo (final del verano)'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1985.1103', AIC[1] + ', 1985.1103', AIC[2] + ', 1985.1103', AIC[3] + ', 1985.1103'],
+    museum: 'https://www.artic.edu/artworks/64818', file: 'https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Stacks_of_Wheat_(End_of_Summer)_-_1985.1103_-_Art_Institute_of_Chicago.jpg' },
+  { id: 'bath', ct: 'File:Mary Cassatt - The Child\'s Bath - Google Art Project.jpg', artist: 'Mary Cassatt', date: ['1893', '1893', '1893', '1893'], via: true,
+    title: ['O banho da criança', 'The Child’s Bath', 'Il bagno del bambino', 'El baño del niño'], kind: ['óleo sobre tela', 'oil on canvas', 'olio su tela', 'óleo sobre lienzo'],
+    place: [AIC[0] + ', 1910.2', AIC[1] + ', 1910.2', AIC[2] + ', 1910.2', AIC[3] + ', 1910.2'],
+    museum: 'https://www.artic.edu/artworks/111442', file: 'https://commons.wikimedia.org/wiki/File:Mary_Cassatt_-_The_Child%27s_Bath_-_Google_Art_Project.jpg' },
+];
+// ---------------- biblioteca: mais 192 pinturas escolhidas no Wikidata (critérios nos créditos)
+// só referências: [item no Wikidata, arquivo no Commons, data, título pt/en/it/es, artista (um nome ou pt/en/it/es)]
+// nada é baixado antes do sorteio; a cada "Novo jogo" o jogo sorteia 8 das 200 e só então pede ao Commons endereço e licença delas
+const LIB = [
+  ["Q12418", "Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg", "c. 1503", ["Mona Lisa", "Mona Lisa", "La Gioconda", "La Gioconda"], "Leonardo da Vinci"],
+  ["Q45585", "Van Gogh - Starry Night - Google Art Project.jpg", "1889", ["A Noite Estrelada", "The Starry Night", "Notte stellata", "La noche estrellada"], "Vincent van Gogh"],
+  ["Q185372", "1665 Girl with a Pearl Earring.jpg", "1665", ["Moça com Brinco de Pérola", "Girl with a Pearl Earring", "Ragazza con l'orecchino di perla", "La joven de la perla"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q219831", "La ronda de noche, por Rembrandt van Rijn.jpg", "1642", ["A Ronda Noturna", "The Night Watch", "Ronda di notte", "La ronda de noche"], "Rembrandt"],
+  ["Q208758", "Las Meninas, by Diego Velázquez, from Prado in Google Earth.jpg", "1656", ["As Meninas", "Las Meninas", "Las Meninas", "Las Meninas"], "Diego Velázquez"],
+  ["Q154469", "De aardappeleters - s0005V1962 - Van Gogh Museum.jpg", "1885", ["Os Comedores de Batata", "The Potato Eaters", "I mangiatori di patate", "Los comedores de patatas"], "Vincent van Gogh"],
+  ["Q1752990", "The Death of Socrates MET DP-13139-001.jpg", "1787", ["A Morte de Sócrates", "The Death of Socrates", "Morte di Socrate", "La muerte de Sócrates"], "Jacques-Louis David"],
+  ["Q698487", "The Kiss - Gustav Klimt - Google Cultural Institute.jpg", "1907", ["O beijo", "The Kiss", "Il bacio", "El beso"], "Gustav Klimt"],
+  ["Q474338", "Lady with an Ermine - Leonardo da Vinci - Google Art Project.jpg", "1490", ["Dama com Arminho", "Lady with an Ermine", "Dama con l'ermellino", "La dama del armiño"], "Leonardo da Vinci"],
+  ["Q311243", "Friedrich, Caspar David - Wanderer über dem Nebelmeer.jpg", "1817", ["Caminhante Sobre o Mar de Névoa", "Wanderer above the Sea of Fog", "Viandante sul mare di nebbia", "El caminante sobre el mar de nubes"], "Caspar David Friedrich"],
+  ["Q683274", "Renoir, Pierre-Auguste - Dance at Le Moulin de la Galette, 1876.jpg", "1876", ["O Baile no Moulin de la Galette", "Bal du moulin de la Galette", "Bal au moulin de la Galette", "Baile en el Moulin de la Galette"], "Pierre-Auguste Renoir"],
+  ["Q167605", "Johannes Vermeer - Het melkmeisje - Google Art Project.jpg", "1660", ["A Leiteira", "The Milkmaid", "Lattaia", "La lechera"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q220859", "Van Eyck - Arnolfini Portrait.jpg", "1434", ["O Casal Arnolfini", "Arnolfini Portrait", "Ritratto dei coniugi Arnolfini", "Retrato de Arnolfini y su esposa"], "Jan van Eyck"],
+  ["Q2282256", "Irises-Vincent van Gogh.jpg", "1889", ["Lírios", "Irises", "Iris", "Lirios"], "Vincent van Gogh"],
+  ["Q476458", "Le Serment des Horaces - Jacques-Louis David - Musée du Louvre Peintures INV 3692 ; MR 1432.jpg", "1784", ["O Juramento dos Horácios", "The Oath of the Horatii", "Il giuramento degli Orazi", "Juramento de los Horacios"], "Jacques-Louis David"],
+  ["Q549847", "Sandro Botticelli - La Primavera - Google Art Project.jpg", "c. 1480", ["A Primavera", "Primavera", "Primavera", "La primavera"], "Sandro Botticelli"],
+  ["Q523974", "Johannes Vermeer - View of Delft - 92 - Mauritshuis.jpg", "c. 1661", ["Vista de Delft", "View of Delft", "Veduta di Delft", "Vista de Delft"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q1025704", "Van Gogh - Terrace of a Café at Night (Place du Forum) 1888.jpg", "1888", ["Terraço do Café à Noite", "Café Terrace at Night", "Terrazza del caffè la sera, Place du Forum, Arles", "Terraza de café por la noche"], "Vincent van Gogh"],
+  ["Q1267893", "Ginevra de' Benci - National Gallery of Art.jpg", "c. 1476", ["Retrato de Ginevra de' Benci", "Ginevra de' Benci", "Ritratto di Ginevra de' Benci", "Retrato de Ginebra de Benci"], "Leonardo da Vinci"],
+  ["Q500985", "Pieter Bruegel the Elder - Hunters in the Snow (Winter) - Google Art Project.jpg", "1565", ["Caçadores na Neve", "The Hunters in the Snow", "Cacciatori nella neve", "Los cazadores en la nieve"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q563727", "Sainte Anne Leonard.jpg", "", ["A Virgem e o Menino com Santa Ana", "The Virgin and Child with Saint Anne", "Sant'Anna, la Vergine e il Bambino con l'agnellino", "La Virgen, el Niño Jesús y Santa Ana"], "Leonardo da Vinci"],
+  ["Q604761", "Thomas Gainsborough - The Blue Boy (c. 1770).jpg", "1770", ["O menino azul", "The Blue Boy", "Il ragazzo in azzurro", "El joven azul"], "Thomas Gainsborough"],
+  ["Q674846", "Van Gogh - The Night Café (1888).jpg", "1888", ["O Café à Noite na Place Lamartine", "The Night Café", "Il caffè di notte", "El café de noche"], "Vincent van Gogh"],
+  ["Q328079", "Raphael - The Sistine Madonna - Google Arts & Culture.jpg", "c. 1512", ["Madona Sistina", "Sistine Madonna", "Madonna Sistina", "Madonna Sixtina"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q533619", "Pieter Bruegel the Elder - Netherlandish Proverbs (1559) - Gemäldegalerie Berlin.jpg", "1551", ["Provérbios Neerlandeses", "Netherlandish Proverbs", "Proverbi fiamminghi", "Los proverbios flamencos"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q1133420", "Velazquez-The Surrender of Breda.jpg", "1635", ["A Rendição de Breda", "The Surrender of Breda", "Resa di Breda", "La rendición de Breda"], "Diego Velázquez"],
+  ["Q1231009", "Le Sacre de Napoléon - Jacques-Louis David - Musée du Louvre Peintures INV 3699 ; MR 1437.jpg", "1807", ["A Coroação de Napoleão", "The Coronation of Napoleon", "L'incoronazione di Napoleone", "La coronación de Napoleón"], "Jacques-Louis David"],
+  ["Q1464531", "Vincent van Gogh - Starry Night - Google Art Project.jpg", "1888", ["Noite Estrelada Sobre o Ródano", "Starry Night Over the Rhône", "Notte stellata sul Rodano", "Noche estrellada sobre el Ródano"], "Vincent van Gogh"],
+  ["Q1070896", "Hovhannes Aivazovsky - The Ninth Wave - Google Art Project.jpg", "1850", ["A Nona Onda", "The Ninth Wave", "La nona onda", "Novena ola"], ["Ivan Konstantinovich Aivazovskii", "Ivan Aivazovsky", "Ivan Konstantinovič Ajvazovskij", "Iván Aivazovski"]],
+  ["Q1213917", "Vincent van Gogh - The Church in Auvers-sur-Oise, View from the Chevet - Google Art Project.jpg", "1890", ["A Igreja de Auvers", "The Church at Auvers", "La chiesa di Auvers", "La iglesia de Auvers-sur-Oise"], "Vincent van Gogh"],
+  ["Q1926628", "Vincent van Gogh - Red Vineyard at Arles (1888).jpg", "1888", ["A Vinha Encarnada", "The Red Vineyard", "La vigna rossa", "El viñedo rojo"], "Vincent van Gogh"],
+  ["Q656434", "La Belle Ferronière - Google Arts.jpg", "1495", ["La Belle Ferronière", "La Belle Ferronnière", "Belle Ferronnière", "La Belle Ferronière"], "Leonardo da Vinci"],
+  ["Q354396", "Gustav Klimt, 1907, Adele Bloch-Bauer I, Neue Galerie New York.jpg", "1907", ["Retrato de Adele Bloch-Bauer I", "Portrait of Adele Bloch-Bauer I", "Ritratto di Adele Bloch-Bauer I", "Retrato de Adele Bloch-Bauer I"], "Gustav Klimt"],
+  ["Q783215", "Leonardo da Vinci - Saint John the Baptist C2RMF retouched.jpg", "c. 1514", ["São João Batista", "Saint John the Baptist", "San Giovanni Battista", "San Juan Bautista"], "Leonardo da Vinci"],
+  ["Q2629559", "Fragonard, The Swing.jpg", "c. 1767", ["Os Acidentes Felizes do Balanço", "The Swing", "I fortunati casi dell'altalena", "El columpio"], "Jean-Honoré Fragonard"],
+  ["Q1212937", "Hans Holbein the Younger - The Ambassadors - Google Art Project.jpg", "1533", ["Os Embaixadores", "The Ambassadors", "Ambasciatori", "Los embajadores"], ["Hans Holbein, o Jovem", "Hans Holbein the Younger", "Hans Holbein il Giovane", "Hans Holbein el Joven"]],
+  ["Q544315", "Johannes Vermeer - The Astronomer - 1668.jpg", "1664", ["O Astrônomo", "The Astronomer", "Astronomo", "El astrónomo"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q588695", "Jan Vermeer - The Art of Painting - Google Art Project.jpg", "c. 1667", ["A Arte da Pintura", "The Art of Painting", "Allegoria della Pittura", "El arte de la pintura"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q766782", "Rembrandt Harmensz. van Rijn - Portret van een paar als oudtestamentische figuren, genaamd 'Het Joodse bruidje' - Google Art Project.jpg", "c. 1667", ["A Noiva Judia", "The Jewish Bride", "Sposa ebrea", "La novia judía"], "Rembrandt"],
+  ["Q969377", "Caravaggio — The Calling of Saint Matthew.jpg", "1600", ["Vocação de São Mateus", "The Calling of Saint Matthew", "Vocazione di san Matteo", "La vocación de San Mateo"], "Caravaggio"],
+  ["Q1065493", "John Everett Millais - Ophelia - Google Art Project.jpg", "1851", ["Ofélia", "Ophelia", "Ophelia", "Ofelia"], "John Everett Millais"],
+  ["Q185255", "Les Noces de Cana - Paolo Veronese - Musée du Louvre Peintures INV 142 ; MR 384.jpg", "c. 1562", ["O Casamento em Caná", "The Wedding at Cana", "Nozze di Cana", "Las bodas de Caná"], "Paolo Veronese"],
+  ["Q500951", "Paul Gauguin - The Yellow Christ (Le Christ jaune) 1889.jpg", "1889", ["O Cristo Amarelo", "The Yellow Christ", "Il Cristo giallo", "El Cristo amarillo"], "Paul Gauguin"],
+  ["Q546297", "Lamentación sobre Cristo muerto, por Andrea Mantegna.jpg", "1483", ["Lamentação sobre o Cristo Morto", "Lamentation of Christ", "Cristo morto nel sepolcro e tre dolenti", "Lamentación sobre Cristo muerto"], "Andrea Mantegna"],
+  ["Q2246489", "Rembrandt Christ in the Storm on the Lake of Galilee.jpg", "1633", ["A Tempestade no Mar da Galileia", "The Storm on the Sea of Galilee", "Cristo nella tempesta sul mare di Galilea", "La tormenta en el mar de Galilea"], "Rembrandt"],
+  ["Q687182", "Whistlers Mother high res.jpg", "1871", ["Mãe de Whistler", "Whistler's Mother", "Arrangiamento in grigio e nero, ritratto n. 1", "Retrato de la madre del artista"], ["James McNeill Whistler", "James McNeill Whistler", "James Abbott McNeill Whistler", "James McNeill Whistler"]],
+  ["Q586035", "Johannes Vermeer - Gezicht op huizen in Delft, bekend als 'Het straatje' - Google Art Project.jpg", "1658", ["A Ruela", "The Little Street", "Stradina di Delft", "La callejuela"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q3869871", "Paul Gauguin, Nafea Faa Ipoipo? (When Will You Marry?) 1892, oil on canvas, 101 x 77 cm.jpg", "1892", ["Quando Você Casa?", "When Will You Marry?", "Nafea faa ipoipo", "¿Cuándo te casas?"], "Paul Gauguin"],
+  ["Q1473546", "Tondo Doni 2015.png", "c. 1500", ["Tondo Doni", "Doni Tondo", "Tondo Doni", "Tondo Doni"], ["Michelangelo", "Michelangelo", "Michelangelo Buonarroti", "Miguel Ángel"]],
+  ["Q471289", "The Wounded Angel - Hugo Simberg.jpg", "1903", ["O Anjo Ferido", "The Wounded Angel", "L'angelo ferito", "El ángel herido"], "Hugo Simberg"],
+  ["Q512755", "Rembrandt Harmensz van Rijn - Return of the Prodigal Son - Google Art Project.jpg", "1668", ["O Retorno do Filho Pródigo", "Return of the Prodigal Son", "Ritorno del figliol prodigo", "El retorno del hijo pródigo"], "Rembrandt"],
+  ["Q603751", "Pieter Bruegel the Elder - Peasant Wedding - Google Art Project.jpg", "c. 1567", ["A Boda Camponesa", "The Peasant Wedding", "Banchetto nuziale", "La boda campesina"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q920030", "La familia de Carlos IV, por Francisco de Goya.jpg", "1800", ["Carlos IV e Sua Família", "Charles IV of Spain and His Family", "La famiglia di Carlo IV", "La familia de Carlos IV"], ["Francisco de Goya", "Francisco Goya", "Francisco Goya", "Francisco de Goya"]],
+  ["Q984058", "Velazquez-las hilanderas.jpg", "", ["As Fiandeiras", "Las Hilanderas", "Filatrici", "Las Hilanderas"], "Diego Velázquez"],
+  ["Q1167907", "Pierre-Auguste Renoir - Luncheon of the Boating Party - Google Art Project.jpg", "c. 1880", ["O Almoço dos Barqueiros", "Luncheon of the Boating Party", "La colazione dei canottieri", "Almuerzo de remeros"], "Pierre-Auguste Renoir"],
+  ["Q1192570", "Bruegel, Pieter (I) - Blind leading the blind Google Art Project.jpeg", "1568", ["A Parábola dos Cegos", "The Blind Leading the Blind", "Parabola dei ciechi", "La parábola de los ciegos"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q1239950", "Edgar Degas - In a Café - Google Art Project 2.jpg", "1875", ["O Absinto", "L'Absinthe", "L'assenzio", "El ajenjo"], "Edgar Degas"],
+  ["Q2366825", "John Constable - The Hay Wain (1821).jpg", "1821", ["A Carroça de Feno", "The Hay Wain", "Il carro da fieno", "La carreta de heno"], "John Constable"],
+  ["Q318947", "Caravaggio - Supper at Emmaus - National Gallery London.jpeg", "1601", ["A Ceia em Emaús", "Supper at Emmaus", "Cena in Emmaus", "La cena en Emaús"], "Caravaggio"],
+  ["Q2629423", "Fragonard, The Reader.jpg", "1770", ["A Leitora", "A Young Girl Reading", "La lettrice", "La lectora"], "Jean-Honoré Fragonard"],
+  ["Q1651874", "Wright of Derby, The Orrery.jpg", "1766", ["Um Filósofo Dá uma Lição sobre o Planetário", "A Philosopher Lecturing on the Orrery", "Filosofo tiene una lezione sul planetario", "Un filósofo da una lección sobre el planetario de mesa"], "Joseph Wright of Derby"],
+  ["Q2030685", "Raffaello - Spozalizio - Web Gallery of Art.jpg", "1504", ["Casamento da Virgem", "The Marriage of the Virgin", "Sposalizio della Vergine", "Los desposorios de la Virgen"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q2546309", "Dürer Alte Pinakothek.jpg", "1500", ["Autorretrato com Casaco de Pele", "Self-Portrait with Fur-Trimmed Robe", "Autoritratto con pelliccia", "Autorretrato con abrigo de piel"], ["Albrecht Dürer", "Albrecht Dürer", "Albrecht Dürer", "Alberto Durero"]],
+  ["Q334360", "Caspar David Friedrich - Abtei im Eichwald - Google Art Project.jpg", "c. 1809", ["Abadia no Carvalhal", "The Abbey in the Oakwood", "Abbazia nel querceto", "Abadía en el robledal"], "Caspar David Friedrich"],
+  ["Q775407", "Edouard Manet - The Balcony - Google Art Project.jpg", "1868", ["A varanda", "The Balcony", "Il balcone", "El balcón"], "Édouard Manet"],
+  ["Q883994", "El Greco View of Toledo.jpg", "1596", ["Vista de Toledo", "View of Toledo", "Veduta di Toledo", "Vista de Toledo"], "El Greco"],
+  ["Q1195035", "El Beso (Pinacoteca de Brera, Milán, 1859).jpg", "1859", ["O beijo", "The Kiss", "Il bacio", "El beso"], "Francesco Hayez"],
+  ["Q2293936", "Young Sick Bacchus-Caravaggio (1593).jpg", "1595", ["Pequeno Baco Doente", "Self-Portrait as Bacchus", "Bacchino malato", "Baco enfermo"], "Caravaggio"],
+  ["Q2338404", "Leonardo da Vinci - Portrait of a Musician - Pinacoteca Ambrosiana.jpg", "1485", ["Retrato de um Músico", "Portrait of a Musician", "Ritratto di musico", "Retrato de un músico"], "Leonardo da Vinci"],
+  ["Q194137", "1823 Friedrich Das Eismeer anagoria.JPG", "c. 1823", ["Mar de Gelo", "The Sea of Ice", "Il mare di ghiaccio", "El mar de hielo"], "Caspar David Friedrich"],
+  ["Q568847", "El Descendimiento, by Rogier van der Weyden, from Prado in Google Earth.jpg", "1435", ["A Deposição da Cruz", "The Descent from the Cross", "Deposizione di Rogier van der Weyden", "Descendimiento de la cruz"], "Rogier van der Weyden"],
+  ["Q597114", "Death of the Virgin-Caravaggio (1606).jpg", "c. 1603", ["Morte da Virgem", "Death of the Virgin", "Morte della Vergine", "Muerte de la Virgen"], "Caravaggio"],
+  ["Q969367", "Johannes Vermeer - Woman Holding a Balance - Google Art Project.jpg", "1665", ["Mulher Segurando uma Balança", "Woman Holding a Balance", "Pesatrice di perle", "La tasadora de perlas"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q1219263", "La Bohémienne endormie.jpg", "1897", ["A Cigana adormecida", "The Sleeping Gypsy", "Zingara addormentata", "La gitana dormida"], "Henri Rousseau"],
+  ["Q210277", "MANET - Música en las Tullerías (National Gallery, Londres, 1862).jpg", "1862", ["Música nas Tulherias", "Music in the Tuileries", "Musica alle Tuileries", "La música en las Tullerías"], "Édouard Manet"],
+  ["Q1167796", "An Experiment on a Bird in an Air Pump by Joseph Wright of Derby, 1768.jpg", "1768", ["Experimento com um Pássaro numa Bomba de Ar", "An Experiment on a Bird in the Air Pump", "Esperimento su un uccello nella pompa pneumatica", "Un experimento con un pájaro en una bomba de aire"], "Joseph Wright of Derby"],
+  ["Q1167932", "Rembrandt-Belsazar.jpg", "1636", ["Festa de Belsazar", "Belshazzar's Feast", "Festino di Baldassarre", "Banquete de Belsasar"], "Rembrandt"],
+  ["Q1368055", "Jean-François Millet - Des glaneuses.jpg", "1857", ["As Respigadoras", "The Gleaners", "Le spigolatrici", "Las espigadoras"], "Jean-François Millet"],
+  ["Q2011510", "Bacchus by Caravaggio 1.jpg", "1593", ["Baco", "Bacchus", "Bacco", "Baco"], "Caravaggio"],
+  ["Q2045726", "Peter Paul Ruben's copy of the lost Battle of Anghiari.jpg", "1503", ["A Batalha de Anghiari", "The Battle of Anghiari", "Battaglia di Anghiari", "La batalla de Anghiari"], "Leonardo da Vinci"],
+  ["Q2610675", "The Fortune Teller-Caravaggio (Louvre).jpg", "1594", ["A Cartomante", "The Fortune Teller", "Buona ventura", "La buenaventura"], "Caravaggio"],
+  ["Q2339059", "J. M. W. Turner - Rain, Steam and Speed – The Great Western Railway.jpg", "1844", ["Chuva, Vapor e Velocidade", "Rain, Steam and Speed – The Great Western Railway", "Pioggia, vapore e velocità", "Lluvia, vapor y velocidad. El gran ferrocarril del Oeste"], "J. M. W. Turner"],
+  ["Q663133", "Caravaggio - The Cardsharps (1596-97) Kimbell Art Museum.jpg", "c. 1596", ["Os Trapaceiros", "The Cardsharps", "I bari", "Jugadores de cartas"], "Caravaggio"],
+  ["Q685916", "Crucifixion of Saint Peter-Caravaggio (c.1600).jpg", "1600", ["Crucificação de São Pedro", "Crucifixion of Saint Peter", "Crocifissione di san Pietro", "Crucifixión de San Pedro"], "Caravaggio"],
+  ["Q45130", "Johannes Vermeer, Der Geograf, 1669.png", "1668", ["O Geógrafo", "The Geographer", "Geografo", "El geógrafo"], ["Johannes Vermeer", "Johannes Vermeer", "Jan Vermeer", "Johannes Vermeer"]],
+  ["Q776175", "Pieter Bruegel the Elder- The Harvesters - Google Art Project.jpg", "1565", ["Os Ceifadores", "The Harvesters", "Mietitura", "La cosecha"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q1652023", "Joseph Wright of Derby The Alchemist.jpg", "1771", ["O Alquimista Descobrindo o Fósforo", "The Alchemist Discovering Phosphorus", "Alchimista che scopre il fosforo", "El alquimista descubriendo el fósforo"], "Joseph Wright of Derby"],
+  ["Q2409245", "Petrus Christus - Portrait of a Young Woman - Google Art Project.jpg", "1470", ["Retrato de uma Jovem", "Portrait of a Young Girl", "Ritratto di fanciulla", "Retrato de muchacha"], "Petrus Christus"],
+  ["Q257580", "Turner, J. M. W. - The Fighting Téméraire tugged to her last Berth to be broken.jpg", "1839", ["O Temeraire Rebocado para o Desmanche", "The Fighting Temeraire", "La valorosa Téméraire", "El Temerario remolcado a dique seco"], "J. M. W. Turner"],
+  ["Q509806", "Washington Crossing the Delaware MET DP215410.jpg", "1851", ["Washington Atravessando o Delaware", "Washington Crossing the Delaware", "Washington attraversa il fiume Delaware", "Washington cruzando el Delaware"], "Emanuel Leutze"],
+  ["Q846213", "Flaming June, by Frederic Lord Leighton (1830-1896).jpg", "1895", ["Junho Flamejante", "Flaming June", "Avvampante giugno", "Sol ardiente de junio"], ["Frederic Leighton", "Frederic Leighton", "Frederic Leighton", "Frederic Cameron Leighton"]],
+  ["Q2653851", "Peter Paul Rubens - Raising of the Cross (Cathedral of Antwerp).jpg", "1609", ["A Elevação da Cruz", "The Elevation of the Cross", "Innalzamento della Croce", "La elevación de la cruz"], ["Peter Paul Rubens", "Peter Paul Rubens", "Peter Paul Rubens", "Pedro Pablo Rubens"]],
+  ["Q1118456", "Swing-Renoir.jpeg", "1876", ["O Balanço", "The Swing", "La balançoire", "El columpio"], "Pierre-Auguste Renoir"],
+  ["Q2439462", "Rogier van der Weyden - Portrait of a Lady - Google Art Project.jpg", "1460", ["Retrato de uma Dama", "Portrait of a Lady", "Ritratto di giovane donna", "Retrato de una dama"], "Rogier van der Weyden"],
+  ["Q680128", "Bosch - Christ Carrying the Cross, ca. 1510 - ca. 1516, Inv. 1902-H.jpg", "c. 1515", ["Cristo Carregando a Cruz", "Christ Carrying the Cross", "Cristo portacroce", "Cristo con la Cruz a cuestas"], ["Hieronymus Bosch", "Hieronymus Bosch", "Hieronymus Bosch", "Jerónimo Bosch"]],
+  ["Q241455", "Albrecht Altdorfer - Schlacht bei Issus (Alte Pinakothek, München) - Google Art Project.jpg", "1529", ["A Batalha de Alexandre em Isso", "The Battle of Alexander at Issus", "Battaglia di Alessandro e Dario a Isso", "La batalla de Alejandro en Issos"], "Albrecht Altdorfer"],
+  ["Q555821", "Raffaello Sanzio.jpg", "c. 1505", ["Autorretrato", "Self-portrait", "Autoritratto", "Autorretrato"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q930535", "Paul Gauguin 056.jpg", "1890", ["Mulheres Taitianas na Praia", "Tahitian Women on the Beach", "Due donne tahitiane", "Mujeres de Tahití"], "Paul Gauguin"],
+  ["Q3808227", "Auguste Renoir - Young Girls at the Piano - Google Art Project.jpg", "1892", ["Moças ao Piano", "Girls at the Piano", "Ragazze al pianoforte", "Muchachas al piano"], "Pierre-Auguste Renoir"],
+  ["Q1212920", "Piero della Francesca Flagellazione-gndm-full.jpg", "c. 1459", ["A Flagelação de Cristo", "Flagellation of Christ", "Flagellazione di Cristo", "La flagelación"], "Piero della Francesca"],
+  ["Q1240092", "Diego Velázquez, Portrait du pape Innocent X, 1650, huile sur toile, 140 × 120 cm, Rome, Galleria Doria Pamphilj (inv. 237).jpg", "", ["Retrato do Papa Inocêncio X", "Portrait of Innocent X", "Ritratto di Innocenzo X", "Retrato de Inocencio X"], "Diego Velázquez"],
+  ["Q2327759", "Michelangelo Buonarroti - The Torment of Saint Anthony - Google Art Project.jpg", "", ["O Tormento de Santo Antônio", "The Torment of Saint Anthony", "Tormento di sant'Antonio", "Los tormentos de San Antonio"], ["Michelangelo", "Michelangelo", "Michelangelo Buonarroti", "Miguel Ángel"]],
+  ["Q2404992", "Rembrandt - Aristotle with a Bust of Homer - WGA19232.jpg", "1653", ["Aristóteles com um busto de Homero", "Aristotle with a Bust of Homer", "Aristotele contempla il busto di Omero", "Aristóteles contemplando el busto de Homero"], "Rembrandt"],
+  ["Q2471800", "Diego Velazquez - An Old Woman Cooking Eggs - Google Art Project.jpg", "1618", ["Velha Fritando Ovos", "Old Woman Cooking Eggs", "Vecchia che frigge le uova", "Vieja friendo huevos"], "Diego Velázquez"],
+  ["Q630121", "Pierre-Auguste Renoir - Two Sisters (On the Terrace) - 1933.455 - Art Institute of Chicago.jpg", "1881", ["As Duas Irmãs", "Two Sisters", "Sulla terrazza", "En la terraza"], "Pierre-Auguste Renoir"],
+  ["Q1114571", "Pierre-Auguste Renoir, The Umbrellas, ca. 1881-86.jpg", "c. 1881", ["Os Guarda-chuvas", "The Umbrellas", "Gli ombrelli", "Los paraguas"], "Pierre-Auguste Renoir"],
+  ["Q1170480", "Rembrandt - De Staalmeesters- het college van staalmeesters (waardijns) van het Amsterdamse lakenbereidersgilde - Google Art Project.jpg", "1662", ["Os Síndicos da Guilda dos Fabricantes de Tecidos", "Syndics of the Drapers' Guild", "Sei sindaci dei drappieri di Amsterdam", "Los síndicos de los pañeros"], "Rembrandt"],
+  ["Q1787143", "Friedrich, Caspar David - Kreidefelsen auf Rügen.jpg", "1818", ["Falésias de Giz em Rügen", "Chalk Cliffs on Rügen", "Le bianche scogliere di Rügen", "Acantilados blancos en Rügen"], "Caspar David Friedrich"],
+  ["Q2472983", "Jacopo Tintoretto - The Last Supper - WGA22649.jpg", "1563", ["A Última Ceia", "Last Supper", "Ultima Cena", "La Última Cena"], ["Tintoretto", "Jacopo Tintoretto", "Tintoretto", "Tintoretto"]],
+  ["Q2480921", "Eyck, Jan van - Madonna with Canon van der Paele.jpeg", "1436", ["A Virgem e o Menino com o Cônego van der Paele", "Madonna with Canon Joris van der Paele", "Madonna del canonico van der Paele", "Virgen del canónigo Van der Paele"], "Jan van Eyck"],
+  ["Q3205872", "Kuindzhi Moonlit night on the Dnieper 1880 grm x2.jpg", "1880", ["Noite de luar no Dnieper", "Moonlit Night on the Dnieper", "Notte di luna sul Dnepr", "Noche de luna en el Dniéper"], ["Arkhip Kuindzhi", "Arkhip Kuindzhi", "Archip Ivanovič Kuindži", "Arkhip Kuindzhi"]],
+  ["Q689236", "Pieter Bruegel d. Ä. 066.jpg", "1559", ["O Combate entre o Carnaval e a Quaresma", "The Fight Between Carnival and Lent", "Lotta tra Carnevale e Quaresima", "El combate entre Don Carnaval y Doña Cuaresma"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q693746", "Friedrich, Caspar David - Mönch am Meer - Alte Nationalgalerie in Berlin.jpg", "", ["Monge à Beira-Mar", "The Monk by the Sea", "Monaco in riva al mare", "Monje a la orilla del mar"], "Caspar David Friedrich"],
+  ["Q698254", "Pieter Bruegel d. Ä., , Kunsthistorisches Museum Wien, Gemäldegalerie - Heimkehr der Herde (Herbst) - GG 1018 - Kunsthistorisches Museum.jpg", "1565", ["O regresso da manada", "The Return of the Herd", "Ritorno della mandria", "El regreso de la manada"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q26250", "Manet, Edouard - Young Flautist, or The Fifer, 1866 (2).jpg", "1866", ["O Tocador de Pífaro", "The Fifer", "Il pifferaio", "El pífano"], "Édouard Manet"],
+  ["Q74339", "Pierre-Auguste Renoir (1841-1919) - Theatre Box (La Loge) - P.1948.SC.338 - Courtauld Gallery.jpg", "1874", ["O Camarote", "La loge", "Il palco", "El palco"], "Pierre-Auguste Renoir"],
+  ["Q123935", "Velázquez - El Triunfo de Baco o Los Borrachos (Museo del Prado, 1628-29).jpg", "1628", ["O Triunfo de Baco", "The Triumph of Bacchus", "Trionfo di Bacco", "El triunfo de Baco"], "Diego Velázquez"],
+  ["Q276174", "The Roses of Heliogabalus.jpg", "1888", ["As Rosas de Heliogábalo", "The Roses of Heliogabalus", "Le rose di Eliogabalo", "Las rosas de Heliogábalo"], "Lawrence Alma-Tadema"],
+  ["Q2622172", "Edgar Degas - The Bellelli Family - Google Art Project.jpg", "", ["Retrato da família Bellelli", "The Bellelli Family", "La famiglia Bellelli", "La familia Bellelli"], "Edgar Degas"],
+  ["Q2714617", "El Expolio, por El Greco.jpg", "c. 1578", ["O Espólio", "The Disrobing of Christ", "Spoliazione di Cristo", "El expolio"], "El Greco"],
+  ["Q1090837", "Baigneurs a Asnieres.jpg", "1884", ["Um Banho em Asnières", "Bathers at Asnières", "Bagnanti ad Asnières", "Un baño en Asnières"], "Georges Seurat"],
+  ["Q1212098", "Edouard Manet - Le Chemin de fer - Google Art Project.jpg", "1873", ["A Estrada de Ferro", "The Railway", "La ferrovia", "El ferrocarril"], "Édouard Manet"],
+  ["Q1782583", "Joseph Wright of Derby - Indian Widow - WGA25901.jpg", "1785", ["A Viúva Indígena", "Indian Widow", "Vedova indiana", "Viuda india"], "Joseph Wright of Derby"],
+  ["Q2445726", "John William Waterhouse - The Lady of Shalott - Google Art Project (derivative work - AutoContrast edit in LCH space).jpg", "1888", ["A Senhora de Shalott", "The Lady of Shalott", "The Lady of Shalott", "La señora de Shalott"], "John William Waterhouse"],
+  ["Q2500226", "Raffaello, pala baglioni, deposizione.jpg", "1507", ["Deposição", "The Deposition", "Deposizione Borghese", "Traslado de Cristo"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q2571560", "JEAN-FRANÇOIS MILLET - El Ángelus (Museo de Orsay, 1857-1859. Óleo sobre lienzo, 55.5 x 66 cm).jpg", "1858", ["Angelus", "The Angelus", "L'Angelus", "El Ángelus"], "Jean-François Millet"],
+  ["Q698219", "The Gloomy Day (Bruegel).jpg", "1565", ["Dia sombrio", "The Gloomy Day", "Giornata buia", "Día triste"], ["Pieter Bruegel, o Velho", "Pieter Bruegel the Elder", "Pieter Bruegel il Vecchio", "Pieter Brueghel el Viejo"]],
+  ["Q39537", "Circe Offering the Cup to Odysseus (2457 x 4023px ed.).jpg", "1891", ["Circe oferecendo a taça para Ulisses", "Circe Offering the Cup to Ulysses", "Circe offre la coppa a Ulisse", "Circe ofreciendo la copa a Odiseo"], "John William Waterhouse"],
+  ["Q1212737", "Femmes d'Alger dans leur appartement, Eugène Delacroix - Musée du Louvre Peintures INV 3824.jpg", "1834", ["Mulheres de Argel", "The Women of Algiers", "Donne di Algeri nei loro appartamenti", "Mujeres de Argel"], "Eugène Delacroix"],
+  ["Q1282840", "Ingres, Napoleon on his Imperial throne.jpg", "1806", ["Napoleão I no trono imperial", "Napoleon I on his Imperial Throne", "Napoleone I sul trono imperiale", "Napoleón en su trono imperial"], ["Jean-Auguste Dominique Ingres", "Jean-Auguste-Dominique Ingres", "Jean-Auguste-Dominique Ingres", "Jean Auguste Dominique Ingres"]],
+  ["Q2275610", "Georges Seurat - The Circus - Google Art Project.jpg", "1891", ["O Circo", "The Circus", "Il circo", "El circo"], "Georges Seurat"],
+  ["Q2400652", "Jheronimus Bosch - The Pedlar - Google Art Project.jpg", "1500", ["O Vendedor Ambulante", "The Wayfarer", "Venditore ambulante", "El vendedor ambulante"], ["Hieronymus Bosch", "Hieronymus Bosch", "Hieronymus Bosch", "Jerónimo Bosch"]],
+  ["Q16333797", "Vertumnus årstidernas gud målad av Giuseppe Arcimboldo 1591 - Skoklosters slott - 91503.jpg", "1591", ["Vertumno", "Rudolf II as Vertumnus", "Vertumno", "Retrato de Rodolfo II en traje de Vertumno"], "Giuseppe Arcimboldo"],
+  ["Q3181999", "Eugène Delacroix - La Grèce sur les ruines de Missolonghi, 1826.jpg", "1826", ["Grécia nas Ruínas de Mesolóngi", "Greece on the Ruins of Missolonghi", "Grecia morente sulle rovine di Missolungi", "Grecia expirante entre las ruinas de Missolonghi"], "Eugène Delacroix"],
+  ["Q500936", "Goya Dog.jpg", "c. 1820", ["O Cão", "The Dog", "Cane interrato nella rena", "Perro semihundido"], ["Francisco de Goya", "Francisco Goya", "Francisco Goya", "Francisco de Goya"]],
+  ["Q546977", "Baldassare Castiglione, by Raffaello Sanzio, from C2RMF retouched.jpg", "1515", ["Retrato de Baldassare Castiglione", "Portrait of Baldassare Castiglione", "Ritratto di Baldassarre Castiglione", "Retrato de Baltasar Castiglione"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q2899286", "Edouard Manet - Berthe Morisot With a Bouquet of Violets - Google Art Project.jpg", "1872", ["Berthe Morisot com um Buquê de Violetas", "Berthe Morisot with a Bouquet of Violets", "Berthe Morisot con un mazzo di violette", "Berthe Morisot con un ramo de violetas"], "Édouard Manet"],
+  ["Q1313605", "The Emperor Napoleon in His Study at the Tuileries, by Jacques-Louis David (1812) - National Gallery of Art (Samuel H. Kress Foundation).jpg", "1812", ["O Imperador Napoleão em seu Gabinete nas Tulherias", "The Emperor Napoleon in His Study at the Tuileries", "Napoleone nel suo gabinetto di lavoro", "Retrato de Napoleón en su gabinete de trabajo"], "Jacques-Louis David"],
+  ["Q1659469", "Auguste Renoir - En été - La bohémienne - Google Art Project.jpg", "1868", ["No Verão", "In the Summer", "Estate", "En verano"], "Pierre-Auguste Renoir"],
+  ["Q1764395", "La vision après le sermon (Paul Gauguin).jpg", "1888", ["Visão Após o Sermão", "Vision After the Sermon", "La visione dopo il sermone", "La visión tras el sermón"], "Paul Gauguin"],
+  ["Q4156438", "Valentin Serov - Девочка с персиками. Портрет В.С.Мамонтовой - Google Art Project.jpg", "1887", ["Menina com Pêssegos", "Girl with peaches", "La ragazza con le pesche", "La niña de los melocotones"], ["Valentin Serov", "Valentin Serov", "Valentin Aleksandrovič Serov", "Valentín Serov"]],
+  ["Q2388965", "Selbstporträt, by Albrecht Dürer, from Prado in Google Earth.jpg", "1498", ["Autorretrato", "Self-Portrait", "Autoritratto con guanti", "Autorretrato con guantes"], ["Albrecht Dürer", "Albrecht Dürer", "Albrecht Dürer", "Alberto Durero"]],
+  ["Q23915", "Ghirlandaio, Domenico - An Old Man and His Grandson - Louvre - Google Art Project.jpg", "1490", ["Homem Velho e seu Neto", "An Old Man and his Grandson", "Ritratto di vecchio con nipote", "Un anciano y su nieto"], "Domenico Ghirlandaio"],
+  ["Q59815", "Édouard Manet - Le Vieux Musicien.jpg", "1862", ["O Velho Músico", "The Old Musician", "Il vecchio musicista", "El viejo músico"], "Édouard Manet"],
+  ["Q512971", "William-Adolphe Bouguereau - The Little Shepherdess - Google Art Project.jpg", "1889", ["A Pastora", "The Shepherdess", "La pastorella", "La Pastora"], "William-Adolphe Bouguereau"],
+  ["Q532486", "Gentileschi judith1.jpg", "c. 1610", ["Judite e sua criada", "Judith and Her Maidservant", "Giuditta con la sua ancella", "Judit y su doncella"], "Artemisia Gentileschi"],
+  ["Q571416", "Peter Paul Rubens - Rubens and Isabella Brant in the honeysuckle bower.jpg", "", ["Rubens e Isabella Brant no caramanchão de madressilva", "Rubens and Isabella Brant in the honeysuckle bower", "Autoritratto con la moglie Isabella Brant", "Autorretrato con su esposa Isabel Brant"], ["Peter Paul Rubens", "Peter Paul Rubens", "Peter Paul Rubens", "Pedro Pablo Rubens"]],
+  ["Q598913", "CrocefissioneRaffaello.jpg", "c. 1502", ["Crucificação de Mond", "Mond Crucifixion", "Crocifissione Gavari", "Crucifixión Mond"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q731639", "Edouard Manet - The Plum - National Gallery of Art.jpg", "1878", ["A Ameixa", "The Plum", "La prugna", "La ciruela"], "Édouard Manet"],
+  ["Q958245", "Ford Madox Brown - The Last of England - Google Art Project.jpg", "c. 1853", ["Adeus à Inglaterra", "The Last of England", "L'ultimo sguardo all'Inghilterra", "Adiós a Inglaterra"], "Ford Madox Brown"],
+  ["Q960447", "Surprised-Rousseau.jpg", "1891", ["Tigre numa tempestade tropical", "Tiger in a Tropical Storm", "Sorpresa!", "Tigre en una tormenta tropical"], "Henri Rousseau"],
+  ["Q2627028", "Portrait of Elisabetta Gonzaga, Duchess of Urbino (by Raffaello Sanzio) – Galleria degli Uffizi, Florence FXD.jpg", "1504", ["Retrato de Elisabetta Gonzaga", "Portrait of Elisabetta Gonzaga", "Ritratto di Elisabetta Gonzaga", "Retrato de Isabel Gonzaga"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q2632688", "Piero della Francesca - Battesimo di Cristo (National Gallery, London).jpg", "1448", ["O Batismo de Cristo", "The Baptism of Christ", "Battesimo di Cristo", "El bautismo de Cristo"], "Piero della Francesca"],
+  ["Q2667782", "Peter Paul Rubens - Descent from the Cross - WGA20212.jpg", "1611", ["A Descida da Cruz", "The Descent from the Cross", "Trittico della Deposizione dalla croce", "El descendimiento de la cruz"], ["Peter Paul Rubens", "Peter Paul Rubens", "Peter Paul Rubens", "Pedro Pablo Rubens"]],
+  ["Q1527541", "Correggio Die Heilige Nacht 1522-1530.jpg", "", ["A Natividade", "Nativity", "Adorazione dei pastori", "Adoración de los pastores"], ["Antonio da Correggio", "Antonio da Correggio", "Correggio", "Antonio Allegri da Correggio"]],
+  ["Q2016193", "Madonna di Ognissanti by Giotto.jpg", "c. 1300", ["Majestade de Todos os Santos", "Ognissanti Madonna", "Maestà di Ognissanti", "Maestà di Ognissanti"], ["Giotto di Bondone", "Giotto", "Giotto", "Giotto"]],
+  ["Q2607050", "Raffaello Madonna Cowper.jpg", "1505", ["Madona com Menino", "Small Cowper Madonna", "Piccola Madonna Cowper", "Pequeña Madonna de Cowper"], ["Rafael Sanzio", "Raphael", "Raffaello Sanzio", "Rafael Sanzio"]],
+  ["Q4373363", "Idealised Portrait of a Lady (Portrait of Simonetta Vespucci as Nymph) (SM 936).png", "1480", ["Retrato de uma Jovem Mulher", "Idealized Portrait of a Lady (Portrait of Simonetta Vespucci as Nymph)", "Ritratto di giovane donna", "Retrato de una joven"], "Sandro Botticelli"],
+  ["Q2392901", "Jan van Eyck - Portrait of a Man (Self Portrait?) 1433.jpg", "1433", ["Retrato de Homem", "Portrait of a Man (Self Portrait?)", "Ritratto di uomo (autoritratto?)", "Retrato de hombre con turbante"], "Jan van Eyck"],
+  ["Q2428778", "Portrait de l'artiste tenant un chardon - Albrecht Dürer - Musée du Louvre Peintures RF 2382.jpg", "1493", ["Retrato do artista segurando um cardo", "Portrait of the Artist Holding a Thistle", "Autoritratto con fiore d'eringio", "Autorretrato con cardo"], ["Albrecht Dürer", "Albrecht Dürer", "Albrecht Dürer", "Alberto Durero"]],
+  ["Q2528741", "Cristo crucificado.jpg", "1632", ["Cristo na cruz", "Christ Crucified", "Cristo crocifisso", "Cristo crucificado"], "Diego Velázquez"],
+  ["Q18620351", "Édouard Manet - Jeanne (Spring).jpg", "1881", ["A Primavera (Jeanne Demarsy)", "Spring", "Primavera", "Primavera"], "Édouard Manet"],
+  ["Q106522623", "Gustav Klimt - Dame mit Fächer.jpeg", "", ["Senhora com um Leque", "Lady with a Fan", "Dama con ventaglio", "Dama con abanico"], "Gustav Klimt"],
+  ["Q3119110", "Jeune Orpheline au cimetière - Eugène Delacroix - Muse du Louvre Peintures RF 1652 - photo 2.jpg", "1824", ["Menina Órfã no Cemitério", "Orphan Girl at the Cemetery", "Ragazza orfana al cimitero", "Joven huérfana en el cementerio"], "Eugène Delacroix"],
+  ["Q232087", "Caspar David Friedrich - Two Men Contemplating the Moon - Google Art Project.jpg", "c. 1819", ["Dois Homens Contemplando a Lua", "Two Men Contemplating the Moon", "Due uomini che contemplano la luna", "Dos hombres contemplando la luna"], "Caspar David Friedrich"],
+  ["Q323079", "Gemäldegalerie Alte Meister (Dresden) Galeriewerk Braun 1836a.jpg", "1437", ["Tríptico de Dresden", "Dresden Triptych", "Trittico di Dresda", "Tríptico de Dresden"], "Jan van Eyck"],
+  ["Q334604", "Church Heart of the Andes.jpg", "1859", ["O Coração dos Andes", "Heart of the Andes", "Il cuore delle Ande", "El corazón de los Andes"], "Frederic Edwin Church"],
+  ["Q2623789", "Domenico Ghirlandaio, 1489-1490 - Portrait of Giovanna Tornabuoni - Google Art Project.jpg", "", ["Retrato de Giovanna Tornabuoni", "Portrait of Giovanna Tornabuoni", "Ritratto di Giovanna Tornabuoni", "Retrato de Giovanna Tornabuoni"], "Domenico Ghirlandaio"],
+  ["Q2712679", "Dante Gabriel Rossetti - Beata Beatrix - Google Art Project.jpg", "1872", ["Beata Beatrix", "Beata Beatrix", "Beata Beatrix", "Beata Beatrix"], "Dante Gabriel Rossetti"],
+  ["Q1150782", "Eyck, Jan van - Portrait of a Young Man (Tymotheos) - National Gallery, London.jpg", "1432", ["Léal Souvenir", "Léal Souvenir", "Léal Souvenir", "Léal Souvenir"], "Jan van Eyck"],
+  ["Q4717953", "Retrato de Juan Pareja, by Diego Velázquez.jpg", "1650", ["Retrato de Juan de Pareja", "Portrait of Juan de Pareja", "Ritratto di Juan de Pareja", "Retrato de Juan de Pareja"], "Diego Velázquez"],
+  ["Q1243299", "Rembrandt - The Abduction of Europa - Google Art Project.jpg", "1632", ["O Rapto de Europa", "The Abduction of Europa", "Il rapimento di Europa", "El rapto de Europa"], "Rembrandt"],
+  ["Q2270768", "Cutting the Stone (Bosch).jpg", "c. 1503", ["A Extração da Pedra da Loucura", "Cutting the Stone", "Estrazione della pietra della follia", "Extracción de la piedra de la locura"], ["Hieronymus Bosch", "Hieronymus Bosch", "Hieronymus Bosch", "Jerónimo Bosch"]],
+  ["Q2276130", "Hieronymus Bosch - Triptych of the Adoration of the Magi - WGA2606.jpg", "1494", ["Adoração dos Magos", "The Epiphany", "Trittico dell'Adorazione dei Magi", "Adoración de los Magos"], ["Hieronymus Bosch", "Hieronymus Bosch", "Hieronymus Bosch", "Jerónimo Bosch"]],
+  ["Q642198", "Crivelli Carlo, Annunciation.jpg", "1486", ["Anunciação de Ascoli", "The Annunciation, with Saint Emidius", "Annunciazione di Ascoli", "Anunciación con San Emigdio"], "Carlo Crivelli"],
+  ["Q2985455", "Louis-Francois Bertin.jpg", "1832", ["Retrato de Louis-François Bertin", "Portrait of Monsieur Bertin", "Ritratto di monsieur Bertin", "Monsieur Bertin"], ["Jean-Auguste Dominique Ingres", "Jean-Auguste-Dominique Ingres", "Jean-Auguste-Dominique Ingres", "Jean Auguste Dominique Ingres"]],
+  ["Q3039856", "The Magdalen Reading Rogier.jpg", "1435", ["Maria Madalena Lendo", "The Magdalen Reading", "Maddalena leggente", "La Magdalena leyendo"], "Rogier van der Weyden"],
+  ["Q1055117", "Gentile da Fabriano - Adorazione dei Magi - Google Art Project.jpg", "1423", ["Adoração dos Reis Magos", "Adoration of the Magi", "Adorazione dei Magi", "Adoración de los Reyes Magos"], "Gentile da Fabriano"],
+  ["Q3332564", "Antonello da Messina, Annunciata di Palermo, circa 1475-77 -FG2.jpg", "1475", ["Virgem da Anunciação", "Virgin Annunciate", "Annunciata di Palermo", "La Virgen de la Anunciación"], "Antonello da Messina"],
+  ["Q3373691", "Hendrick Avercamp - Winterlandschap met ijsvermaak.jpg", "1608", ["Paisagem de inverno com patinadores", "Winter Landscape with Skaters", "Paesaggio invernale con pattinatori", "Paisaje invernal con patinadores sobre hielo"], "Hendrick Avercamp"],
+  ["Q3630745", "Self-Portrait as the Allegory of Painting (La Pittura) - Artemisia Gentileschi.jpg", "c. 1638", ["Autorretrato como alegoria da pintura", "Self-Portrait as the Allegory of Painting", "Autoritratto come allegoria della Pittura", "Autorretrato como alegoría de la pintura"], "Artemisia Gentileschi"],
+  ["Q1523789", "Arnold Boecklin-fiedelnder Tod.jpg", "1872", ["Autorretrato com a Morte Tocando Violino", "Self-Portrait with Death Playing the Fiddle", "Autoritratto con la Morte che suona il violino", "Autorretrato con la Muerte tocando el violín"], "Arnold Böcklin"],
+  ["Q2093283", "Vincent van Gogh zonnebloemen schilderend - s0225V1962 - Van Gogh Museum.jpg", "1888", ["O Pintor de Girassóis", "Vincent van Gogh Painting Sunflowers", "Vincent van Gogh che dipinge girasoli", "Van Gogh pintando girasoles"], "Paul Gauguin"],
+  ["Q3222585", "Gustave Courbet - Le Désespéré (1843).jpg", "c. 1844", ["O Desesperado", "The Desperate Man", "Uomo disperato", "El desesperado"], "Gustave Courbet"],
+  ["Q323032", "Rogier van der Weyden - The Altar of Our Lady (Miraflores Altar) - Google Art ProjectFXD.jpg", "1443", ["Retábulo de Miraflores", "Miraflores Altarpiece", "Altare Miraflores", "Tríptico de Miraflores"], "Rogier van der Weyden"],
+  ["Q574004", "Jan van Eyck - Diptych - WGA07587.jpg", "c. 1437", ["Díptico da Crucificação e do Juízo Final", "Crucifixion and Last Judgement diptych", "Crocifissione e Giudizio finale", "Díptico: La Crucifixión y el Juicio Final"], "Jan van Eyck"],
+  ["Q884782", "Caspar David Friedrich - Das Kreuz im Gebirge.jpg", "1807", ["Cruz nas Montanhas", "Cross in the Mountains", "Croce in montagna", "Cruz en las montañas"], "Caspar David Friedrich"],
+  ["Q3035829", "Don Manuel Osorio Manrique de Zúñiga.jpg", "c. 1787", ["Manuel Osorio Manrique de Zúñiga", "Manuel Osorio Manrique de Zúñiga", "Manuel Osorio Manrique de Zuñiga", "Don Manuel Osorio Manrique de Zúñiga, niño"], ["Francisco de Goya", "Francisco Goya", "Francisco Goya", "Francisco de Goya"]],
+  ["Q1759759", "Giovanni Bellini, portrait of Doge Leonardo Loredan.jpg", "c. 1500", ["Retrato do doge Leonardo Loredan", "Portrait of Doge Leonardo Loredan", "Ritratto del doge Leonardo Loredan", "El dux Leonardo Loredan"], "Giovanni Bellini"],
+  ["Q2088930", "Goya MilkMaid.jpg", "1827", ["Leiteira de Bordeaux", "The Milkmaid of Bordeaux", "La lattaia di Bordeaux", "La lechera de Burdeos"], ["Francisco de Goya", "Francisco Goya", "Francisco Goya", "Francisco de Goya"]],
+  ["Q9392232", "Annunciation Memling.jpg", "c. 1480", ["Anunciação", "Annunciation", "L'Annunciazione", "Anunciación"], "Hans Memling"],
+  ["Q23688702", "Aleksander Gierymski - In the summer house - MP 334 - National Museum in Warsaw.jpg", "1882", ["No gazebo", "In the Arbour", "Il pergolato", "En el cenador"], ["Alexander Gierymski", "Aleksander Gierymski", "Aleksander Gierymski", "Aleksander Gierymski"]],
+];
+for (const [id, f, date, title, artist] of LIB) ARTS.push({ id, ct: 'File:' + f, artist, date, title, file: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(f.replace(/ /g, '_')), wd: 'https://www.wikidata.org/wiki/' + id });
+
+let lang = 'pt', theme = 'light';
+function t(k, p) {
+  const row = I18N[k]; let s = row ? (row[LANGS.indexOf(lang)] ?? row[0]) : k;
+  if (p) for (const a in p) s = s.split('{' + a + '}').join(p[a]);
+  return s;
+}
+const L = (arr) => arr[LANGS.indexOf(lang)] ?? arr[0];
+const artTitle = (g) => (g.art >= 0 ? L(ARTS[g.art].title) : t('ownTitle'));
+const V = (x) => (Array.isArray(x) ? L(x) : x || '');
+const byOf = (a) => V(a.artist) + (V(a.date) ? ', ' + V(a.date) : '');
+const artBy = (g) => (g.art >= 0 ? V(ARTS[g.art].artist) : '');
+
+// ============================================================ utilidades
+function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
+const rotv = (k, x, y) => [x * COS[k] - y * SIN[k], x * SIN[k] + y * COS[k]];
+function fmtTime(ms) { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60; const p = (n) => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : p(m)) + ':' + p(ss); }
+function loadImg(src, remote) { return new Promise((res, rej) => { const im = new Image(); if (remote) { im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; } im.onload = () => res(im); im.onerror = () => rej(new Error('img')); im.src = src; }); }
+// ---------------- imagens buscadas no Wikimedia Commons em tempo de execução
+// para as obras pedidas (as 8 sorteadas, a do jogo atual), uma chamada à API traz o endereço da imagem em 1280 px e a licença atual
+const API = 'https://commons.wikimedia.org/w/api.php', W_GAME = 1280, W_THUMB = 330;
+const META = {}, metaReq = new Map();
+// miniatura de 330 px: troca o tamanho no endereço da imagem reduzida; se o Commons devolveu o original (menor que 1280 px), monta o endereço da reduzida
+function thumbOf(url) {
+  if (url.includes('/' + W_GAME + 'px-')) return url.replace('/' + W_GAME + 'px-', '/' + W_THUMB + 'px-');
+  const m = /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/)([0-9a-f]\/[0-9a-f]{2}\/)([^/?]+)/.exec(url);
+  return m ? m[1] + 'thumb/' + m[2] + m[3] + '/' + W_THUMB + 'px-' + m[3] : url;
+}
+function fetchMeta(idx) {
+  const need = [...new Set(idx)].filter((i) => ARTS[i] && !(i in META)).slice(0, 50);
+  if (!need.length) return Promise.resolve(META);
+  const key = need.join(',');
+  if (metaReq.has(key)) return metaReq.get(key);
+  const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', prop: 'imageinfo', iiprop: 'url|extmetadata', iiextmetadatafilter: 'LicenseShortName', iiurlwidth: String(W_GAME), titles: need.map((i) => ARTS[i].ct).join('|') });
+  const p = fetch(API + '?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then((d) => {
+      const pages = (d.query && d.query.pages) || []; if (!pages.length) throw new Error('vazio');
+      const norm = {}; for (const n of d.query.normalized || []) norm[n.to] = n.from;
+      for (const pg of pages) {
+        const ii = pg.imageinfo && pg.imageinfo[0]; if (!ii || !(ii.thumburl || ii.url)) continue;
+        const i = need.find((k) => ARTS[k].ct === pg.title || ARTS[k].ct === norm[pg.title]); if (i === undefined) continue;
+        const url = ii.thumburl || ii.url, lic = String((((ii.extmetadata || {}).LicenseShortName) || {}).value || '').replace(/<[^>]*>/g, '').trim();
+        META[i] = { url, thumb: thumbOf(url), lic, ok: /public domain|^cc0/i.test(lic) };
+      }
+      // arquivo que sumiu do Commons: fica indisponível nesta visita
+      for (const i of need) if (!(i in META)) META[i] = { url: '', thumb: '', lic: '', ok: false };
+      return META;
+    })
+    .finally(() => metaReq.delete(key));
+  metaReq.set(key, p);
+  return p;
+}
+// sorteio das 8 obras da janela Novo jogo: semente nova a cada vez, sem repetir as 8 da vez anterior
+let DRAW = [], forceDraw = null;
+function newDraw() {
+  const last = new Set([...(((store.get('config') || {}).last) || []), ...DRAW.map((i) => ARTS[i].id)]);
+  let pool = ARTS.map((a, i) => i).filter((i) => !last.has(ARTS[i].id));
+  if (pool.length < 8) pool = ARTS.map((a, i) => i);
+  const r = rng32(crypto.getRandomValues(new Uint32Array(1))[0]);
+  for (let k = 0; k < 8; k++) { const j = k + Math.floor(r() * (pool.length - k)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
+  DRAW = forceDraw ? forceDraw.slice() : pool.slice(0, 8);
+  saveCfg({ last: DRAW.map((i) => ARTS[i].id) });
+  return DRAW;
+}
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(KP + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(KP + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+
+// ============================================================ estado
+const cv = $('cv'), ctx = cv.getContext('2d'), hctx = document.createElement('canvas').getContext('2d');
+let G = null, img = null, cw = 0, ch = 0, dpr = 1, dirty = true;
+const view = { s: 1, ox: 0, oy: 0 }; let fitS = 1;
+let peek = false, sel = -1, showSel = false, hintUntil = 0, winGlow = 0;
+const IMGS = [];
+const COL = {};
+function readColors() { const cs = getComputedStyle(document.documentElement); for (const k of ['stage', 'board', 'board-line', 'sel', 'hint', 'gold']) COL[k] = cs.getPropertyValue('--' + k).trim(); dirty = true; }
+
+// ============================================================ corte das peças
+// gabarito de um encaixe: curvas cúbicas em (t ao longo da aresta, h para fora), começando em (0,0) e indo a (1,0)
+const TAB = [[0.12, 0, 0.24, 0, 0.36, 0], [0.40, 0, 0.42, 0.05, 0.39, 0.10], [0.34, 0.20, 0.42, 0.27, 0.50, 0.27], [0.58, 0.27, 0.66, 0.20, 0.61, 0.10], [0.58, 0.05, 0.60, 0, 0.64, 0], [0.76, 0, 0.88, 0, 1, 0]];
+function edgeSegs(A, B, e, U) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+  if (!e) return { start: A, segs: [[A[0] + dx / 3, A[1] + dy / 3, A[0] + dx * 2 / 3, A[1] + dy * 2 / 3, B[0], B[1]]] };
+  const mp = (tt, h) => { const t2 = tt > 0 && tt < 1 ? tt + e.j : tt, hh = h * e.k * U * e.s; return [A[0] + dx * t2 + nx * hh, A[1] + dy * t2 + ny * hh]; };
+  return { start: A, segs: TAB.map((s) => [...mp(s[0], s[1]), ...mp(s[2], s[3]), ...mp(s[4], s[5])]) };
+}
+function revEdge(E) {
+  const out = []; let prev = E.start; const ends = E.segs.map((s) => { const p = prev; prev = [s[4], s[5]]; return p; });
+  for (let i = E.segs.length - 1; i >= 0; i--) { const s = E.segs[i]; out.push([s[2], s[3], s[0], s[1], ends[i][0], ends[i][1]]); }
+  return { start: [E.segs[E.segs.length - 1][4], E.segs[E.segs.length - 1][5]], segs: out };
+}
+function gridFor(n, a) {
+  let best = null;
+  for (let c = 2; c <= 24; c++) { const r = Math.max(2, Math.round(c / a)); const err = Math.abs(r * c - n) / n + Math.abs(c / r / a - 1) * 0.6; if (!best || err < best.err) best = { c, r, err }; }
+  return best;
+}
+function buildPieces() {
+  const { cols, rows } = G, W = img.naturalWidth, H = img.naturalHeight, pw = W / cols, ph = H / rows, U = Math.min(pw, ph), m = Math.ceil(U * 0.32) + 2;
+  Object.assign(G, { W, H, pw, ph, U, m });
+  const r0 = rng32(G.seed);
+  const mk = () => (G.shape === 'square' ? null : { s: r0() < 0.5 ? 1 : -1, j: (r0() - 0.5) * 0.1, k: 0.88 + r0() * 0.2 });
+  const hE = [], vE = [];
+  for (let r = 0; r < rows; r++) { hE.push([]); vE.push([]); for (let c = 0; c < cols; c++) { hE[r].push(r > 0 ? mk() : null); vE[r].push(c > 0 ? mk() : null); } }
+  G.pieces = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x0 = c * pw, x1 = (c + 1) * pw, y0 = r * ph, y1 = (r + 1) * ph;
+    const edges = [edgeSegs([x0, y0], [x1, y0], hE[r][c], U), edgeSegs([x1, y0], [x1, y1], c < cols - 1 ? vE[r][c + 1] : null, U),
+      revEdge(edgeSegs([x0, y1], [x1, y1], r < rows - 1 ? hE[r + 1][c] : null, U)), revEdge(edgeSegs([x0, y0], [x0, y1], vE[r][c], U))];
+    const path = new Path2D(); path.moveTo(x0, y0);
+    for (const E of edges) for (const s of E.segs) path.bezierCurveTo(s[0], s[1], s[2], s[3], s[4], s[5]);
+    path.closePath();
+    const edge = r === 0 || c === 0 || r === rows - 1 || c === cols - 1, corner = (r === 0 || r === rows - 1) && (c === 0 || c === cols - 1);
+    G.pieces.push({ r, c, path, cv: renderPiece(path, x0, y0), edge, corner, g: G.pieces.length });
+  }
+}
+function renderPiece(path, x0, y0) {
+  const { m, pw, ph, U } = G, c = document.createElement('canvas');
+  c.width = Math.ceil(pw + 2 * m); c.height = Math.ceil(ph + 2 * m);
+  const x = c.getContext('2d'), lw = Math.max(1.2, U * 0.03);
+  x.translate(m - x0, m - y0);
+  x.save(); x.clip(path); x.drawImage(img, 0, 0);
+  x.lineWidth = lw * 2.2; x.strokeStyle = 'rgba(0,0,0,.30)'; x.stroke(path);
+  x.translate(lw * 0.7, lw * 0.7); x.lineWidth = lw; x.strokeStyle = 'rgba(255,255,255,.35)'; x.stroke(path);
+  x.restore();
+  x.lineWidth = 1; x.strokeStyle = 'rgba(0,0,0,.5)'; x.stroke(path);
+  return c;
+}
+
+// ============================================================ mesa: área, posições, grupos
+const slotSize = () => Math.max(G.pw, G.ph) + G.m * 2.1;
+function zones() {
+  const a = G.area, gap = G.U * 0.5, W = G.W, H = G.H, z = [];
+  const rects = [{ x: a.x, y: a.y, w: -a.x - gap, h: a.h }, { x: W + gap, y: a.y, w: a.x + a.w - W - gap, h: a.h }, { x: 0, y: H + gap, w: W, h: a.y + a.h - H - gap }, { x: 0, y: a.y, w: W, h: -a.y - gap }];
+  for (const r of rects) if (r.w > 0 && r.h > 0) z.push(r);
+  return z;
+}
+function slots() {
+  const S = slotSize(), out = [];
+  for (const z of zones()) {
+    const nc = Math.floor(z.w / S), nr = Math.floor(z.h / S); if (!nc || !nr) continue;
+    const ox = z.x + (z.w - nc * S) / 2 + S / 2, oy = z.y + (z.h - nr * S) / 2 + S / 2;
+    for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) out.push([ox + c * S, oy + r * S]);
+  }
+  return out;
+}
+function makeArea(n) {
+  const ca = clamp(cw / Math.max(1, ch), 0.45, 2.4), W = G.W, H = G.H, S = slotSize(), gap = G.U * 0.5;
+  for (let k = 0; k < 80; k++) {
+    if (ca >= 1) { const side = S * (1 + k * 0.5) + gap, aw = W + 2 * side, ah = Math.max(H + 2 * gap, aw / ca); G.area = { x: -side, y: -(ah - H) / 2, w: aw, h: ah }; }
+    else { const bot = S * (1 + k * 0.5) + gap, ah = H + gap * 1.5 + bot, aw = Math.max(W + 2 * gap, ah * ca); G.area = { x: -(aw - W) / 2, y: -gap * 1.5, w: aw, h: ah }; }
+    if (slots().length >= n) return;
+  }
+}
+const pieceCenter = (p) => [(p.c + 0.5) * G.pw, (p.r + 0.5) * G.ph];
+function placeCenter(g, p, sx, sy) { const [cx, cy] = pieceCenter(p), [rx, ry] = rotv(g.rot, cx, cy); g.x = sx - rx; g.y = sy - ry; }
+function groupCenterImg(g) { let x = 0, y = 0; for (const id of g.ids) { const [cx, cy] = pieceCenter(G.pieces[id]); x += cx; y += cy; } return [x / g.ids.length, y / g.ids.length]; }
+function groupCenterWorld(g) { const [cx, cy] = groupCenterImg(g), [rx, ry] = rotv(g.rot, cx, cy); return [g.x + rx, g.y + ry]; }
+function arrange(mode) {
+  const loose = G.order.filter((gi) => { const g = G.groups[gi]; return !g.locked && g.ids.length === 1; });
+  const rr = rng32((G.seed ^ 0x9E3779B9) + G.shuffles * 7919); if (mode !== 'keep') G.shuffles++;
+  const list = loose.slice();
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  if (mode === 'keep') list.sort((a, b) => G.order.indexOf(b) - G.order.indexOf(a));
+  else if (mode === 'edges') list.sort((a, b) => (G.pieces[G.groups[b].ids[0]].edge ? 1 : 0) - (G.pieces[G.groups[a].ids[0]].edge ? 1 : 0));
+  const sl = slots(), S = slotSize(), jit = mode === 'scatter' ? S * 0.1 : 0, a = G.area;
+  list.forEach((gi, i) => {
+    const g = G.groups[gi]; let sx, sy;
+    if (i < sl.length) [sx, sy] = sl[i]; else { sx = a.x + S / 2 + rr() * Math.max(1, a.w - S); sy = a.y + S / 2 + rr() * Math.max(1, a.h - S); }
+    sx += (rr() * 2 - 1) * jit; sy += (rr() * 2 - 1) * jit;
+    placeCenter(g, G.pieces[g.ids[0]], sx, sy);
+  });
+  // a ordem de desenho segue a arrumação, para as peças da frente ficarem por cima
+  G.order = G.order.filter((gi) => !list.includes(gi)).concat(list.slice().reverse());
+}
+function clampGroup(g) {
+  const [cx, cy] = groupCenterWorld(g), a = G.area, S = slotSize() / 2;
+  const nx = clamp(cx, a.x + S * 0.3, a.x + a.w - S * 0.3), ny = clamp(cy, a.y + S * 0.3, a.y + a.h - S * 0.3);
+  g.x += nx - cx; g.y += ny - cy;
+}
+function neighbors(i) { const { cols, rows } = G, r = Math.floor(i / cols), c = i % cols, o = []; if (r > 0) o.push(i - cols); if (r < rows - 1) o.push(i + cols); if (c > 0) o.push(i - 1); if (c < cols - 1) o.push(i + 1); return o; }
+function merge(gi, hi) {
+  const g = G.groups[gi], h = G.groups[hi];
+  if (!g.locked) { g.x = h.x; g.y = h.y; g.locked = h.locked; }
+  for (const id of h.ids) { G.pieces[id].g = gi; g.ids.push(id); }
+  h.ids = []; h.dead = true; G.order = G.order.filter((o) => o !== hi);
+}
+function snap(gi) {
+  const tol = G.U * 0.22, g = G.groups[gi]; let res = null, again = true;
+  while (again) {
+    again = false;
+    if (!g.locked && g.rot === 0 && Math.abs(g.x) < tol && Math.abs(g.y) < tol) { g.x = 0; g.y = 0; g.locked = true; res = 'board'; again = true; }
+    outer: for (const id of g.ids) for (const q of neighbors(id)) {
+      const hi = G.pieces[q].g; if (hi === gi) continue; const h = G.groups[hi];
+      if (h.rot !== g.rot || Math.abs(h.x - g.x) >= tol || Math.abs(h.y - g.y) >= tol) continue;
+      const wasLocked = h.locked; merge(gi, hi); res = res === 'board' || wasLocked ? 'board' : 'join'; again = true; break outer;
+    }
+  }
+  return res;
+}
+const placed = () => G.groups.reduce((n, g) => n + (!g.dead && g.locked ? g.ids.length : 0), 0);
+const total = () => G.pieces.length;
+function toFront(gi) { G.order = G.order.filter((o) => o !== gi); G.order.push(gi); }
+function rotateGroup(gi, dir) {
+  const g = G.groups[gi]; if (!g || g.dead || g.locked) return;
+  const [wx, wy] = groupCenterWorld(g), [cx, cy] = groupCenterImg(g);
+  g.rot = (g.rot + dir + 4) % 4; const [rx, ry] = rotv(g.rot, cx, cy); g.x = wx - rx; g.y = wy - ry;
+  G.moves++; say(t('rotSay')); afterMove(gi, true);
+}
+
+// ============================================================ início e salvamento
+async function startGame(cfg, saved) {
+  let im;
+  try {
+    if (cfg.art >= 0) {
+      if (!IMGS[cfg.art]) { const m = await fetchMeta([cfg.art]), mi = m[cfg.art]; if (!mi || !mi.ok) throw new Error('indisponível'); IMGS[cfg.art] = await loadImg(mi.url, true); }
+      im = IMGS[cfg.art];
+    } else im = await loadImg(cfg.own);
+  } catch (e) { toast(t(cfg.art >= 0 ? 'netFail' : 'ownFail')); return false; }
+  img = im;
+  const gr = saved ? { c: saved.cols, r: saved.rows } : gridFor(cfg.n, im.naturalWidth / im.naturalHeight);
+  G = { art: cfg.art, own: cfg.art < 0 ? cfg.own : null, n: cfg.n, cols: gr.c, rows: gr.r, shape: cfg.shape === 'square' ? 'square' : 'classic', rot: !!cfg.rot, seed: cfg.seed >>> 0, time: 0, moves: 0, hints: 0, done: false, shuffles: 0 };
+  buildPieces();
+  const N = G.pieces.length;
+  if (saved) {
+    Object.assign(G, { time: saved.time || 0, moves: saved.moves || 0, hints: saved.hints || 0, done: !!saved.done, shuffles: saved.shuffles || 0, area: saved.area });
+    G.groups = saved.groups.map((a) => (a ? { x: a[0], y: a[1], rot: a[2] & 3, locked: !!a[3], ids: [] } : { dead: true, ids: [] }));
+    saved.pg.forEach((gi, i) => { G.pieces[i].g = gi; G.groups[gi].ids.push(i); });
+    G.groups.forEach((g) => { if (!g.ids.length) g.dead = true; });
+    G.order = saved.order.filter((gi) => G.groups[gi] && !G.groups[gi].dead);
+    G.groups.forEach((g, gi) => { if (!g.dead && !G.order.includes(gi)) G.order.push(gi); });
+  } else {
+    G.groups = G.pieces.map((p, i) => ({ x: 0, y: 0, rot: 0, locked: false, ids: [i] }));
+    G.order = G.pieces.map((p, i) => i);
+    if (G.rot) { const rr = rng32(G.seed ^ 0xA5A5A5A5); for (const g of G.groups) g.rot = Math.floor(rr() * 4); }
+    G.land = cw >= ch; makeArea(N); arrange('scatter');
+  }
+  if (saved) { G.land = saved.land; relayout(); }
+  sel = -1; hintUntil = 0; winGlow = 0; setPeek(false, true);
+  $('btnRot').hidden = !G.rot;
+  fit(); updStatus(); lastTick = performance.now();
+  if (!saved) saveGame();
+  dirty = true;
+  return true;
+}
+function saveGame() {
+  if (!G) return true;
+  const o = { v: 1, art: G.art, aid: G.art >= 0 ? ARTS[G.art].id : null, own: G.own, n: G.n, cols: G.cols, rows: G.rows, shape: G.shape, rot: G.rot, seed: G.seed, area: G.area, shuffles: G.shuffles, land: G.land, time: Math.round(G.time), moves: G.moves, hints: G.hints, done: G.done,
+    groups: G.groups.map((g) => (g.dead ? 0 : [Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10, g.rot, g.locked ? 1 : 0])), pg: G.pieces.map((p) => p.g), order: G.order };
+  const ok = store.set('jogo', o);
+  if (!ok && !saveWarned) { saveWarned = true; toast(t('saveFail')); }
+  return ok;
+}
+let saveWarned = false, saveT = 0;
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveGame, 400); }
+function validSave(o) {
+  if (o && o.art >= 0 && typeof o.aid === 'string') o.art = ARTS.findIndex((a) => a.id === o.aid);
+  return o && o.v === 1 && Number.isInteger(o.cols) && Number.isInteger(o.rows) && o.cols >= 2 && o.rows >= 2 && o.cols * o.rows <= 600 && Array.isArray(o.pg) && o.pg.length === o.cols * o.rows && Array.isArray(o.groups) && Array.isArray(o.order) && o.area &&
+    o.pg.every((g) => Number.isInteger(g) && g >= 0 && g < o.groups.length && Array.isArray(o.groups[g])) && (o.art >= 0 ? o.art < ARTS.length : typeof o.own === 'string' && o.own.startsWith('data:image/'));
+}
+
+// ============================================================ vista
+function resize() {
+  const st = $('stage'); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cw = st.clientWidth; ch = st.clientHeight; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  if (G) { relayout(); fit(); } dirty = true;
+}
+// a mesa foi feita para tela deitada ou em pé; se a tela mudou de formato, refaz a mesa e arruma as peças soltas
+function relayout() {
+  if (!G || !cw || !ch) return;
+  const land = cw >= ch; if (G.land === land) return;
+  G.land = land; makeArea(total());
+  if (!G.done) { arrange('keep'); for (const g of G.groups) if (!g.dead && !g.locked && g.ids.length > 1) clampGroup(g); }
+  saveSoon();
+}
+function fit() {
+  if (!G) return;
+  let x0 = G.area.x, y0 = G.area.y, x1 = G.area.x + G.area.w, y1 = G.area.y + G.area.h;
+  if (G.done) { x0 = -G.U * 0.4; y0 = -G.U * 0.4; x1 = G.W + G.U * 0.4; y1 = G.H + G.U * 0.4; }
+  else for (const g of G.groups) if (!g.dead) { const [cx, cy] = groupCenterWorld(g); x0 = Math.min(x0, cx - G.pw); y0 = Math.min(y0, cy - G.ph); x1 = Math.max(x1, cx + G.pw); y1 = Math.max(y1, cy + G.ph); }
+  const pad = 8, s = Math.min((cw - pad * 2) / (x1 - x0), (ch - pad * 2 - 46) / (y1 - y0));
+  view.s = fitS = Math.max(0.02, s); view.ox = (cw - (x1 - x0) * s) / 2 - x0 * s; view.oy = Math.max(pad, (ch - 46 - (y1 - y0) * s) / 2) - y0 * s;
+  dirty = true;
+}
+function zoomAt(px, py, f) { const ns = clamp(view.s * f, fitS * 0.6, fitS * 8), wx = (px - view.ox) / view.s, wy = (py - view.oy) / view.s; view.s = ns; view.ox = px - wx * ns; view.oy = py - wy * ns; dirty = true; }
+const toWorld = (px, py) => [(px - view.ox) / view.s, (py - view.oy) / view.s];
+function ensureVisible(g) {
+  const [wx, wy] = groupCenterWorld(g), sx = wx * view.s + view.ox, sy = wy * view.s + view.oy, mg = 40;
+  if (sx < mg || sx > cw - mg || sy < mg || sy > ch - 60) { view.ox += cw / 2 - sx; view.oy += ch / 2 - sy; dirty = true; }
+}
+
+// ============================================================ desenho
+function draw() {
+  dirty = false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = COL.stage; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!G || !img) return;
+  ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.ox, dpr * view.oy);
+  const px = 1 / view.s;
+  ctx.fillStyle = COL.board; ctx.fillRect(0, 0, G.W, G.H);
+  if (peek) { ctx.globalAlpha = 0.3; ctx.drawImage(img, 0, 0); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = COL['board-line']; ctx.lineWidth = 2 * px; ctx.setLineDash([7 * px, 5 * px]); ctx.strokeRect(0, 0, G.W, G.H); ctx.setLineDash([]);
+  const many = G.pieces.length > 100;
+  const draws = G.order.filter((gi) => G.groups[gi].locked).concat(G.order.filter((gi) => !G.groups[gi].locked));
+  for (const gi of draws) {
+    const g = G.groups[gi], lifted = drag && drag.gi === gi && drag.moved;
+    ctx.save(); ctx.translate(g.x, g.y); if (g.rot) ctx.rotate(g.rot * Math.PI / 2);
+    if (lifted) { ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetX = 3 * dpr; ctx.shadowOffsetY = 5 * dpr; }
+    else if (!g.locked && !many) { ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 3 * dpr; ctx.shadowOffsetX = 1 * dpr; ctx.shadowOffsetY = 1.5 * dpr; }
+    for (const id of g.ids) { const p = G.pieces[id]; ctx.drawImage(p.cv, p.c * G.pw - G.m, p.r * G.ph - G.m); }
+    ctx.restore();
+  }
+  const now = performance.now();
+  if (sel >= 0 && G.groups[sel] && !G.groups[sel].dead) {
+    const g = G.groups[sel];
+    if (showSel) { ctx.save(); ctx.translate(g.x, g.y); if (g.rot) ctx.rotate(g.rot * Math.PI / 2); ctx.strokeStyle = COL.sel; ctx.lineWidth = 3 * px; for (const id of g.ids) ctx.stroke(G.pieces[id].path); ctx.restore(); }
+    if (now < hintUntil) { ctx.save(); ctx.strokeStyle = COL.hint; ctx.lineWidth = 3.5 * px; ctx.setLineDash([8 * px, 6 * px]); ctx.lineDashOffset = (now / 40) % 28 * px; for (const id of g.ids) ctx.stroke(G.pieces[id].path); ctx.restore(); dirty = true; }
+  }
+  if (G.done && now < winGlow) { ctx.strokeStyle = COL.gold; ctx.lineWidth = (4 + 3 * Math.sin(now / 120)) * px; ctx.strokeRect(0, 0, G.W, G.H); dirty = true; }
+  else if (G.done) { ctx.strokeStyle = COL.gold; ctx.lineWidth = 4 * px; ctx.strokeRect(0, 0, G.W, G.H); }
+}
+function loop() { if (dirty) draw(); requestAnimationFrame(loop); }
+
+// ============================================================ toque, mouse e teclado
+function hit(wx, wy) {
+  for (let i = G.order.length - 1; i >= 0; i--) {
+    const gi = G.order[i], g = G.groups[gi]; if (g.locked) continue;
+    const [ix, iy] = rotv((4 - g.rot) % 4, wx - g.x, wy - g.y);
+    for (const id of g.ids) if (hctx.isPointInPath(G.pieces[id].path, ix, iy)) return { gi, id };
+  }
+  return null;
+}
+function hitLocked(wx, wy) { for (const g of G.groups) if (!g.dead && g.locked) for (const id of g.ids) if (hctx.isPointInPath(G.pieces[id].path, wx, wy)) return true; return false; }
+const ptrs = new Map(); let drag = null, pan = null, pinch = null, lastTap = { t: 0, gi: -1 }, kbGi = -1;
+function localXY(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cv.addEventListener('pointerdown', (e) => {
+  if (!G) return;
+  cv.focus({ preventScroll: true }); showSel = false;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
+  const [px, py] = localXY(e); ptrs.set(e.pointerId, [px, py]);
+  if (ptrs.size === 2) {
+    if (drag) endDrag(true); pan = null;
+    const [a, b] = [...ptrs.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s: view.s, w: toWorld(mx, my) }; return;
+  }
+  if (ptrs.size > 2) return;
+  const [wx, wy] = toWorld(px, py), h = G.done ? null : hit(wx, wy);
+  if (h) { const g = G.groups[h.gi]; drag = { gi: h.gi, id: e.pointerId, dx: wx - g.x, dy: wy - g.y, sx: px, sy: py, moved: false }; toFront(h.gi); sel = h.gi; cv.classList.add('dragging'); }
+  else { pan = { id: e.pointerId, x: px, y: py, sx: px, sy: py, wx, wy }; }
+  dirty = true;
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const [px, py] = localXY(e); ptrs.set(e.pointerId, [px, py]);
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    view.s = clamp(pinch.s * d / pinch.d, fitS * 0.6, fitS * 8); view.ox = mx - pinch.w[0] * view.s; view.oy = my - pinch.w[1] * view.s; dirty = true; return;
+  }
+  if (drag && e.pointerId === drag.id) {
+    const [wx, wy] = toWorld(px, py), g = G.groups[drag.gi]; g.x = wx - drag.dx; g.y = wy - drag.dy;
+    if (!drag.moved && Math.hypot(px - drag.sx, py - drag.sy) > 4) drag.moved = true;
+    dirty = true;
+  } else if (pan && e.pointerId === pan.id) { view.ox += px - pan.x; view.oy += py - pan.y; pan.x = px; pan.y = py; dirty = true; }
+});
+function ptrEnd(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (pinch && ptrs.size < 2) { pinch = null; pan = null; return; }
+  if (drag && e.pointerId === drag.id) endDrag(e.type === 'pointercancel');
+  if (pan && e.pointerId === pan.id) {
+    const [px, py] = localXY(e);
+    if (Math.hypot(px - pan.sx, py - pan.sy) < 5 && G && !G.done && hitLocked(pan.wx, pan.wy)) say(t('lockedSay'));
+    pan = null;
+  }
+}
+cv.addEventListener('pointerup', ptrEnd);
+cv.addEventListener('pointercancel', ptrEnd);
+function endDrag(cancelled) {
+  const d = drag; drag = null; cv.classList.remove('dragging'); if (!d) return;
+  if (d.moved) { G.moves++; afterMove(d.gi); return; }
+  if (cancelled) return;
+  const now = performance.now();
+  if (G.rot && lastTap.gi === d.gi && now - lastTap.t < 380) { lastTap = { t: 0, gi: -1 }; rotateGroup(d.gi, 1); }
+  else lastTap = { t: now, gi: d.gi };
+  dirty = true;
+}
+function afterMove(gi, noClamp) {
+  const g = G.groups[gi]; if (!noClamp) clampGroup(g);
+  const res = snap(gi);
+  if (res === 'board') say(t('placedSay', { n: placed(), t: total() }));
+  else if (res === 'join') say(t('joinedSay', { n: g.ids.length }));
+  if (g.locked && sel === gi) sel = -1;
+  updStatus(); dirty = true;
+  if (placed() === total()) finish(); else saveSoon();
+}
+cv.addEventListener('wheel', (e) => { if (!G) return; e.preventDefault(); const [px, py] = localXY(e); zoomAt(px, py, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+cv.addEventListener('blur', () => { showSel = false; dirty = true; });
+function looseList() {
+  return G.groups.map((g, gi) => gi).filter((gi) => { const g = G.groups[gi]; return !g.dead && !g.locked; })
+    .sort((a, b) => Math.min(...G.groups[a].ids) - Math.min(...G.groups[b].ids));
+}
+function cycle(d) {
+  const L2 = looseList(); if (!L2.length) { say(t('noLoose')); return; }
+  let i = L2.indexOf(sel); i = i < 0 ? (d > 0 ? 0 : L2.length - 1) : (i + d + L2.length) % L2.length;
+  sel = L2[i]; kbGi = -1; toFront(sel); showSel = true;
+  const g = G.groups[sel], p = G.pieces[g.ids[0]];
+  let x = g.ids.length > 1 ? t('selGroup', { n: g.ids.length }) : p.corner ? t('selCorner') : p.edge ? t('selEdge') : '';
+  if (g.rot) x += t('selRot');
+  say(t('selSay', { i: i + 1, n: L2.length, x }));
+  ensureVisible(g); dirty = true;
+}
+function keyMove(dx, dy) {
+  if (sel < 0 || !G.groups[sel] || G.groups[sel].dead || G.groups[sel].locked) { cycle(1); return; }
+  const g = G.groups[sel]; g.x += dx; g.y += dy;
+  if (kbGi !== sel) { G.moves++; kbGi = sel; }
+  const gi = sel; afterMove(gi); if (!G.groups[gi].locked) ensureVisible(G.groups[gi]);
+}
+function hint() {
+  if (!G || G.done) return;
+  if (sel < 0 || !G.groups[sel] || G.groups[sel].dead || G.groups[sel].locked) { say(t('pickFirst')); return; }
+  const g = G.groups[sel], first = G.pieces[Math.min(...g.ids)];
+  G.hints++; hintUntil = performance.now() + 2000; dirty = true;
+  say(t('hintSay', { r: first.r + 1, c: first.c + 1 }) + (g.rot ? t('hintRot') : ''));
+  saveSoon();
+}
+cv.addEventListener('keydown', (e) => {
+  if (!G || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key, step = (e.shiftKey ? 1 : 0.25) * G.U;
+  if (k === '+' || k === '=') zoomAt(cw / 2, ch / 2, 1.25);
+  else if (k === '-' || k === '_') zoomAt(cw / 2, ch / 2, 0.8);
+  else if (k === '0') fit();
+  else if (k === 'e' || k === 'E') setPeek(!peek);
+  else if (G.done) return;
+  else if (k === 'n' || k === 'N' || k === ']') cycle(1);
+  else if (k === 'p' || k === 'P' || k === '[') cycle(-1);
+  else if (k === 'ArrowLeft') keyMove(-step, 0);
+  else if (k === 'ArrowRight') keyMove(step, 0);
+  else if (k === 'ArrowUp') keyMove(0, -step);
+  else if (k === 'ArrowDown') keyMove(0, step);
+  else if ((k === 'r' || k === 'R') && G.rot) { if (sel >= 0 && !G.groups[sel].dead && !G.groups[sel].locked) { kbGi = -1; rotateGroup(sel, e.shiftKey ? -1 : 1); } else say(t('pickFirst')); }
+  else if (k === 'h' || k === 'H') hint();
+  else return;
+  e.preventDefault(); showSel = true; dirty = true;
+});
+
+// ============================================================ fim de jogo
+function finish() {
+  if (G.done) return;
+  G.done = true; sel = -1; winGlow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : performance.now() + 1800;
+  const key = (G.art >= 0 ? ARTS[G.art].id : 'own') + '|' + total() + '|' + G.shape + '|' + (G.rot ? 1 : 0);
+  const rec = store.get('recordes') || {}, prev = rec[key], isRec = !(prev > 0) || G.time < prev;
+  if (isRec) { rec[key] = Math.round(G.time); store.set('recordes', rec); }
+  saveGame(); updStatus(); fit(); dirty = true;
+  say(t('winSay', { t: fmtTime(G.time), m: G.moves }));
+  setTimeout(() => showWin(isRec, isRec ? G.time : prev), winGlow ? 1400 : 300);
+}
+function showWin(isRec, best) {
+  $('winArt').textContent = artTitle(G) + (G.art >= 0 ? ' — ' + byOf(ARTS[G.art]) : '');
+  const dl = $('winStats'); dl.textContent = '';
+  for (const [a, b] of [[t('winTime'), fmtTime(G.time)], [t('winMoves'), G.moves], [t('winHints'), G.hints], [t('winPieces'), total() + ' (' + G.cols + ' × ' + G.rows + ')'], [t('winSeed'), G.seed]]) {
+    const dt = document.createElement('dt'); dt.textContent = a; const dd = document.createElement('dd'); dd.textContent = String(b); dl.append(dt, dd);
+  }
+  $('winRec').textContent = isRec ? '🏆 ' + t('winRec') : t('winBest', { t: fmtTime(best) });
+  openDlg('dlgWin');
+}
+
+// ============================================================ painel e botões
+let toastT = 0;
+function toast(msg) { $('toast').textContent = msg; $('live').textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, 2800); }
+const say = toast;
+function updStatus() {
+  if (!G) { $('stArt').textContent = ''; $('stDone').textContent = ''; $('stMoves').textContent = ''; return; }
+  $('stArt').textContent = artTitle(G) + (G.art >= 0 ? ' — ' + V(ARTS[G.art].artist) : '');
+  $('stDone').textContent = t('doneN', { n: placed(), t: total() });
+  $('stMoves').textContent = t('movesN', { n: G.moves });
+  $('stTime').textContent = fmtTime(G.time);
+  cv.setAttribute('aria-label', t('cvLabel', { a: artTitle(G), n: placed(), t: total() }));
+}
+function setPeek(on, quiet) { peek = !!on; $('btnPeek').setAttribute('aria-pressed', String(peek)); if (!quiet) say(t(peek ? 'peekOn' : 'peekOff')); dirty = true; }
+let lastTick = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = now - lastTick; lastTick = now;
+  if (!G || G.done || document.hidden || document.querySelector('dialog[open]')) return;
+  G.time += Math.min(dt, 2000); $('stTime').textContent = fmtTime(G.time);
+  if (Math.floor(G.time / 10000) !== Math.floor((G.time - dt) / 10000)) saveSoon();
+}, 500);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); else lastTick = performance.now(); });
+window.addEventListener('pagehide', () => saveGame());
+
+function openDlg(id) { const d = $(id); if (!d.open) d.showModal(); }
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) d.close(); });
+$('btnHelp').addEventListener('click', () => openDlg('dlgHelp'));
+$('btnCredits').addEventListener('click', () => { if (!DRAW.length) newDraw(); buildCredits(); openDlg('dlgCredits'); fetchMeta(credShown()).then(() => { if ($('dlgCredits').open) buildCredits(); }).catch(() => {}); });
+$('btnPeek').addEventListener('click', () => { if (G) setPeek(!peek); });
+$('btnSort').addEventListener('click', () => { if (!G || G.done) return; arrange('edges'); G.moves++; updStatus(); saveSoon(); dirty = true; say(t('sortedSay')); });
+$('btnScatter').addEventListener('click', () => { if (!G || G.done) return; arrange('scatter'); G.moves++; updStatus(); saveSoon(); dirty = true; say(t('scatteredSay')); });
+$('btnHint').addEventListener('click', () => { if (G && sel < 0) { say(t('pickFirst')); return; } hint(); });
+$('btnRot').addEventListener('click', () => { if (!G || G.done) return; if (sel >= 0 && !G.groups[sel].dead && !G.groups[sel].locked) rotateGroup(sel, 1); else say(t('pickFirst')); });
+$('btnZoomIn').addEventListener('click', () => zoomAt(cw / 2, ch / 2, 1.25));
+$('btnZoomOut').addEventListener('click', () => zoomAt(cw / 2, ch / 2, 0.8));
+$('btnFit').addEventListener('click', fit);
+$('btnTheme').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveCfg(); });
+$('langSel').addEventListener('change', (e) => setLang(e.target.value, true));
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (LANGS.includes(h) && h !== lang) setLang(h, false); });
+$('winClose').addEventListener('click', () => $('dlgWin').close());
+$('winNew').addEventListener('click', () => { $('dlgWin').close(); openNew(); });
+$('btnNew').addEventListener('click', openNew);
+
+// ---------------- novo jogo
+let ownData = null;
+function buildGallery(checked) {
+  const gal = $('gal'); gal.textContent = '';
+  const add = (val, src, title, sub, off) => {
+    const lb = document.createElement('label'); lb.className = 'art';
+    const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'art'; inp.value = String(val); inp.disabled = !!off; if (!off && String(val) === String(checked)) inp.checked = true;
+    let im;
+    if (src) { im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; if (val >= 0) { im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; } im.src = src; }
+    else { im = document.createElement('span'); im.className = 'ph'; im.setAttribute('aria-hidden', 'true'); im.textContent = '🖼️'; }
+    const at = document.createElement('span'); at.className = 'at'; const b = document.createElement('b'); b.textContent = title; at.append(b, document.createTextNode(sub));
+    lb.append(inp, im, at); gal.appendChild(lb);
+  };
+  for (const i of DRAW) { const a = ARTS[i], mi = META[i]; add(i, mi && mi.thumb ? mi.thumb : '', L(a.title), byOf(a) + (mi && !mi.ok ? ' — ' + t('licOff') : ''), !mi || !mi.ok); }
+  if (ownData) add(-1, ownData, t('ownTitle'), t('ownSub'));
+  if (!gal.querySelector('input:checked')) { const f = gal.querySelector('input:not(:disabled)'); if (f) f.checked = true; }
+}
+function openNew() {
+  const c = store.get('config') || {};
+  newDraw(); buildGallery(null);
+  $('selN').value = String([12, 24, 48, 96, 150].includes(G ? G.n : c.n) ? (G ? G.n : c.n) : 24);
+  $('selShape').value = (G ? G.shape : c.shape) === 'square' ? 'square' : 'classic';
+  $('chkRot').checked = !!(G ? G.rot : c.rot);
+  $('seedIn').value = ''; $('ownMsg').textContent = '';
+  $('newCancel').hidden = !G;
+  openDlg('dlgNew');
+  const ck = $('gal').querySelector('input:checked'); if (ck) ck.focus(); else $('fileIn').focus();
+  loadGallery();
+}
+// busca o catálogo no Commons e refaz a galeria; sem conexão, mostra o aviso e o botão Tentar de novo
+function loadGallery() {
+  const msg = $('netMsg'), want = DRAW.slice();
+  if (DRAW.every((i) => i in META)) { msg.textContent = ''; return; }
+  msg.textContent = t('netLoading');
+  fetchMeta(DRAW).then(() => {
+    if (String(want) !== String(DRAW)) return;
+    msg.textContent = '';
+    const ck = $('gal').querySelector('input:checked');
+    buildGallery(ck ? ck.value : null);
+    const ae = document.activeElement;
+    if ($('dlgNew').open && (!ae || ae === document.body || !ae.isConnected)) { const c2 = $('gal').querySelector('input:checked'); if (c2) c2.focus(); }
+  }).catch(() => {
+    if (String(want) !== String(DRAW)) return;
+    msg.textContent = t('netFail') + ' ';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'netRetry'; b.textContent = t('retry');
+    b.addEventListener('click', () => loadGallery()); msg.appendChild(b);
+  });
+}
+$('drawBtn').addEventListener('click', () => {
+  const own = $('gal').querySelector('input:checked'); newDraw(); buildGallery(own && own.value === '-1' ? -1 : null); loadGallery();
+  say(t('drawSay', { a: DRAW.map((i) => L(ARTS[i].title)).join('; ') }));
+});
+$('dlgNew').addEventListener('cancel', (e) => { if (!G) e.preventDefault(); });
+$('newCancel').addEventListener('click', () => $('dlgNew').close());
+$('fileIn').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const im = await loadImg(url), s = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.max(40, Math.round(im.naturalWidth * s)); c.height = Math.max(40, Math.round(im.naturalHeight * s));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    ownData = c.toDataURL('image/jpeg', 0.85); buildGallery(-1); $('ownMsg').textContent = t('ownLoaded');
+  } catch (err) { $('ownMsg').textContent = t('ownFail'); }
+  finally { URL.revokeObjectURL(url); }
+});
+$('newGo').addEventListener('click', async () => {
+  const ck = $('gal').querySelector('input:checked'); if (!ck) { toast(t('netFail')); return; } const art = Number(ck.value);
+  const raw = $('seedIn').value.trim(), seed = /^\d{1,9}$/.test(raw) ? Number(raw) : Math.floor(Math.random() * 1e9);
+  const cfg = { art, own: art < 0 ? ownData : null, n: Number($('selN').value), shape: $('selShape').value, rot: $('chkRot').checked, seed };
+  $('newGo').disabled = true; say(t('loading'));
+  const ok = await startGame(cfg);
+  $('newGo').disabled = false;
+  if (ok) { $('dlgNew').close(); saveCfg({ n: cfg.n, shape: cfg.shape, rot: cfg.rot }); cv.focus({ preventScroll: true }); toast(t('cvLabel', { a: artTitle(G), n: 0, t: total() })); }
+});
+
+// ---------------- créditos
+function link(txt, href) { const a = document.createElement('a'); a.href = href; a.textContent = txt; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
+function credItem(i, thumb) {
+  const a = ARTS[i], mi = META[i], li = document.createElement('li');
+  const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = L(a.title);
+  d.append(b, document.createTextNode(' — ' + byOf(a) + (a.kind ? ', ' + L(a.kind) : '') + '.'), document.createElement('br'));
+  if (a.place) d.append(document.createTextNode(L(a.place) + '. '));
+  d.append(document.createTextNode((mi && mi.lic ? t('credLicLive', { l: mi.lic }) : t('credLicLib')) + '. '), link(t('credFile'), a.file));
+  if (a.museum) d.append(document.createTextNode(' · '), link(t('credMuseum'), a.museum));
+  if (a.wd) d.append(document.createTextNode(' · '), link(t('credWd'), a.wd));
+  if (a.via) d.append(document.createElement('br'), document.createTextNode(t('imgVia')));
+  if (a.note) { const n = document.createElement('span'); n.className = 'muted'; n.textContent = ' ' + t(a.note); d.append(document.createElement('br'), n); }
+  if (thumb) {
+    let im; if (mi && mi.thumb) { im = document.createElement('img'); im.alt = ''; im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; im.src = mi.thumb; } else im = document.createElement('span');
+    li.append(im);
+  } else li.className = 'lib';
+  li.append(d); return li;
+}
+function credShown() { const l = DRAW.slice(); if (G && G.art >= 0 && !l.includes(G.art)) l.unshift(G.art); return l; }
+function buildCredits() {
+  const ul = $('credList'); ul.textContent = '';
+  for (const i of credShown()) ul.appendChild(credItem(i, true));
+  $('libSum').textContent = t('libAll', { n: ARTS.length });
+  if ($('libBox').open) buildLib(); else $('libList').textContent = '';
+  $('credWhy').textContent = t('credWhy');
+  const ol = $('credSrc'); ol.textContent = '';
+  for (const [txt, links] of SOURCES) {
+    const li = document.createElement('li'); li.append(document.createTextNode(L(txt) + (links.length ? ': ' : '.')));
+    links.forEach(([lt, href], i) => { if (i) li.append(document.createTextNode(', ')); li.append(link(lt, href)); });
+    ol.appendChild(li);
+  }
+}
+
+function buildLib() { const ol = $('libList'); ol.textContent = ''; ARTS.forEach((a, i) => ol.appendChild(credItem(i, false))); }
+$('libBox').addEventListener('toggle', () => { if ($('libBox').open && !$('libList').childElementCount) buildLib(); });
+
+// ---------------- idioma e tema
+function applyTheme() { document.documentElement.dataset.theme = theme; const b = $('btnTheme'); b.querySelector('.ic').textContent = theme === 'dark' ? '☀️' : '🌙'; b.setAttribute('aria-label', t(theme === 'dark' ? 'themeLight' : 'themeDark')); b.title = b.getAttribute('aria-label'); readColors(); }
+function applyLang() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  document.title = t('title') + ' · Giovani Perotto Mesquita';
+  $('helpBody').innerHTML = t('helpHtml');
+  $('seedIn').placeholder = t('seedPh');
+  $('langSel').value = lang; $('langSel').setAttribute('aria-label', t('langLabel'));
+  for (const [id, k] of [['btnNew', 'newGame'], ['btnPeek', 'peek'], ['btnSort', 'sortEdges'], ['btnScatter', 'scatter'], ['btnCredits', 'credits'], ['btnHelp', 'help'], ['btnRot', 'rotate'], ['btnHint', 'hint'], ['btnZoomIn', 'zoomIn'], ['btnZoomOut', 'zoomOut'], ['btnFit', 'fit']]) { $(id).setAttribute('aria-label', t(k)); $(id).title = t(k); }
+  $('back').href = 'projects.html' + (lang === 'pt' ? '' : '#' + lang);
+  applyTheme(); updStatus();
+  $('drawInfo').textContent = t('drawInfo', { n: ARTS.length });
+  if ($('dlgNew').open) { const ck = $('gal').querySelector('input:checked'); buildGallery(ck ? ck.value : null); }
+  if ($('dlgCredits').open) buildCredits();
+}
+function setLang(l, push) {
+  lang = LANGS.includes(l) ? l : 'pt'; saveCfg();
+  if (push) history.replaceState(null, '', lang === 'pt' ? location.pathname + location.search : '#' + lang);
+  applyLang();
+}
+function saveCfg(extra) { const c = Object.assign(store.get('config') || {}, { theme, lang }, extra || {}); store.set('config', c); }
+
+// ============================================================ início
+const cfg0 = store.get('config') || {};
+theme = cfg0.theme === 'dark' || cfg0.theme === 'light' ? cfg0.theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const h0 = location.hash.slice(1);
+let l0 = LANGS.includes(h0) ? h0 : LANGS.includes(cfg0.lang) ? cfg0.lang : null;
+if (!l0) { const nl = (navigator.language || 'pt').slice(0, 2).toLowerCase(); l0 = LANGS.includes(nl) ? nl : 'pt'; }
+lang = l0;
+applyLang();
+new ResizeObserver(() => resize()).observe($('stage'));
+resize();
+requestAnimationFrame(loop);
+(async () => {
+  const sv = store.get('jogo');
+  if (validSave(sv)) {
+    const ok = await startGame({ art: sv.art, own: sv.own, n: sv.n, shape: sv.shape, rot: sv.rot, seed: sv.seed }, sv);
+    if (ok) { toast(t('resumed')); return; }
+  }
+  openNew();
+})();
+
+window.__qc = {
+  I18N, ARTS, LANGS, META, fetchMeta, get DRAW() { return DRAW; }, set forceDraw(v) { forceDraw = v; }, get G() { return G; }, get view() { return view; }, get sel() { return sel; }, start: startGame, placed: () => placed(), total: () => total(),
+  // posição na tela (relativa à página) do centro de uma peça e do lugar certo dela no quadro
+  pieceScreen(i) { const p = G.pieces[i], g = G.groups[p.g], [cx, cy] = pieceCenter(p), [rx, ry] = rotv(g.rot, cx, cy), r = cv.getBoundingClientRect(); return [r.left + (g.x + rx) * view.s + view.ox, r.top + (g.y + ry) * view.s + view.oy]; },
+  targetScreen(i) { const [cx, cy] = pieceCenter(G.pieces[i]), r = cv.getBoundingClientRect(); return [r.left + cx * view.s + view.ox, r.top + cy * view.s + view.oy]; },
+  // para testes: deixa só as peças da lista fora do lugar
+  solveExcept(keep) { for (const g of G.groups) if (!g.dead) for (const id of g.ids) if (!keep.includes(id)) { g.x = 0; g.y = 0; g.rot = 0; } for (let gi = 0; gi < G.groups.length; gi++) { const g = G.groups[gi]; if (!g.dead && g.ids.every((id) => !keep.includes(id))) { g.locked = true; snap(gi); } } updStatus(); dirty = true; },
+};
+})();
+</script>
+</body>
+</html>
