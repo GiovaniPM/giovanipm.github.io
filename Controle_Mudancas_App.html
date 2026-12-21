@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
-<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
-<meta charset="UTF-8">
+<!-- saved from url=(0054)https://giovanipm.github.io/Controle_Mudancas_App.html -->
+<html lang="pt-BR"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Mudanças — CAB / GMUD</title>
 <style>
@@ -232,6 +232,10 @@ textarea.pc{width:100%;min-width:260px;min-height:44px;resize:vertical;font:inhe
 textarea.pc:hover{border-color:var(--line)}
 textarea.pc:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(0,103,185,.15)}
 .pprint{display:none}
+textarea.pc.auto{font-style:italic;color:#8a5a00}
+nav button .nb{display:inline-block;margin-left:7px;min-width:18px;padding:0 6px;border-radius:99px;background:#ffb020;color:#00205b;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-style:normal}
+.ins .btn{align-self:center;white-space:nowrap}
+.psum td,.psum th{white-space:nowrap}
 @media print{
   header,.noprint,#modalRoot,#dbRoot,.toast{display:none!important}
   body{background:#fff;font-size:11px}
@@ -259,9 +263,9 @@ textarea.pc:focus{outline:none;border-color:var(--blue);background:#fff;box-shad
   <div class="hbar">
     <div class="brand"><div class="logo">C</div><div><h1 id="title">Controle de Mudanças</h1><small id="subt">CAB / GMUD — registro e acompanhamento</small></div></div>
     <div class="sp"></div>
-    <span class="saved" id="saved"></span>
+    <span class="saved" id="saved">● Alterações não exportadas</span>
     <button class="btn pri" id="bImpX" type="button" title="Ler a planilha de controle (.xlsx). Também é possível arrastar o arquivo para esta página">⬆ Importar Excel</button>
-    <button class="btn pri" id="bExpX" type="button" title="Gerar planilha .xlsx (uma aba por FY)">⬇ Exportar Excel</button>
+    <button class="btn pri" id="bExpX" type="button" title="Exporta no layout da planilha original importada (atualiza somente as células alteradas)">⬇ Exportar Excel</button>
     <button class="btn ghost" id="bExpJson" type="button">Backup JSON</button>
     <button class="btn ghost" id="bImp" type="button">Restaurar JSON</button>
     <button class="btn ghost" id="bDb" type="button" title="Importar/exportar tudo em um banco de dados SQLite (também é possível arrastar um arquivo .db para esta página)">Banco SQLite</button>
@@ -269,18 +273,19 @@ textarea.pc:focus{outline:none;border-color:var(--blue);background:#fff;box-shad
     <input type="file" id="fileX" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide">
     <input type="file" id="file" accept=".json,application/json" class="hide">
     <input type="file" id="fileDb" accept=".db,.sqlite,.sqlite3,.db3,application/vnd.sqlite3,application/x-sqlite3" class="hide">
+    <input type="file" id="filePar" accept=".json,application/json" class="hide">
   </div>
   <nav id="nav">
-    <button data-t="dash" class="on" type="button">Dashboard</button>
-    <button data-t="grid" type="button">Mudanças</button>
-    <button data-t="cab" type="button">Pauta do CAB</button>
-    <button data-t="cal" type="button">Calendário</button>
-    <button data-t="qual" type="button">Qualidade</button>
-    <button data-t="par" type="button">Parâmetros</button>
+    <button data-t="dash" class="" type="button">Dashboard</button>
+    <button data-t="grid" type="button" class="">Mudanças</button>
+    <button data-t="cab" type="button" class="">Pauta do CAB</button>
+    <button data-t="cal" type="button" class="">Calendário</button>
+    <button data-t="qual" type="button" class="">Qualidade</button>
+    <button data-t="par" type="button" class="">Parâmetros</button>
   </nav>
 </header>
 <main>
-  <section id="t-dash"></section>
+  <section id="t-dash" class="hide"></section>
   <section id="t-grid" class="hide"></section>
   <section id="t-cab" class="hide"></section>
   <section id="t-cal" class="hide"></section>
@@ -289,7 +294,7 @@ textarea.pc:focus{outline:none;border-color:var(--blue);background:#fff;box-shad
 </main>
 <div id="modalRoot"></div>
 <div id="dbRoot"></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite">PDF da pauta exportado.</div>
 
 <script>/*!
 
@@ -355,7 +360,9 @@ const FIELDS = [
 ];
 const FMAP = Object.fromEntries(FIELDS.map(f=>[f.k,f]));
 const APR = FIELDS.filter(f=>f.a);
-const REQ_KEYS = ['chg','pr','val','ku','chk','po','pm','cm','smoke','doc','pos'];
+const REQ_KEYS = ['reqRel','chg','pr','val','ku','chk','po','pm','cm','smoke','doc','pos'];
+const PLAB = {smoke:'Smoke Test'};                       /* rótulo curto usado nos Parâmetros e nos apontamentos */
+const plab = k=>PLAB[k] || FMAP[k].h;
 const COR = {verde:'#92D050',vermelho:'#FF0000',amarelo:'#FFFF00',laranja:'#FFC000',rosa:'#F2CFEE',azul:'#83CBEB'};
 const SITS = ['Agendada','Realizada','Comprovada','Sem data'];
 const SIT_COLOR = {Agendada:'#0067b9',Realizada:'#d98a00',Comprovada:'#1f8a4c','Sem data':'#777'};
@@ -379,6 +386,45 @@ function defaultParams(){
   };
 }
 let S = {rows:[],params:defaultParams(),nid:1};
+/* ---------- Parâmetros salvos no próprio navegador (localStorage) ---------- */
+const PKEY = 'cab_parametros_v1', SKEY = 'cab_param_resumo_v1';
+let PSAVED = '', PSNAP = null, PSTORE_OK = true, PSUG = [];
+function normParams(p){
+  const d = defaultParams(), o = d;
+  if(!p || typeof p!=='object') return d;
+  if(Array.isArray(p.ops)){
+    const ops = [];
+    p.ops.forEach(x=>{ x = String(x==null?'':x).trim(); if(x && !ops.some(y=>norm(y)===norm(x))) ops.push(x); });
+    if(ops.length) o.ops = ops;
+  }
+  if(p.req && typeof p.req==='object' && !Array.isArray(p.req)){
+    Object.keys(p.req).forEach(op=>{ if(Array.isArray(p.req[op])) o.req[op] = p.req[op].filter((k,i,a)=>REQ_KEYS.includes(k) && a.indexOf(k)===i); });
+  }
+  if(p.tolDias!==undefined && isFinite(parseInt(p.tolDias,10))) o.tolDias = Math.max(0,Math.min(365,parseInt(p.tolDias,10)));
+  if(p.evalOc!==undefined) o.evalOc = !!p.evalOc;
+  if(p.cores && typeof p.cores==='object') Object.keys(COR).forEach(k=>{ if(typeof p.cores[k]==='string') o.cores[k] = p.cores[k]; });
+  if(Array.isArray(p.alias)) o.alias = p.alias.filter(a=>a && typeof a==='object').map(a=>({de:String(a.de==null?'':a.de),para:String(a.para==null?'':a.para)}));
+  return o;
+}
+function saveParams(){
+  try{ const t = new Date().toISOString(); localStorage.setItem(PKEY,JSON.stringify({v:1,salvo:t,params:S.params})); PSAVED = t; PSTORE_OK = true; }
+  catch(e){ PSTORE_OK = false; }
+}
+function saveSnap(){ try{ localStorage.setItem(SKEY,JSON.stringify(PSNAP)); }catch(e){} }
+function loadParams(){
+  let found = false;
+  try{
+    const raw = localStorage.getItem(PKEY);
+    if(raw){ const d = JSON.parse(raw); S.params = normParams(d && d.params); PSAVED = (d && d.salvo) || ''; found = true; }
+    const sn = localStorage.getItem(SKEY); if(sn) PSNAP = JSON.parse(sn);
+  }catch(e){ PSTORE_OK = false; }
+  return found;
+}
+function snapNow(label){
+  const ops = {}, fys = {};
+  S.rows.forEach(r=>{ const o = r.op || '(sem operação)'; ops[o] = (ops[o]||0)+1; fys[r.fy] = (fys[r.fy]||0)+1; });
+  return {when:new Date().toISOString(),label:label||'',total:S.rows.length,ops,fys};
+}
 let dirty = false;
 const UI = {tab:'dash',F:{},D:{},sort:{k:'ord',d:1},page:0,ps:100,cols:null,calY:null,calM:null,calSel:null,cabSel:null,qCat:'',qOp:'',qFy:'',keep:false};
 
@@ -430,7 +476,7 @@ function compute(){
       req.forEach(k=>{
         if(k==='pos') return;
         const f = FMAP[k], v = String(r[k]||'').trim();
-        if(v==='') out.push({c:'Campos obrigatórios',m:f.h+' não preenchido'});
+        if(v==='') out.push({c:'Campos obrigatórios',m:plab(k)+' não preenchido'});
       });
       APR.forEach(f=>{ if(NEG.test(String(r[f.k]||'').trim())) out.push({c:'Aprovações negativas',m:f.h+' = N'}); });
       if((S.params.req[r.op]||[]).includes('pos') && r._sit==='Realizada'){
@@ -441,6 +487,7 @@ function compute(){
         }
       }
       if(ISO.test(r.cabLocal)&&ISO.test(r.cabGlobal)&&r.cabGlobal<r.cabLocal) out.push({c:'Datas',m:'CAB Global ('+fmtD(r.cabGlobal)+') anterior ao CAB Local ('+fmtD(r.cabLocal)+')'});
+      if(ISO.test(r.deploy)&&ISO.test(r.cabLocal)&&r.deploy<r.cabLocal) out.push({c:'Datas',m:'Deploy ('+fmtD(r.deploy)+') anterior ao CAB Local ('+fmtD(r.cabLocal)+')'});
       if(ISO.test(r.deploy)&&ISO.test(r.cabGlobal)&&r.deploy<r.cabGlobal) out.push({c:'Datas',m:'Deploy ('+fmtD(r.deploy)+') anterior ao CAB Global ('+fmtD(r.cabGlobal)+')'});
       const nk = r.fy+'|'+String(r.num||'').trim();
       if(String(r.num||'').trim() && numCount[nk].length>1) out.push({c:'Duplicidade',m:'Número # '+r.num+' repetido na aba '+r.fy+' (linhas: '+numCount[nk].map(x=>x.ord+1).join(', ')+')'});
@@ -458,6 +505,7 @@ function markDirty(){ dirty = true; const s=$('#saved'); s.textContent='● Alte
 function touch(md){
   compute();
   if(md!==false) markDirty();
+  saveParams();
 }
 
 /* ---------- Datas ---------- */
@@ -570,7 +618,7 @@ async function readWorkbook(buf){
       });
       rows.set(rn,{hidden:row.getAttribute('hidden')==='1',cells});
     });
-    sheets.push({name,rows});
+    sheets.push({name,rows,path});
   }
   return {sheets,styles};
 }
@@ -628,10 +676,10 @@ function extractRecords(sheet,styles){
     const fillOf = k=>{ const cell = map[k]!==undefined ? g(k) : null; return cell ? styles.fill[cell.s] : null; };
     rec.cor = classifyFill(fillOf('num')) || classifyFill(fillOf('cabLocal')) || classifyFill(fillOf('op')) || '';
     rec.oculta = !!row.hidden;
-    rec.fy = sheet.name;
+    rec.fy = sheet.name; rec.srcFy = sheet.name; rec.srcRow = r;
     out.push(rec);
   }
-  return {rows:out,header:hr};
+  return {rows:out,header:hr,map,appCols};
 }
 
 /* =====================================================================
@@ -693,7 +741,285 @@ function stylesXml(){
   x += '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   return x;
 }
+/* =====================================================================
+   Exportação no layout da planilha ORIGINAL
+   O arquivo .xlsx importado é guardado no navegador (IndexedDB). Ao exportar, ele é reaberto e
+   apenas as células que mudaram no app são alteradas: formatação, cores, larguras, filtros, abas,
+   fórmulas e todo o resto permanecem exatamente como no original.
+   ===================================================================== */
+const TPLDB = 'cab_controle_mudancas';
+let TPL = null;   /* {id,name,buf} última planilha importada */
+function idbOpen(){ return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('IndexedDB indisponível')); const q = indexedDB.open(TPLDB,1); q.onupgradeneeded = ()=>q.result.createObjectStore('kv'); q.onsuccess = ()=>res(q.result); q.onerror = ()=>rej(q.error); }); }
+async function kvSet(k,v){ const db = await idbOpen(); return new Promise((res,rej)=>{ const t = db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete = ()=>{ db.close(); res(); }; t.onerror = ()=>{ db.close(); rej(t.error); }; }); }
+async function kvGet(k){ const db = await idbOpen(); return new Promise((res,rej)=>{ const q = db.transaction('kv','readonly').objectStore('kv').get(k); q.onsuccess = ()=>{ db.close(); res(q.result); }; q.onerror = ()=>{ db.close(); rej(q.error); }; }); }
+async function tplStore(name,buf,id){ TPL = {id,name,buf}; try{ await kvSet('tpl',TPL); }catch(e){ /* sem persistência: vale somente nesta sessão */ } }
+async function tplLoad(){ if(TPL) return TPL; try{ const t = await kvGet('tpl'); if(t && t.buf) TPL = t; }catch(e){} return TPL; }
+
+const MAINNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const XMLNS = 'http://www.w3.org/XML/1998/namespace';
+const xParse = x=>{ const d = new DOMParser().parseFromString(x,'application/xml'); if(d.getElementsByTagName('parsererror').length) throw new Error('um XML da planilha original não pôde ser lido'); return d; };
+const doc2el = (d,n)=>d.createElementNS(MAINNS,n);
+const xOut = d=>{ const t = new XMLSerializer().serializeToString(d); return /^<\?xml/.test(t) ? t : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+t; };
+const kids = (el,name)=>Array.from(el.children).filter(n=>n.localName===name);
+const cCol = el=>colIdx(el.getAttribute('r').replace(/\d+/,''));
+
+function makeStyler(stylesXml){
+  const doc = stylesXml ? xParse(stylesXml) : null, cache = new Map(); let touched = false;
+  const get = n=>doc.getElementsByTagNameNS(MAINNS,n)[0];
+  function fillIndex(hex){
+    if(!hex) return 0;
+    const fills = get('fills'), rgb = 'FF'+hex.slice(1).toUpperCase(), list = kids(fills,'fill');
+    for(let i=0;i<list.length;i++){ const pf = kids(list[i],'patternFill')[0]; if(pf && pf.getAttribute('patternType')==='solid'){ const fg = kids(pf,'fgColor')[0]; if(fg && (fg.getAttribute('rgb')||'').toUpperCase()===rgb) return i; } }
+    const f = doc.createElementNS(MAINNS,'fill'), pf = doc.createElementNS(MAINNS,'patternFill'), fg = doc.createElementNS(MAINNS,'fgColor'), bg = doc.createElementNS(MAINNS,'bgColor');
+    pf.setAttribute('patternType','solid'); fg.setAttribute('rgb',rgb); bg.setAttribute('indexed','64'); pf.appendChild(fg); pf.appendChild(bg); f.appendChild(pf); fills.appendChild(f);
+    fills.setAttribute('count',String(list.length+1)); touched = true; return list.length;
+  }
+  return {
+    withFill(s,hex){
+      if(!doc) return s;
+      const key = s+'|'+(hex||''); if(cache.has(key)) return cache.get(key);
+      const cx = get('cellXfs'), xfs = kids(cx,'xf'), src = xfs[s]; let out = s;
+      if(src){
+        const fid = fillIndex(hex);
+        if((+src.getAttribute('fillId')||0)!==fid){
+          const n = src.cloneNode(true); n.setAttribute('fillId',String(fid)); n.setAttribute('applyFill','1');
+          cx.appendChild(n); cx.setAttribute('count',String(xfs.length+1)); out = xfs.length; touched = true;
+        }
+      }
+      cache.set(key,out); return out;
+    },
+    withWrap(s){
+      if(!doc) return s;
+      const key = 'w|'+s; if(cache.has(key)) return cache.get(key);
+      const cx = get('cellXfs'), xfs = kids(cx,'xf'), src = xfs[s]; let out = s;
+      if(src){
+        const al = kids(src,'alignment')[0];
+        if(!al || al.getAttribute('wrapText')!=='1'){
+          const n = src.cloneNode(true); let a = kids(n,'alignment')[0];
+          if(!a){ a = doc.createElementNS(MAINNS,'alignment'); n.insertBefore(a,n.firstChild); }
+          a.setAttribute('wrapText','1'); if(!a.getAttribute('vertical')) a.setAttribute('vertical','top');
+          n.setAttribute('applyAlignment','1'); cx.appendChild(n); cx.setAttribute('count',String(xfs.length+1)); out = xfs.length; touched = true;
+        }
+      }
+      cache.set(key,out); return out;
+    },
+    xml(){ return touched ? xOut(doc) : null; }
+  };
+}
+
+function patchSheet(xml,info,ops,st,styles){
+  const doc = xParse(xml), root = doc.documentElement, sd = kids(root,'sheetData')[0];
+  const rowMap = new Map(); kids(sd,'row').forEach(r=>rowMap.set(+r.getAttribute('r'),r));
+  const mkEl = n=>doc.createElementNS(MAINNS,n);
+  const stat = {upd:0,cells:0,add:0,clr:0,removedF:false,newLast:info.lastRec};
+  let changed = false;
+  const refRow = rowMap.get(info.lastRec);
+  const refStyle = c=>{ if(!refRow) return null; const el = kids(refRow,'c').find(x=>cCol(x)===c); return el && el.getAttribute('s')!=null ? el.getAttribute('s') : null; };
+  const findCell = (row,c)=>kids(row,'c').find(el=>cCol(el)===c) || null;
+  const getCell = (row,c)=>{
+    let el = findCell(row,c); if(el) return el;
+    el = mkEl('c'); el.setAttribute('r',colName(c)+row.getAttribute('r'));
+    const rs = refStyle(c); if(rs!=null) el.setAttribute('s',rs);
+    const before = kids(row,'c').find(o=>cCol(o)>c) || null;
+    row.insertBefore(el,before); return el;
+  };
+  const hasVal = el=>kids(el,'v').length>0 || kids(el,'is').length>0;
+  const isNum = el=>{ const t = el.getAttribute('t'); return !t || t==='n'; };
+  function setVal(el,v){
+    kids(el,'f').forEach(f=>{ el.removeChild(f); stat.removedF = true; });
+    kids(el,'v').forEach(n=>el.removeChild(n)); kids(el,'is').forEach(n=>el.removeChild(n));
+    el.removeAttribute('t'); stat.cells++; changed = true;
+    if(v===''||v==null) return;
+    if(typeof v==='number'){ const n = mkEl('v'); n.textContent = String(v); el.appendChild(n); return; }
+    el.setAttribute('t','inlineStr');
+    const is = mkEl('is'), t = mkEl('t'); t.setAttributeNS(XMLNS,'xml:space','preserve'); t.textContent = String(v); is.appendChild(t); el.appendChild(is);
+  }
+  const DK = new Set(['cabLocal','cabGlobal','deploy','pos']);
+  function valFor(f,val,el){
+    val = String(val==null?'':val); if(val==='') return '';
+    const si = +el.getAttribute('s')||0;
+    if(DK.has(f.k) && ISO.test(val)) return styles.date[si] ? isoSerial(val) : fmtD(val);
+    if(f.k==='num' && /^\d+$/.test(val)) return +val;
+    if(/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(val) && (f.k==='pr' || (hasVal(el) && isNum(el)))) return +val;
+    return val;
+  }
+  function setColWidth(c,w){
+    let cols = kids(root,'cols')[0];
+    if(!cols){ cols = mkEl('cols'); root.insertBefore(cols,sd); }
+    const hit = kids(cols,'col').find(x=>+x.getAttribute('min')<=c && +x.getAttribute('max')>=c);
+    const mk = (mn,mx,src)=>{ const n = src ? src.cloneNode(false) : mkEl('col'); n.setAttribute('min',String(mn)); n.setAttribute('max',String(mx)); return n; };
+    if(hit){
+      const mn = +hit.getAttribute('min'), mx = +hit.getAttribute('max'), parts = [];
+      if(mn<c) parts.push(mk(mn,c-1,hit));
+      const mid = mk(c,c,hit); mid.setAttribute('width',String(w)); mid.setAttribute('customWidth','1'); parts.push(mid);
+      if(mx>c) parts.push(mk(c+1,mx,hit));
+      parts.forEach(p=>cols.insertBefore(p,hit)); cols.removeChild(hit);
+    }else{
+      const n = mk(c,c,null); n.setAttribute('width',String(w)); n.setAttribute('customWidth','1');
+      cols.insertBefore(n,kids(cols,'col').find(x=>+x.getAttribute('min')>c) || null);
+    }
+  }
+  if(info.addPar){
+    const hrow = rowMap.get(info.hdr);
+    let last = 0; if(hrow) kids(hrow,'c').forEach(c=>{ if(hasVal(c) && cCol(c)>last) last = cCol(c); });
+    if(last){
+      const nc = last+1, refC = info.map.desc!==undefined ? info.map.desc : last;
+      for(let rn=info.hdr; rn<=info.lastRec; rn++){
+        const row = rowMap.get(rn); if(!row) continue;
+        let el = findCell(row,nc);
+        if(!el){ el = mkEl('c'); el.setAttribute('r',colName(nc)+rn); row.insertBefore(el,kids(row,'c').find(o=>cCol(o)>nc) || null); }
+        const rc = findCell(row,refC);
+        if(el.getAttribute('s')==null && rc && rc.getAttribute('s')!=null){ const s0 = +rc.getAttribute('s'); el.setAttribute('s',String(rn===info.hdr ? s0 : st.withWrap(s0))); }
+        row.removeAttribute('spans');
+      }
+      setVal(findCell(hrow,nc),'Parecer');
+      info.map.parecer = nc; info.fields = info.fields.concat(FMAP.parecer);
+      setColWidth(nc,FMAP.parecer.w); stat.newCol = nc; changed = true;
+    }
+  }
+  const allCols = info.fields.map(f=>info.map[f.k]).concat(Object.keys(info.appCols).map(Number));
+  const keyCols = ['num','cabLocal','op'].map(k=>info.map[k]).filter(c=>c!==undefined);
+  function applyColor(row,cor){
+    const hex = cor ? COR[cor] : null;
+    const cells = allCols.map(c=>findCell(row,c)).filter(Boolean);
+    const had = cells.filter(el=>styles.fill[+el.getAttribute('s')||0]);
+    const tgt = (!hex || had.length) ? had : cells.filter(el=>keyCols.includes(cCol(el)));
+    tgt.forEach(el=>{ el.setAttribute('s',String(st.withFill(+el.getAttribute('s')||0,hex))); changed = true; });
+  }
+  let nextRow = info.lastRec+1;
+  function takeRow(){
+    for(;;){
+      const n = nextRow++, ex = rowMap.get(n);
+      if(ex){ if(kids(ex,'c').every(c=>!hasVal(c))) return ex; continue; }
+      const el = mkEl('row'); el.setAttribute('r',String(n));
+      if(refRow){
+        Array.from(refRow.attributes).forEach(a=>{ if(!['r','spans','hidden'].includes(a.name)) el.setAttribute(a.name,a.value); });
+        kids(refRow,'c').forEach(c=>{ const x = mkEl('c'); x.setAttribute('r',colName(cCol(c))+n); if(c.getAttribute('s')!=null) x.setAttribute('s',c.getAttribute('s')); el.appendChild(x); });
+      }
+      let before = null; rowMap.forEach((r,k)=>{ if(k>n && (!before || k<+before.getAttribute('r'))) before = r; });
+      sd.insertBefore(el,before); rowMap.set(n,el); return el;
+    }
+  }
+  ops.forEach(op=>{
+    if(op.t==='upd'){
+      const row = rowMap.get(op.row); if(!row) return;
+      const c = op.cur, o = op.orig; let any = false;
+      info.fields.forEach(f=>{
+        if(String(c[f.k]||'')===String(o[f.k]||'')) return;
+        const el = getCell(row,info.map[f.k]); setVal(el,valFor(f,c[f.k],el)); any = true;
+      });
+      Object.keys(info.appCols).forEach(col=>{
+        const a = info.appCols[col], had = (o.apps||[]).includes(a), has = (c.apps||[]).includes(a);
+        if(had!==has){ setVal(getCell(row,+col),has?'X':''); any = true; }
+      });
+      if(!!c.oculta!==!!o.oculta){ if(c.oculta) row.setAttribute('hidden','1'); else row.removeAttribute('hidden'); any = true; changed = true; }
+      if((c.cor||'')!==(o.cor||'')){ applyColor(row,c.cor||''); any = true; }
+      if(any){ row.removeAttribute('spans'); stat.upd++; }
+    }else if(op.t==='clr'){
+      const row = rowMap.get(op.row); if(!row) return;
+      allCols.forEach(col=>{ const el = findCell(row,col); if(el && hasVal(el)) setVal(el,''); });
+      row.removeAttribute('spans'); stat.clr++;
+    }
+  });
+  ops.filter(o=>o.t==='new').forEach(op=>{
+    const c = op.cur, row = takeRow(); changed = true;
+    info.fields.forEach(f=>{ const el = getCell(row,info.map[f.k]); const v = String(c[f.k]||''); if(v!=='') setVal(el,valFor(f,v,el)); });
+    Object.keys(info.appCols).forEach(col=>{ const el = getCell(row,+col); if((c.apps||[]).includes(info.appCols[col])) setVal(el,'X'); });
+    if(c.oculta) row.setAttribute('hidden','1');
+    if(c.cor) applyColor(row,c.cor); else applyColor(row,'');
+    row.removeAttribute('spans'); stat.add++;
+    stat.newLast = Math.max(stat.newLast,+row.getAttribute('r'));
+  });
+  if(!changed) return {xml:null,stat};
+  if(stat.newLast>info.lastRec || stat.newCol){
+    const dim = kids(root,'dimension')[0];
+    if(dim){ const m = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(dim.getAttribute('ref')||''); if(m){ let ec = m[3]||m[1]; if(stat.newCol && colIdx(ec)<stat.newCol) ec = colName(stat.newCol); const er = Math.max(+(m[4]||m[2]),stat.newLast); dim.setAttribute('ref',m[1]+m[2]+':'+ec+er); } }
+    const af = kids(root,'autoFilter')[0];
+    if(af){ const m = /^([A-Z]+\d+):([A-Z]+)(\d+)$/.exec(af.getAttribute('ref')||''); if(m){ let ec = m[2], er = +m[3]; if(er===info.lastRec) er = stat.newLast; if(stat.newCol && colIdx(ec)===stat.newCol-1) ec = colName(stat.newCol); af.setAttribute('ref',m[1]+':'+ec+er); } }
+  }
+  return {xml:xOut(doc),stat};
+}
+
+async function exportFromTemplate(tpl){
+  const wb = await readWorkbook(tpl.buf), zip = await JSZip.loadAsync(tpl.buf);
+  const tinfo = {};
+  wb.sheets.forEach(sh=>{ const r = extractRecords(sh,wb.styles); if(r) tinfo[sh.name] = {r,path:sh.path}; });
+  if(!Object.keys(tinfo).length) throw new Error('a planilha original salva não tem abas com o cabeçalho esperado');
+  const sameTpl = !!S.tplId && S.tplId===tpl.id;
+  const by = new Map(); S.rows.forEach(r=>{ if(!by.has(r.fy)) by.set(r.fy,[]); by.get(r.fy).push(r); });
+  by.forEach((_,fy)=>{ if(!tinfo[fy]) throw new Error('a aba "'+fy+'" não existe na planilha original'); });
+  const st = makeStyler(await zip.file('xl/styles.xml').async('string'));
+  const tot = {upd:0,cells:0,add:0,clr:0,par:0,removedF:false};
+  for(const name of Object.keys(tinfo)){
+    const ti = tinfo[name], orig = ti.r.rows, cur = (by.get(name)||[]).slice().sort((a,b)=>a.ord-b.ord), ops = [], used = new Set();
+    if(sameTpl){
+      const om = new Map(orig.map(o=>[o.srcRow,o]));
+      cur.forEach(c=>{ const o = c.srcFy===name && c.srcRow!=null ? om.get(c.srcRow) : null; if(o){ used.add(o.srcRow); ops.push({t:'upd',row:o.srcRow,cur:c,orig:o}); } else ops.push({t:'new',cur:c}); });
+    }else{
+      if(cur.length!==orig.length) throw new Error('os dados atuais não correspondem à planilha original salva (aba "'+name+'": '+cur.length+' registros no app × '+orig.length+' na planilha). Importe novamente a planilha original');
+      cur.forEach((c,i)=>{ used.add(orig[i].srcRow); ops.push({t:'upd',row:orig[i].srcRow,cur:c,orig:orig[i]}); });
+    }
+    orig.forEach(o=>{ if(!used.has(o.srcRow)) ops.push({t:'clr',row:o.srcRow}); });
+    const info = {map:ti.r.map,appCols:ti.r.appCols,fields:FIELDS.filter(f=>ti.r.map[f.k]!==undefined),lastRec:Math.max(ti.r.header,...orig.map(o=>o.srcRow)),hdr:ti.r.header,addPar:ti.r.map.parecer===undefined && cur.some(c=>String(c.parecer||'').trim()!=='')};
+    const out = patchSheet(await zip.file(ti.path).async('string'),info,ops,st,wb.styles);
+    ['upd','cells','add','clr'].forEach(k=>tot[k]+=out.stat[k]); if(out.stat.newCol) tot.par++; tot.removedF = tot.removedF || out.stat.removedF;
+    if(!out.xml) continue;
+    zip.file(ti.path,out.xml);
+    if(out.stat.newLast>info.lastRec || out.stat.newCol){   /* estende tabelas do Excel que terminavam na última linha de dados */
+      const dir = ti.path.replace(/[^\/]+$/,''), file = ti.path.slice(dir.length), rp = dir+'_rels/'+file+'.rels', rf = zip.file(rp);
+      if(rf){
+        for(const rel of Array.from(xParse(await rf.async('string')).getElementsByTagName('Relationship'))){
+          if(!/\/table$/.test(rel.getAttribute('Type')||'')) continue;
+          let tp = rel.getAttribute('Target')||''; tp = tp.charAt(0)==='/' ? tp.slice(1) : (dir+tp).split('/').reduce((a,p)=>{ if(p==='..') a.pop(); else if(p&&p!=='.') a.push(p); return a; },[]).join('/');
+          const tf = zip.file(tp); if(!tf) continue;
+          const td = xParse(await tf.async('string')), te = td.documentElement; let ch = false;
+          let addTc = false;
+          const fix = (el,isTable)=>{
+            if(!el) return; const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(el.getAttribute('ref')||''); if(!m) return;
+            let ec = m[3], er = +m[4], c2 = false;
+            if(er===info.lastRec && out.stat.newLast>info.lastRec){ er = out.stat.newLast; c2 = true; }
+            if(out.stat.newCol && colIdx(ec)===out.stat.newCol-1){ ec = colName(out.stat.newCol); c2 = true; if(isTable) addTc = true; }
+            if(c2){ el.setAttribute('ref',m[1]+m[2]+':'+ec+er); ch = true; }
+          };
+          fix(te,true); fix(kids(te,'autoFilter')[0],false);
+          if(addTc){
+            const tc = kids(te,'tableColumns')[0];
+            if(tc){ const ids = kids(tc,'tableColumn').map(x=>+x.getAttribute('id')||0), n = doc2el(td,'tableColumn'); n.setAttribute('id',String(Math.max(0,...ids)+1)); n.setAttribute('name','Parecer'); tc.appendChild(n); tc.setAttribute('count',String(ids.length+1)); }
+          }
+          if(ch) zip.file(tp,xOut(td));
+        }
+      }
+    }
+  }
+  const sx = st.xml(); if(sx) zip.file('xl/styles.xml',sx);
+  if(tot.removedF && zip.file('xl/calcChain.xml')){        /* fórmula substituída por valor: remove o índice de cálculo para o Excel refazê-lo */
+    zip.remove('xl/calcChain.xml');
+    const rf = zip.file('xl/_rels/workbook.xml.rels'); if(rf){ const d = xParse(await rf.async('string')); Array.from(d.getElementsByTagName('Relationship')).forEach(r=>{ if(/calcChain/.test(r.getAttribute('Type')||'')) r.parentNode.removeChild(r); }); zip.file('xl/_rels/workbook.xml.rels',xOut(d)); }
+    const cf = zip.file('[Content_Types].xml'); if(cf){ const d = xParse(await cf.async('string')); Array.from(d.getElementsByTagName('Override')).forEach(o=>{ if(/calcChain/.test(o.getAttribute('PartName')||'')) o.parentNode.removeChild(o); }); zip.file('[Content_Types].xml',xOut(d)); }
+  }
+  const ext = (/\.(xlsm|xlsx)$/i.exec(tpl.name)||[0,'xlsx'])[1].toLowerCase();
+  const blob = await zip.generateAsync({type:'blob',mimeType:ext==='xlsm'?'application/vnd.ms-excel.sheet.macroEnabled.12':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'});
+  download(tpl.name,blob);   /* mesmo nome do arquivo original importado */
+  clearDirty();
+  return tot;
+}
 async function exportXlsx(){
+  if(!S.rows.length){ alert('Não há dados para exportar.'); return; }
+  const tpl = await tplLoad();
+  if(!tpl){
+    if(!confirm('Nenhuma planilha original foi importada neste navegador, então o layout original não está disponível.\n\nExportar com o layout padrão do app?\n(Para manter o layout original, cancele e importe a planilha original antes.)')) return;
+    await exportXlsxGeneric(); return;
+  }
+  try{
+    const t = await exportFromTemplate(tpl);
+    notify('Excel exportado no layout original: '+t.upd+' linha(s) alterada(s), '+t.add+' nova(s)'+(t.clr?', '+t.clr+' limpa(s)':'')+(t.par?'. Coluna “Parecer” criada em '+t.par+' aba(s) (a planilha original não a possuía)':'')+'.');
+  }catch(e){
+    console.error(e);
+    if(!confirm('Não foi possível exportar no layout original: '+(e&&e.message?e.message:e)+'.\n\nExportar com o layout padrão do app?')) return;
+    await exportXlsxGeneric();
+  }
+}
+async function exportXlsxGeneric(){
   if(!S.rows.length){ alert('Não há dados para exportar.'); return; }
   const fys = fyList(); const zip = new JSZip();
   const names = fys.map((f,i)=>f.replace(/[\[\]:*?\/\\]/g,'-').slice(0,31) || 'Aba'+(i+1));
@@ -719,17 +1045,21 @@ function download(name,content,type){
 function clearDirty(){ dirty = false; $('#saved').classList.remove('show'); }
 function fyList(){ const l = []; S.rows.forEach(r=>{ if(!l.includes(r.fy)) l.push(r.fy); }); return l; }
 function exportJson(){
-  const data = {app:'controle-mudancas',v:1,exported:new Date().toISOString(),params:S.params,rows:S.rows.map(r=>{ const o = {}; Object.keys(r).forEach(k=>{ if(k[0]!=='_') o[k]=r[k]; }); return o; })};
+  const data = {app:'controle-mudancas',v:1,exported:new Date().toISOString(),tplId:S.tplId||'',params:S.params,rows:S.rows.map(r=>{ const o = {}; Object.keys(r).forEach(k=>{ if(k[0]!=='_') o[k]=r[k]; }); return o; })};
   download('controle-mudancas-backup.json',JSON.stringify(data,null,1),'application/json'); clearDirty();
 }
 function adopt(rows,params,label){
   if(S.rows.length && !confirm('Importar '+label+'?\n\nIsso substitui os '+S.rows.length+' registros atuais do app.')) return false;
-  S.params = Object.assign(defaultParams(),params||{});
-  if(!Array.isArray(S.params.alias)) S.params.alias = [];
-  S.rows = rows; S.nid = 1;
+  const opsAntes = S.params.ops.slice();
+  S.params = params ? normParams(params) : S.params;
+  S.rows = rows; S.nid = 1; S.tplId = '';
   S.rows.forEach((r,i)=>{ r.id = S.nid++; r.ord = i; r.apps = Array.isArray(r.apps)?r.apps:[]; r.cor = r.cor||''; r.oculta = !!r.oculta; r.fy = r.fy||'Sem aba'; FIELDS.forEach(f=>{ if(r[f.k]==null) r[f.k]=''; else r[f.k]=String(r[f.k]); });
     if(r.op && !S.params.ops.includes(r.op)) S.params.ops.push(r.op); });
   Object.assign(UI,{F:{},D:{},page:0,calY:null,calSel:null,cabSel:null,qCat:'',qOp:'',qFy:'',sort:{k:'ord',d:1}});
+  const newOps = S.params.ops.filter(o=>!opsAntes.some(b=>norm(b)===norm(o)));
+  const prev = PSNAP; PSNAP = snapNow(String(label||'').split('\n')[0].replace(/^"|"$/g,'')); saveSnap();
+  UI.imp = {prev,newOps,seen:false};
+  saveParams();
   compute(); clearDirty(); refreshAll(); return true;
 }
 async function importFile(f,hp){
@@ -738,7 +1068,8 @@ async function importFile(f,hp){
   if(DB_EXT.includes(ext)){ openDbModal(f,hp); return; }
   try{
     if(ext==='xlsx'||ext==='xlsm'){
-      const wb = await readWorkbook(await f.arrayBuffer());
+      const buf = await f.arrayBuffer();
+      const wb = await readWorkbook(buf);
       const rows = [], info = [], skipped = [];
       wb.sheets.forEach(sh=>{
         const r = extractRecords(sh,wb.styles);
@@ -746,12 +1077,13 @@ async function importFile(f,hp){
         else skipped.push(sh.name);
       });
       if(!rows.length) throw new Error('Nenhuma aba com o cabeçalho esperado (CAB Local, Operação, Responsável…) foi encontrada.');
-      const p = S.rows.length ? S.params : defaultParams();
-      if(adopt(rows,p,'"'+f.name+'"\n\n'+info.join('\n')+(skipped.length?'\n\nAbas ignoradas (sem o cabeçalho esperado): '+skipped.join(', '):''))) notify(rows.length+' mudanças importadas de '+f.name);
+      const p = S.params;
+      if(adopt(rows,p,'"'+f.name+'"\n\n'+info.join('\n')+(skipped.length?'\n\nAbas ignoradas (sem o cabeçalho esperado): '+skipped.join(', '):''))){ const tid = String(Date.now()); await tplStore(f.name,buf,tid); S.tplId = tid; notify(rows.length+' mudanças importadas de '+f.name); }
     }else if(ext==='json'){
       const d = JSON.parse(await f.text());
+      if(d && d.tipo==='Parâmetros CAB'){ applyParamsFile(d,f.name); return; }
       if(!d || !Array.isArray(d.rows)) throw new Error('Arquivo JSON inválido. Use um backup exportado por este aplicativo.');
-      if(adopt(d.rows,d.params,'"'+f.name+'" ('+d.rows.length+' mudanças)')) notify('Backup restaurado.');
+      if(adopt(d.rows,d.params,'"'+f.name+'" ('+d.rows.length+' mudanças)')){ S.tplId = String(d.tplId||''); notify('Backup restaurado.'); }
     }else throw new Error('Formato não suportado. Selecione um .xlsx (planilha de controle), um .json (backup do app) ou um banco SQLite (.db).');
   }catch(err){ alert('Não foi possível importar: '+(err&&err.message?err.message:err)); }
 }
@@ -834,8 +1166,17 @@ function pendBadge(r){
 function dateCell(v){ if(!v) return '<span class="dim">—</span>'; return ISO.test(v) ? fmtD(v) : '<span class="tag">'+esc(v)+'</span>'; }
 
 /* ---------- Parecer (campo editável direto na grade e na pauta) ---------- */
-function pcCell(r){
-  return '<textarea class="pc noprint" rows="2" data-pid="'+r.id+'" placeholder="Parecer…" aria-label="Parecer">\n'+esc(r.parecer||'')+'</textarea><div class="pprint" data-pid="'+r.id+'">'+esc(r.parecer||'')+'</div>';
+const pendText = r=>r._issues.map(i=>i.m).join('\n');
+/* parecer efetivo da pauta: o digitado; se vazio, o texto da coluna Pend. */
+const pcEff = r=>String(r.parecer||'').trim()!=='' ? r.parecer : pendText(r);
+function pcCell(r,auto){
+  const own = String(r.parecer||'').trim()!=='', val = (own || !auto) ? (r.parecer||'') : pendText(r), isAuto = !own && auto && val!=='';
+  return '<textarea class="pc noprint'+(isAuto?' auto':'')+'" rows="2" data-pid="'+r.id+'" placeholder="Parecer…" aria-label="Parecer"'+(isAuto?' title="Preenchido com as pendências (coluna Pend.). Edite para substituir."':'')+'>\n'+esc(val)+'</textarea><div class="pprint" data-pid="'+r.id+'">'+esc(val)+'</div>';
+}
+/* REQ Release / Smoke Test: sinaliza quando o campo é esperado para a operação e está vazio */
+function reqFlag(r,k){
+  if(String(r[k]||'').trim()!=='') return esc(r[k]);
+  return (S.params.req[r.op]||[]).includes(k) ? '<span class="ap e" title="'+esc(plab(k))+': (vazio) — campo esperado para esta operação">!</span>' : '';
 }
 function setParecer(id,v,commit){
   const r = S.rows.find(x=>x.id===id); if(!r) return;
@@ -850,7 +1191,7 @@ function bindPc(root){
   $$('textarea.pc',root).forEach(t=>{
     const id = +t.dataset.pid;
     t.onclick = e=>e.stopPropagation();
-    t.oninput = ()=>setParecer(id,t.value,false);
+    t.oninput = ()=>{ t.classList.remove('auto'); t.removeAttribute('title'); setParecer(id,t.value,false); };
     t.onchange = ()=>setParecer(id,t.value,true);
   });
 }
@@ -878,6 +1219,7 @@ function show(t){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   $$('main > section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+t));
   ({dash:renderDash,grid:renderGrid,cab:renderCab,cal:renderCal,qual:renderQual,par:renderPar}[t])();
+  updateParBadge();
   const c = S.rows.length; $('#subt').textContent = c ? c+' mudanças · '+fyList().join(' · ') : 'CAB / GMUD — registro e acompanhamento';
   if(!UI.keep) window.scrollTo(0,0);
 }
@@ -961,13 +1303,13 @@ function gridCols(){
     {id:'op',h:'Operação',f:r=>r.op?'<span class="chip" style="background:'+opColor(r.op)+'">'+esc(r.op)+'</span>':'<span class="dim">—</span>'},
     {id:'resp',h:'Responsável',f:r=>esc(respLabel(r))||'<span class="dim">—</span>'},
     {id:'req',h:'REQ / Projeto',f:r=>esc(trunc(r.req,28))||'<span class="dim">—</span>',tip:'req'},
-    {id:'reqRel',h:'REQ Release',f:r=>esc(r.reqRel)||'<span class="dim">—</span>'},
+    {id:'reqRel',h:'REQ Release',f:r=>reqFlag(r,'reqRel')||'<span class="dim">—</span>'},
     {id:'chg',h:'CHG / REQ Deploy',f:r=>esc(r.chg)||'<span class="dim">—</span>'},
     {id:'pr',h:'PR',f:r=>esc(r.pr)||'<span class="dim">—</span>'},
     {id:'sit',h:'Situação',f:r=>sitChip(r._sit)+(r._tipo!=='Regular'?' <span class="tag em">'+r._tipo+'</span>':'')},
     {id:'aprov',h:'Aprovações',f:r=>'<span class="aps">'+aprovHtml(r)+'</span>',nosort:1},
     ...APR.map(f=>({id:f.k,h:f.h,f:r=>esc(r[f.k])||'<span class="dim">—</span>'})),
-    {id:'smoke',h:'Smoke Test',f:r=>esc(r.smoke)||'<span class="dim">—</span>'},
+    {id:'smoke',h:'Smoke Test',f:r=>reqFlag(r,'smoke')||'<span class="dim">—</span>'},
     {id:'doc',h:'Doc. Gov.',f:r=>esc(r.doc)||'<span class="dim">—</span>'},
     {id:'release',h:'Release',f:r=>esc(r.release)||'<span class="dim">—</span>'},
     {id:'pos',h:'Pós-deploy',f:r=>dateCell(r.pos)},
@@ -1126,7 +1468,7 @@ function renderCab(){
   const groups = new Map(); rows.forEach(r=>{ const k = r.op||'(sem operação)'; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
   groups.forEach((l,op)=>{
     h += '<h4 class="gh"><span class="chip" style="background:'+opColor(op)+'">'+esc(op)+'</span> '+l.length+' mudança(s)</h4><div class="tw"><table class="gt wrapt"><thead><tr><th>#</th><th>Responsável</th><th>REQ / Projeto</th><th>REQ Release</th><th>CHG / REQ Deploy</th><th>PR</th><th>Deploy</th><th>Aprovações</th><th>Smoke Test</th><th>Apps</th><th>Descrição</th><th>Parecer</th><th>Pend.</th></tr></thead><tbody>'
-      + l.map(r=>'<tr class="clk'+(r.cor?' co':'')+'" data-id="'+r.id+'"'+corStyle(r)+'><td>'+esc(r.num)+'</td><td>'+esc(respLabel(r))+'</td><td>'+esc(r.req)+'</td><td>'+esc(r.reqRel)+'</td><td>'+esc(r.chg)+'</td><td>'+esc(r.pr)+'</td><td>'+dateCell(r.deploy)+'</td><td><span class="aps">'+aprovHtml(r)+'</span></td><td>'+esc(r.smoke)+'</td><td>'+appsHtml(r)+'</td><td class="wr">'+esc(trunc(r.desc,200))+'</td><td class="pcw">'+pcCell(r)+'</td><td>'+pendBadge(r)+'</td></tr>').join('')+'</tbody></table></div>';
+      + l.map(r=>'<tr class="clk'+(r.cor?' co':'')+'" data-id="'+r.id+'"'+corStyle(r)+'><td>'+esc(r.num)+'</td><td>'+esc(respLabel(r))+'</td><td>'+esc(r.req)+'</td><td>'+reqFlag(r,'reqRel')+'</td><td>'+esc(r.chg)+'</td><td>'+esc(r.pr)+'</td><td>'+dateCell(r.deploy)+'</td><td><span class="aps">'+aprovHtml(r)+'</span></td><td>'+reqFlag(r,'smoke')+'</td><td>'+appsHtml(r)+'</td><td class="wr">'+esc(trunc(r.desc,200))+'</td><td class="pcw">'+pcCell(r,true)+'</td><td>'+pendBadge(r)+'</td></tr>').join('')+'</tbody></table></div>';
   });
   h += '</div>';
   root.innerHTML = h;
@@ -1146,7 +1488,7 @@ function renderCab(){
 }
 function cabText(title,groups,rows){
   let t = title+' — '+rows.length+' mudança(s)\n';
-  groups.forEach((l,op)=>{ t += '\n'+op+' ('+l.length+')\n'; l.forEach(r=>{ t += ' • '+[r.num?'#'+r.num:'',r.chg||r.req,respLabel(r)].filter(Boolean).join(' · ')+' — '+trunc(r.desc,160)+(r._issues.length?'  [⚠ '+r._issues.length+' pendência(s)]':'')+'\n'+(String(r.parecer||'').trim()?'     Parecer: '+String(r.parecer).trim().replace(/\n+/g,' / ')+'\n':''); }); });
+  groups.forEach((l,op)=>{ t += '\n'+op+' ('+l.length+')\n'; l.forEach(r=>{ t += ' • '+[r.num?'#'+r.num:'',r.chg||r.req,respLabel(r)].filter(Boolean).join(' · ')+' — '+trunc(r.desc,160)+(r._issues.length?'  [⚠ '+r._issues.length+' pendência(s)]':'')+'\n'+(String(pcEff(r)).trim()?'     Parecer: '+String(pcEff(r)).trim().replace(/\n+/g,' / ')+'\n':''); }); });
   return t;
 }
 /* ---------- Pauta do CAB em PDF: gerador próprio (A4 paisagem, Helvetica, WinAnsi), sem biblioteca ---------- */
@@ -1199,6 +1541,10 @@ function pdfFlow(tokens,width,size){
   });
   return lines;
 }
+function pdfReq(r,k,w,fs){
+  if(String(r[k]||'').trim()!=='') return pdfWrap(r[k],w,fs);
+  return (S.params.req[r.op]||[]).includes(k) ? pdfFlow([{t:'FALTA',c:'#b35300',b:true}],w,fs) : pdfWrap('',w,fs);
+}
 function pdfAprovTokens(r){
   const rq = S.params.req[r.op]||[];
   return APR.map(f=>{
@@ -1240,12 +1586,12 @@ function cabPdf(title,groups,rows){
     l.forEach(r=>{
       const cells = [
         [[{t:String(r.num||''),x:0,b:true}]],
-        pdfWrap(respLabel(r),cw[1]-2*PADX,FS), pdfWrap(r.req,cw[2]-2*PADX,FS), pdfWrap(r.reqRel,cw[3]-2*PADX,FS), pdfWrap(r.chg,cw[4]-2*PADX,FS), pdfWrap(r.pr,cw[5]-2*PADX,FS),
+        pdfWrap(respLabel(r),cw[1]-2*PADX,FS), pdfWrap(r.req,cw[2]-2*PADX,FS), pdfReq(r,'reqRel',cw[3]-2*PADX,FS), pdfWrap(r.chg,cw[4]-2*PADX,FS), pdfWrap(r.pr,cw[5]-2*PADX,FS),
         pdfWrap(ISO.test(r.deploy||'')?fmtD(r.deploy):(r.deploy||'—'),cw[6]-2*PADX,FS),
         pdfFlow(pdfAprovTokens(r),cw[7]-2*PADX,FS),
-        pdfWrap(r.smoke,cw[8]-2*PADX,FS),
+        pdfReq(r,'smoke',cw[8]-2*PADX,FS),
         pdfFlow(r.apps.map(a=>({t:a})).concat(String(r.outro||'').trim()?[{t:'+ '+String(r.outro).trim()}]:[]),cw[9]-2*PADX,FS),
-        pdfWrap(r.desc,cw[10]-2*PADX,FS), pdfWrap(r.parecer,cw[11]-2*PADX,FS),
+        pdfWrap(r.desc,cw[10]-2*PADX,FS), pdfWrap(pcEff(r),cw[11]-2*PADX,FS),
         [[{t:r._issues.length?String(r._issues.length):'—',x:0,b:!!r._issues.length,c:r._issues.length?'#c62828':'#8a94a6'}]]
       ].map(c=>c.map(l=>typeof l==='string'?[{t:l,x:0}]:l));
       const n = Math.max(1,...cells.map(c=>c.length));
@@ -1369,16 +1715,22 @@ function renderQual(){
 /* ---------- Parâmetros ---------- */
 function renderPar(){
   const root = $('#t-par'), P = S.params;
-  let h = '<div class="grid two">';
+  if(UI.imp) UI.imp.seen = true;
+  PSUG = parSuggestions();
+  const stat = !PSTORE_OK ? '<span style="color:var(--bad)">⚠ Este navegador bloqueou o armazenamento local: os parâmetros não estão sendo salvos automaticamente. Use “Exportar parâmetros”.</span>'
+    : 'Salvos automaticamente neste navegador'+(PSAVED?' (último salvamento: '+fmtDT(PSAVED)+')':'')+' e carregados sempre que o app é aberto.';
+  let h = '<div class="filters noprint"><button class="btn pri" type="button" id="pExp" title="Baixa o arquivo “Parâmetros CAB.json”">⬇ Exportar parâmetros (JSON)</button><button class="btn" type="button" id="pImp">⬆ Importar parâmetros (JSON)</button><span class="dim">'+stat+'</span></div>';
+  h += parSummary();
+  h += '<div class="grid two">';
   h += '<div class="card"><h3>Operações</h3><div class="tw"><table class="ptab"><thead><tr><th>Operação</th><th class="n">Mudanças</th><th></th></tr></thead><tbody>'
-    + P.ops.map((o,i)=>'<tr><td><span class="chip" style="background:'+opColor(o)+'">'+esc(o)+'</span></td><td class="n">'+S.rows.filter(r=>r.op===o).length+'</td><td class="act"><button class="btn sm danger" type="button" data-delop="'+i+'">Remover</button></td></tr>').join('')
+    + P.ops.map((o,i)=>'<tr><td><span class="chip" style="background:'+opColor(o)+'">'+esc(o)+'</span>'+(UI.imp&&UI.imp.newOps.includes(o)?' <span class="tag em">nova</span>':'')+'</td><td class="n">'+S.rows.filter(r=>r.op===o).length+'</td><td class="act"><button class="btn sm danger" type="button" data-delop="'+i+'">Remover</button></td></tr>').join('')
     + '</tbody></table></div><div class="filters" style="margin:10px 0 0"><input id="newOp" placeholder="Nova operação"><button class="btn" type="button" id="addOp">Adicionar</button></div></div>';
   h += '<div class="card"><h3>Parâmetros gerais</h3><label class="fl">Tolerância para comprovação pós-deploy (dias após a data de referência)<input type="number" min="0" max="365" id="tol" value="'+(+P.tolDias||0)+'" style="width:110px"></label>'
     + '<label class="inl" style="margin-top:14px"><input type="checkbox" id="evOc" '+(P.evalOc?'checked':'')+'> Avaliar também as linhas ocultas na planilha (arquivadas)</label><p class="note" style="margin-top:2px">Por padrão, as linhas ocultas na planilha (histórico já encerrado) não geram apontamentos de qualidade.</p>'
     + '<h3 style="margin-top:18px">Significado das cores (marcação da planilha)</h3><div class="tw"><table class="ptab"><tbody>'+Object.keys(COR).map(k=>'<tr><td style="width:36px"><span class="cdot" style="background:'+COR[k]+'"></span></td><td><input data-cor="'+k+'" value="'+esc(P.cores[k]||'')+'" placeholder="'+k+'"></td></tr>').join('')+'</tbody></table></div><p class="note">As cores são lidas do preenchimento da célula “#” em cada linha. Defina aqui o significado que vocês usam.</p></div></div>';
-  h += '<div class="card" style="margin-bottom:16px"><h3>Campos esperados por operação (regras de completude)</h3><div class="tw"><table class="ptab"><thead><tr><th>Operação</th>'+REQ_KEYS.map(k=>'<th class="n" style="text-align:center">'+esc(FMAP[k].h)+'</th>').join('')+'</tr></thead><tbody>'
+  h += '<div class="card" style="margin-bottom:16px"><h3>Campos esperados por operação (regras de completude)</h3><div class="tw"><table class="ptab"><thead><tr><th>Operação</th>'+REQ_KEYS.map(k=>'<th class="n" style="text-align:center">'+esc(plab(k))+'</th>').join('')+'</tr></thead><tbody>'
     + P.ops.map(o=>'<tr><td><b>'+esc(o)+'</b></td>'+REQ_KEYS.map(k=>'<td style="text-align:center"><input type="checkbox" data-rq="'+esc(o)+'|'+k+'" '+((P.req[o]||[]).includes(k)?'checked':'')+'></td>').join('')+'</tr>').join('')
-    + '</tbody></table></div><p class="note">Campo esperado e em branco gera apontamento na aba Qualidade. “NA”, “N/A” e “-” contam como preenchido (não aplicável). Valores “N” em campos de aprovação sempre geram apontamento. O padrão foi definido pelo preenchimento histórico da planilha; ajuste conforme o processo de vocês.</p></div>';
+    + '</tbody></table></div><p class="note">Campo esperado e em branco gera apontamento na aba Qualidade. “NA”, “N/A” e “-” contam como preenchido (não aplicável). Valores “N” em campos de aprovação sempre geram apontamento. O padrão foi definido pelo preenchimento histórico da planilha; ajuste conforme o processo de vocês. “REQ Release” e “Smoke Test” só geram apontamento (e o aviso “!” na Pauta do CAB) nas operações em que estiverem ativados.</p></div>';
   h += '<div class="card"><h3>Normalização de nomes de responsáveis</h3><div class="tw"><table class="ptab"><thead><tr><th>Nome na planilha</th><th>Exibir como</th><th></th></tr></thead><tbody>'
     + P.alias.map((a,i)=>'<tr><td><input data-al="'+i+'|de" value="'+esc(a.de)+'" list="dlResp2"></td><td><input data-al="'+i+'|para" value="'+esc(a.para)+'"></td><td class="act"><button class="btn sm danger" type="button" data-delal="'+i+'">Remover</button></td></tr>').join('')
     + '</tbody></table></div><datalist id="dlResp2">'+Array.from(new Set(S.rows.map(r=>String(r.resp||'').trim()).filter(Boolean))).sort().map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist><div class="filters" style="margin:10px 0 0"><button class="btn" type="button" id="addAl">+ Adicionar regra</button></div><p class="note">Só afeta a exibição, filtros e gráficos (por exemplo “Bruno F.” → “Bruno”). Os dados originais não são alterados. Diferenças apenas de acento/maiúsculas já são unificadas automaticamente.</p></div>';
@@ -1391,7 +1743,97 @@ function renderPar(){
   $$('[data-rq]',root).forEach(c=>c.onchange = ()=>{ const [o,k] = c.dataset.rq.split('|'); const l = P.req[o] = P.req[o]||[]; const i = l.indexOf(k); if(c.checked && i<0) l.push(k); if(!c.checked && i>=0) l.splice(i,1); touch(); });
   $$('[data-al]',root).forEach(i=>i.onchange = ()=>{ const [n,f] = i.dataset.al.split('|'); P.alias[+n][f] = i.value; touch(); });
   $$('[data-delal]',root).forEach(b=>b.onclick = ()=>{ P.alias.splice(+b.dataset.delal,1); touch(); renderPar(); });
-  $('#addAl',root).onclick = ()=>{ P.alias.push({de:'',para:''}); renderPar(); };
+  $('#addAl',root).onclick = ()=>{ P.alias.push({de:'',para:''}); touch(); renderPar(); };
+  $('#pExp',root).onclick = exportParams;
+  $('#pImp',root).onclick = ()=>$('#filePar').click();
+  $$('[data-sug]',root).forEach(b=>b.onclick = ()=>{ const sg = PSUG[+b.dataset.sug]; if(sg && sg.run){ sg.run(); touch(); renderPar(); updateParBadge(); } });
+  const all = $('#sugAll',root);
+  if(all) all.onclick = ()=>{ PSUG.filter(x=>x.kind==='enable').forEach(x=>x.run()); touch(); renderPar(); updateParBadge(); };
+}
+const fmtDT = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : fmtD(isoOf(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes()); };
+/* sugestões de parâmetros a partir da base carregada */
+function parSuggestions(){
+  const P = S.params, out = [];
+  if(!S.rows.length) return out;
+  const cnt = new Map(); S.rows.forEach(r=>{ if(r.op) cnt.set(r.op,(cnt.get(r.op)||0)+1); });
+  cnt.forEach((n,op)=>{ if(!P.ops.includes(op)) out.push({sev:'warn',tag:'Nova operação',txt:'A operação “'+op+'” aparece em '+n+' mudança(s) e não está cadastrada.',btn:'Adicionar operação',run:()=>{ P.ops.push(op); }}); });
+  const ev = S.rows.filter(r=>!r.oculta || P.evalOc), by = new Map();
+  ev.forEach(r=>{ if(r.op){ if(!by.has(r.op)) by.set(r.op,[]); by.get(r.op).push(r); } });
+  const en = [], dis = [];
+  P.ops.forEach(op=>{
+    const l = by.get(op); if(!l || l.length<5) return;
+    const on = P.req[op] || [];
+    REQ_KEYS.forEach(k=>{
+      if(k==='pos') return;
+      const filled = l.filter(r=>String(r[k]||'').trim()!=='').length, p = Math.round(filled/l.length*100);
+      if(!on.includes(k) && p>=90) en.push({kind:'enable',sev:'info',tag:'Campo esperado',p,txt:op+': “'+plab(k)+'” está preenchido em '+p+'% das '+l.length+' mudanças — considere torná-lo obrigatório.',btn:'Ativar',run:()=>{ const x = P.req[op] = P.req[op]||[]; if(!x.includes(k)) x.push(k); }});
+      else if(on.includes(k) && p<30) dis.push({sev:'info',tag:'Campo esperado',txt:op+': “'+plab(k)+'” é obrigatório, mas está vazio em '+(l.length-filled)+' de '+l.length+' mudanças ('+(100-p)+'%) e gera apontamentos — confirme se a regra faz sentido.',btn:'Desativar',run:()=>{ const x = P.req[op]||[]; const i = x.indexOf(k); if(i>=0) x.splice(i,1); }});
+    });
+  });
+  en.sort((a,b)=>b.p-a.p); out.push(...en.slice(0,20), ...dis.slice(0,10));
+  const rn = new Map(); S.rows.forEach(r=>{ const raw = String(r.resp||'').trim(); if(raw) rn.set(raw,(rn.get(raw)||0)+1); });
+  rn.forEach((n,raw)=>{
+    if(!/[\/(]|\.$/.test(raw) || P.alias.some(a=>norm(a.de)===norm(raw))) return;
+    out.push({sev:'info',tag:'Responsável',txt:'Nome composto/abreviado “'+raw+'” ('+n+' mudança(s)) — considere uma regra de normalização.',btn:'Criar regra',run:()=>{ P.alias.push({de:raw,para:''}); }});
+  });
+  const cu = new Map(); S.rows.forEach(r=>{ if(r.cor) cu.set(r.cor,(cu.get(r.cor)||0)+1); });
+  cu.forEach((n,k)=>{ const m = String(P.cores[k]||'').trim(); if(!m || norm(m)===k) out.push({sev:'info',tag:'Cor',txt:'A cor '+k+' é usada em '+n+' mudança(s), mas ainda não tem um significado definido (campo “Significado das cores”).',btn:''}); });
+  P.ops.forEach(op=>{ if(!cnt.has(op)) out.push({sev:'info',tag:'Operação',txt:'A operação “'+op+'” está cadastrada, mas não tem mudanças na base carregada.',btn:'Remover',run:()=>{ const i = P.ops.indexOf(op); if(i>=0) P.ops.splice(i,1); }}); });
+  return out;
+}
+function updateParBadge(){
+  const b = $('#nav button[data-t="par"]'); if(!b) return;
+  let n = parSuggestions().filter(x=>x.btn).length;
+  if(UI.imp && !UI.imp.seen) n += UI.imp.newOps.length;
+  b.innerHTML = 'Parâmetros'+(n ? '<span class="nb" title="Novidades e sugestões de parâmetros">'+n+'</span>' : '');
+}
+function parSummary(){
+  const P = S.params, imp = UI.imp, prev = imp && imp.prev;
+  const dlt = (a,b)=>{ if(b==null) return '<span class="dim">—</span>'; const d = a-b; return d===0 ? '<span class="dim">0</span>' : '<b style="color:'+(d>0?'var(--ok)':'var(--bad)')+'">'+(d>0?'+':'')+d+'</b>'; };
+  let h = '<div class="card" style="margin-bottom:16px"><h3>Resumo da base e sugestões de parâmetros</h3>';
+  if(!S.rows.length){
+    h += '<p class="note" style="margin:0">Nenhuma base carregada. Ao importar a planilha, aqui aparecem a quantidade de mudanças, as novas operações e as sugestões de parâmetros.</p>';
+    if(PSNAP) h += '<p class="note">Última importação neste navegador: <b>'+esc(PSNAP.label||'—')+'</b> · '+fmtDT(PSNAP.when)+' · <b>'+PSNAP.total.toLocaleString('pt-BR')+'</b> mudanças ('+Object.keys(PSNAP.ops).map(o=>esc(o)+' '+PSNAP.ops[o]).join(' · ')+').</p>';
+    return h+'</div>';
+  }
+  const total = S.rows.length, opsN = new Set(S.rows.map(r=>r.op).filter(Boolean)).size, oc = S.rows.filter(r=>r.oculta).length, pend = S.rows.filter(r=>r._issues.length).length;
+  h += '<div class="calsum"><span><b>'+total.toLocaleString('pt-BR')+'</b> mudanças'+(prev?' ('+dlt(total,prev.total)+' vs. importação anterior)':'')+'</span><span><b>'+opsN+'</b> operações</span><span><b>'+fyList().length+'</b> abas</span><span><b>'+respList().length+'</b> responsáveis</span><span><b>'+oc+'</b> em linhas ocultas</span><span><b>'+pend+'</b> com pendências</span></div>';
+  if(prev) h += '<p class="note" style="margin-top:0">Comparação com a importação anterior ('+esc(prev.label||'—')+', '+fmtDT(prev.when)+'): '+prev.total.toLocaleString('pt-BR')+' mudanças.</p>';
+  if(imp && imp.newOps.length) h += '<p class="note" style="margin-top:0"><b>Novas operações detectadas nesta importação (já adicionadas à lista):</b> '+imp.newOps.map(esc).join(', ')+'.</p>';
+  const inBase = new Set(S.rows.map(r=>r.op).filter(Boolean));
+  const ops = P.ops.concat(Array.from(inBase).filter(o=>!P.ops.includes(o)));
+  h += '<div class="tw"><table class="ptab psum"><thead><tr><th>Operação</th><th class="n">Mudanças</th><th class="n">Em linhas ocultas</th>'+(prev?'<th class="n">Importação anterior</th><th class="n">Variação</th>':'')+'<th>Observação</th></tr></thead><tbody>'
+    + ops.map(o=>{
+        const l = S.rows.filter(r=>r.op===o), obs = [];
+        if(imp && imp.newOps.includes(o)) obs.push('Nova operação');
+        if(!l.length) obs.push('Sem mudanças na base');
+        if(!(P.req[o]||[]).length) obs.push('Sem campos esperados definidos');
+        return '<tr><td><span class="chip" style="background:'+opColor(o)+'">'+esc(o)+'</span></td><td class="n">'+l.length+'</td><td class="n">'+l.filter(r=>r.oculta).length+'</td>'+(prev?'<td class="n">'+(prev.ops[o]!=null?prev.ops[o]:'<span class="dim">—</span>')+'</td><td class="n">'+dlt(l.length,prev.ops[o]||0)+'</td>':'')+'<td>'+(obs.map(esc).join(' · ')||'<span class="dim">—</span>')+'</td></tr>';
+      }).join('')
+    + '</tbody></table></div>';
+  const nEn = PSUG.filter(x=>x.kind==='enable').length;
+  h += '<h4 class="gh" style="margin-top:16px">Sugestões ('+PSUG.length+')'+(nEn>1?' <button class="btn sm" type="button" id="sugAll">Ativar todos os campos sugeridos ('+nEn+')</button>':'')+'</h4>';
+  h += PSUG.length ? PSUG.map((x,i)=>'<div class="ins '+x.sev+'"><span class="sev '+x.sev+'">'+esc(x.tag)+'</span><div class="ib"><p>'+esc(x.txt)+'</p></div>'+(x.btn?'<button class="btn sm" type="button" data-sug="'+i+'">'+esc(x.btn)+'</button>':'')+'</div>').join('')
+    : '<div class="okbox">Nenhuma sugestão: os parâmetros estão coerentes com a base carregada.</div>';
+  return h+'</div>';
+}
+function exportParams(){
+  const d = {app:'controle-mudancas',tipo:'Parâmetros CAB',v:1,exportado:new Date().toISOString(),params:S.params};
+  download('Parâmetros CAB.json',JSON.stringify(d,null,1),'application/json');
+  notify('Parâmetros exportados: Parâmetros CAB.json');
+}
+function applyParamsFile(d,name){
+  const raw = d && typeof d==='object' ? ((d.params && typeof d.params==='object') ? d.params : d) : null;
+  if(!raw || !(Array.isArray(raw.ops) || raw.req || raw.cores || raw.alias || raw.tolDias!==undefined)) throw new Error('arquivo inválido. Use um arquivo “Parâmetros CAB” exportado por este aplicativo.');
+  if(!confirm('Importar os parâmetros de "'+name+'"?\n\nIsso substitui os parâmetros atuais (operações, campos esperados, tolerância, cores e normalização de nomes).')) return;
+  S.params = normParams(raw);
+  S.rows.forEach(r=>{ if(r.op && !S.params.ops.includes(r.op)) S.params.ops.push(r.op); });
+  touch(); refreshAll(); notify('Parâmetros importados de '+name);
+}
+async function importParams(f){
+  if(!f) return;
+  try{ applyParamsFile(JSON.parse(await f.text()),f.name); }
+  catch(err){ alert('Não foi possível importar os parâmetros: '+(err&&err.message?err.message:err)); }
 }
 
 /* ---------- SQLite embutido (leitor e gravador do formato de arquivo, sem bibliotecas externas) ---------- */
@@ -1850,8 +2292,9 @@ $('#bExpJson').onclick = ()=>{ if(!S.rows.length){ alert('Não há dados para ex
 $('#bImp').onclick = ()=>$('#file').click();
 $('#bDb').onclick = ()=>openDbModal();
 $('#fileDb').addEventListener('change',e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) dbLoad(f,null).then(renderDb); });
-$('#bReset').onclick = ()=>{ if(!S.rows.length || confirm('Limpar todos os dados do app? (Exporte um backup antes, se necessário.)')){ S = {rows:[],params:defaultParams(),nid:1}; Object.assign(UI,{F:{},D:{},page:0,calY:null,cabSel:null,calSel:null}); compute(); clearDirty(); refreshAll(); } };
+$('#bReset').onclick = ()=>{ if(!S.rows.length || confirm('Limpar todos os dados do app? (Exporte um backup antes, se necessário.)')){ S = {rows:[],params:S.params,nid:1}; Object.assign(UI,{F:{},D:{},page:0,calY:null,cabSel:null,calSel:null,imp:null}); compute(); clearDirty(); refreshAll(); } };
 $('#fileX').addEventListener('change',e=>{ importFile(e.target.files[0]); e.target.value = ''; });
+$('#filePar').addEventListener('change',e=>{ importParams(e.target.files[0]); e.target.value = ''; });
 $('#file').addEventListener('change',e=>{ importFile(e.target.files[0]); e.target.value = ''; });
 $$('#nav button').forEach(b=>b.onclick = ()=>show(b.dataset.t));
 window.addEventListener('dragover',e=>e.preventDefault());
@@ -1864,8 +2307,11 @@ function setPrintPage(){
 }
 window.addEventListener('beforeprint',()=>{ setPrintPage(); document.body.classList.add('printing'); });
 window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));
+const _pOk = loadParams();
 compute(); show('dash');
+if(_pOk) notify('Parâmetros carregados deste navegador'+(PSAVED?' (salvos em '+fmtDT(PSAVED)+')':'')+'.');
 
 </script>
-</body>
-</html>
+
+
+</body></html>
