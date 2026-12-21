@@ -360,6 +360,13 @@ const FIELDS = [
 ];
 const FMAP = Object.fromEntries(FIELDS.map(f=>[f.k,f]));
 const APR = FIELDS.filter(f=>f.a);
+/* "Outro (especificar)": vários sistemas separados por vírgula → lista (sem vazios e sem repetição) */
+function outroList(r){
+  const out = [], seen = new Set();
+  String(r && r.outro || '').split(',').forEach(x=>{ x = x.replace(/\s+/g,' ').trim(); const k = norm(x); if(x && !seen.has(k)){ seen.add(k); out.push(x); } });
+  return out;
+}
+const outroAll = ()=>{ const m = new Map(); S.rows.forEach(r=>outroList(r).forEach(x=>{ const k = norm(x); if(!m.has(k)) m.set(k,x); })); return Array.from(m.values()).sort((a,b)=>a.localeCompare(b,'pt-BR')); };
 const REQ_KEYS = ['reqRel','chg','pr','val','ku','chk','po','pm','cm','smoke','doc','pos'];
 const PLAB = {smoke:'Smoke Test'};                       /* rótulo curto usado nos Parâmetros e nos apontamentos */
 const plab = k=>PLAB[k] || FMAP[k].h;
@@ -496,7 +503,7 @@ function compute(){
       if(!String(r.resp||'').trim()) out.push({c:'Cadastro',m:'Sem responsável'});
       if(!String(r.desc||'').trim()) out.push({c:'Cadastro',m:'Sem descrição'});
       if(!String(r.op||'').trim()) out.push({c:'Cadastro',m:'Sem operação'});
-      if(!r.apps.length && !String(r.outro||'').trim()) out.push({c:'Cadastro',m:'Nenhuma aplicação envolvida marcada'});
+      if(!r.apps.length && !outroList(r).length) out.push({c:'Cadastro',m:'Nenhuma aplicação envolvida marcada'});
     }
     r._issues = out;
   });
@@ -1103,7 +1110,7 @@ function filtered(dashOnly){
     if(F.resp && respKey(respLabel(r))!==F.resp) return false;
     if(F.sit && r._sit!==F.sit) return false;
     if(F.tipo && r._tipo!==F.tipo) return false;
-    if(F.app && !(F.app==='Outro' ? !!String(r.outro||'').trim() : r.apps.includes(F.app))) return false;
+    if(F.app && !(F.app==='Outro' ? outroList(r).length>0 : (r.apps.includes(F.app) || outroList(r).some(x=>norm(x)===norm(F.app))))) return false;
     if(F.cor && (r.cor||'')!==F.cor) return false;
     if(F.cab && r.cabLocal!==F.cab) return false;
     if(F.pend==='1' && !r._issues.length) return false;
@@ -1156,7 +1163,7 @@ function apChip(v,label,fieldH,needed){
 function aprovHtml(r){ const rq = S.params.req[r.op]||[]; return APR.map(f=>apChip(r[f.k],f.a,f.h,rq.includes(f.k))).join(''); }
 function appsHtml(r){
   const l = r.apps.map(a=>'<span class="app">'+esc(a)+'</span>');
-  if(String(r.outro||'').trim()) l.push('<span class="app o" title="'+esc(r.outro)+'">+ '+esc(trunc(r.outro,22))+'</span>');
+  outroList(r).forEach(x=>l.push('<span class="app o" title="Outro sistema: '+esc(x)+'">+ '+esc(trunc(x,22))+'</span>'));
   return l.join('') || '<span class="dim">—</span>';
 }
 function pendBadge(r){
@@ -1273,7 +1280,7 @@ function renderDash(){
   /* responsável / aplicações */
   const rm = new Map(); rows.forEach(r=>{ const l = respLabel(r); if(!l) return; const k = respKey(l); const o = rm.get(k)||{l,v:0}; o.v++; rm.set(k,o); });
   const respItems = Array.from(rm,([k,o])=>({label:o.l,val:o.v,go:{resp:k}})).sort((a,b)=>b.val-a.val).slice(0,12);
-  const appItems = APPS.map(a=>({label:a,val:rows.filter(r=>r.apps.includes(a)).length,go:{app:a}})).concat([{label:'Outro (especificado)',val:rows.filter(r=>String(r.outro||'').trim()).length,go:{app:'Outro'}}]).filter(i=>i.val).sort((a,b)=>b.val-a.val);
+  const appItems = APPS.map(a=>({label:a,val:rows.filter(r=>r.apps.includes(a)).length,go:{app:a}})).concat((()=>{ const m = new Map(); rows.forEach(r=>outroList(r).forEach(x=>{ const k = norm(x); if(APPS.some(a=>norm(a)===k)) return; const o = m.get(k)||{label:x,val:0,go:{app:x}}; o.val++; m.set(k,o); })); return Array.from(m.values()); })()).filter(i=>i.val).sort((a,b)=>b.val-a.val);
   h += '<div class="grid two"><div class="card"><h3>Responsáveis (top 12)</h3>'+hbars(respItems,'#2a9d8f')+'</div><div class="card"><h3>Aplicações envolvidas</h3>'+hbars(appItems,'#6a4fb3')+'<p class="note">Uma mudança pode envolver mais de uma aplicação.</p></div></div>';
   /* próximos CABs + pendências */
   const today = todayISO();
@@ -1337,7 +1344,7 @@ function renderGrid(){
     +'<select id="fResp">'+optHtml(respList(),F.resp,'Responsável')+'</select>'
     +'<select id="fSit">'+optHtml(SITS,F.sit,'Situação')+'</select>'
     +'<select id="fTipo">'+optHtml(['Regular','Emergencial','Ad hoc'],F.tipo,'Tipo de CAB')+'</select>'
-    +'<select id="fApp">'+optHtml(APPS.concat(['Outro']),F.app,'Aplicação')+'</select>'
+    +'<select id="fApp">'+optHtml(APPS.concat(outroAll().filter(x=>!APPS.some(a=>norm(a)===norm(x))),['Outro']),F.app,'Aplicação')+'</select>'
     +'<select id="fCab">'+optHtml(cabs.map(c=>({k:c,l:ISO.test(c)?fmtD(c):c})),F.cab,'CAB Local')+'</select>'
     +'<select id="fCor">'+optHtml(Object.keys(COR).map(k=>({k,l:S.params.cores[k]||k})),F.cor,'Cor')+'</select>'
     +'<label class="inl">Ref. de <input type="date" id="fDe" value="'+esc(F.de||'')+'"></label><label class="inl">até <input type="date" id="fAte" value="'+esc(F.ate||'')+'"></label>'
@@ -1402,7 +1409,7 @@ function openForm(id){
     else body += fld(FMAP[k],r);
   });
   body += '<div class="full"><div class="lbl">Aplicações envolvidas</div><div class="apps">'+APPS.map(a=>'<label class="chk"><input type="checkbox" data-app="'+a+'" '+(r.apps.includes(a)?'checked':'')+'> '+a+'</label>').join('')+'</div></div>';
-  body += fld(FMAP.outro,r);
+  body += fld(FMAP.outro,r).replace('<input id="f_outro"','<input id="f_outro" placeholder="Sistemas separados por vírgula (ex.: SAP, Oracle, WeHandle)"');
   body += '<label>Cor da linha<select id="f_cor"><option value="">Sem cor</option>'+Object.keys(COR).map(k=>'<option value="'+k+'"'+(r.cor===k?' selected':'')+'>'+esc(S.params.cores[k]||k)+'</option>').join('')+'</select></label>';
   body += '<label class="chk"><input type="checkbox" id="f_oculta" '+(r.oculta?'checked':'')+'> Linha oculta na planilha (arquivada)</label>';
   body += fld(FMAP.desc,r);
@@ -1590,7 +1597,7 @@ function cabPdf(title,groups,rows){
         pdfWrap(ISO.test(r.deploy||'')?fmtD(r.deploy):(r.deploy||'—'),cw[6]-2*PADX,FS),
         pdfFlow(pdfAprovTokens(r),cw[7]-2*PADX,FS),
         pdfReq(r,'smoke',cw[8]-2*PADX,FS),
-        pdfFlow(r.apps.map(a=>({t:a})).concat(String(r.outro||'').trim()?[{t:'+ '+String(r.outro).trim()}]:[]),cw[9]-2*PADX,FS),
+        pdfFlow(r.apps.map(a=>({t:a})).concat(outroList(r).map(x=>({t:'+ '+x}))),cw[9]-2*PADX,FS),
         pdfWrap(r.desc,cw[10]-2*PADX,FS), pdfWrap(pcEff(r),cw[11]-2*PADX,FS),
         [[{t:r._issues.length?String(r._issues.length):'—',x:0,b:!!r._issues.length,c:r._issues.length?'#c62828':'#8a94a6'}]]
       ].map(c=>c.map(l=>typeof l==='string'?[{t:l,x:0}]:l));
