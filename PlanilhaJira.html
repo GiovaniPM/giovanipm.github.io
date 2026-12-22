@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planilha → Jira: tutorial · Giovani Perotto Mesquita</title>
+<meta name="description" content="Tutorial do Planilha → Jira, app em um único arquivo HTML que cria épicos, estórias e tarefas no Jira Cloud a partir de uma planilha Excel e grava as chaves de volta nela, com simulação, proxy local em Python, roteiro passo a passo e planilha de exemplo.">
+<meta name="author" content="Giovani Perotto Mesquita">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta alegre: roxo e magenta vibrantes, amarelo-girassol, verde-água e coral */
+    --bg: #FFF7EC;
+    --surface: #FFFFFF;
+    --ink: #2B1B3D;
+    --text: #3E3350;
+    --muted: #756986;
+    --line: #F1E2CF;
+    --accent: #0E8074;
+    --accent-soft: #E2F6F2;
+    --accent-strong: #5B2A86;
+    --navy: #5B2A86;
+    --navy-deep: #C2185B;
+    --on-navy: #FFFFFF;
+    --on-navy-muted: #FCE4F0;
+    --gold: #FFB703;
+    --gold-ink: #B35300;
+    --gold-soft: #FFF1C9;
+    --coral: #FF6B6B;
+    --sky: #3A86FF;
+    --mint: #2A9D8F;
+    --pink: #EF476F;
+    --sans: "Hanken Grotesk", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1A1328; --surface: #241A36; --ink: #F7F0FF; --text: #E2D8F0; --muted: #A898C0;
+      --line: #3A2D52; --accent: #5FD3C4; --accent-soft: #1D3A38; --accent-strong: #C9A7F5;
+      --navy: #3D1A5C; --navy-deep: #7A1240; --gold: #FFC94D; --gold-ink: #FFC94D; --gold-soft: #3A2E12;
+      --coral: #FF8A8A; --sky: #6FA8FF; --mint: #4CC3B3; --pink: #FF6F91;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* navegação */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
+    border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 1rem; }
+  .brand { font-family: var(--serif); font-weight: 600; color: var(--accent-strong); text-decoration: none; font-size: 1.05rem; }
+  .nav ul { list-style: none; display: flex; gap: 1.4rem; margin: 0; padding: 0; }
+  .nav ul a { color: var(--muted); text-decoration: none; font-size: 0.93rem; font-weight: 500; }
+  .nav ul a:hover, .nav ul a[aria-current="page"] { color: var(--ink); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang { position: relative; }
+  .lang button { font: inherit; cursor: pointer; }
+  .lang .flag { width: 18px; height: 12px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .lang-current { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem 0.3rem 0.55rem; }
+  .lang-current:hover { border-color: var(--muted); }
+  .lang-now { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .lang .chev { width: 12px; height: 12px; color: var(--muted); transition: transform .15s ease; }
+  .lang-current[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .lang-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10.5rem; padding: 0.3rem; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .lang-list[hidden] { display: none; }
+  .lang-list [role="option"] { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; }
+  .lang-list [role="option"]:hover, .lang-list [role="option"]:focus-visible { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .lang-list [role="option"][aria-selected="true"] { color: var(--accent-strong); font-weight: 600; }
+  .lang-list [role="option"][aria-selected="true"]::after { content: "✓"; margin-left: auto; }
+  @media (max-width: 480px) { .lang-now { font-size: 0; gap: 0; } }
+  [hidden] { display: none !important; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: linear-gradient(90deg, var(--coral), var(--gold), var(--mint)); }
+
+  /* abertura */
+  .hero-band {
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(255,255,255,.07), transparent 60%),
+      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 100%);
+    border-top: 4px solid var(--gold); color: var(--on-navy);
+  }
+  .hero { padding: 3.5rem 0 3.5rem; max-width: 820px; }
+  .crumb { margin: 0 0 1.4rem; font-size: 0.92rem; }
+  .crumb a { color: var(--on-navy-muted); text-decoration: none; }
+  .crumb a:hover { color: var(--gold); }
+  .eyebrow { color: var(--gold); font-weight: 600; font-size: 1rem; margin: 0 0 0.7rem; }
+  h1 { font-family: var(--serif); font-weight: 600; color: var(--on-navy); font-size: clamp(2.3rem, 5.5vw, 3.8rem); line-height: 1.05; letter-spacing: -0.025em; margin: 0; }
+  .dek { font-family: var(--serif); font-style: italic; font-size: clamp(1.1rem, 2.2vw, 1.35rem); color: var(--on-navy-muted); margin: 1.1rem 0 1.6rem; max-width: 58ch; }
+  .byline { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.92rem; color: var(--on-navy-muted); }
+  .byline strong { color: var(--on-navy); font-weight: 600; }
+  .byline .credit { margin-left: auto; font-style: italic; }
+
+  /* layout do artigo */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem; padding: 3rem 0 4rem; align-items: start; }
+  .toc { position: sticky; top: 82px; font-size: 0.92rem; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .toc h2 { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0 0 0.7rem; border: 0; padding: 0; }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; border-left: 2px solid var(--line); }
+  .toc li { counter-increment: toc; }
+  .toc a { display: block; padding: 0.3rem 0 0.3rem 1rem; margin-left: -2px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; line-height: 1.35; }
+  .toc a::before { content: counter(toc) ". "; color: var(--gold-ink); font-weight: 600; }
+  .toc a:hover { color: var(--ink); }
+  .toc a[aria-current="true"] { color: var(--accent-strong); border-left-color: var(--gold); font-weight: 600; }
+
+  article { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: var(--radius); padding: 3rem clamp(1.25rem, 4vw, 3.5rem); min-width: 0; }
+  article section + section { margin-top: 3.2rem; }
+  article h2 { font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: clamp(1.5rem, 2.8vw, 1.9rem); letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 1.1rem; padding-left: 0.9rem; border-left: 3px solid var(--gold); }
+  article h3 { font-family: var(--sans); font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: 2rem 0 0.8rem; }
+  article p, article li { font-family: var(--serif); font-size: 1.12rem; line-height: 1.7; color: var(--text); }
+  article p { margin: 0 0 1.1rem; max-width: 68ch; }
+  article ul, article ol { margin: 0 0 1.1rem; padding-left: 1.4rem; max-width: 68ch; }
+  article li { margin-bottom: 0.3rem; }
+  article strong { color: var(--ink); }
+  sup a { font-family: var(--sans); font-size: 0.72rem; font-weight: 700; text-decoration: none; padding: 0 0.15em; }
+
+  figure { margin: 2rem 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #FFF7EC; }
+  figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--muted); text-align: center; font-family: var(--sans); line-height: 1.5; }
+
+  blockquote { margin: 1.5rem 0; padding: 1.2rem 1.5rem; background: var(--accent-soft); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; }
+  blockquote p { font-size: 1.05rem; margin: 0 0 0.8rem; }
+  blockquote p:last-child { margin-bottom: 0; }
+  blockquote.pull p { font-size: clamp(1.15rem, 2.3vw, 1.35rem); font-style: italic; line-height: 1.45; color: var(--ink); }
+  blockquote cite { font-family: var(--sans); font-size: 0.88rem; font-style: normal; color: var(--muted); }
+
+  /* tabelas */
+  .table-wrap { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  thead th { background: var(--gold-soft); color: var(--ink); font-weight: 600; }
+  tbody th { color: var(--ink); font-weight: 600; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  td code, th code { font-size: 0.9em; }
+
+  /* mitos */
+  .myths { list-style: none; padding: 0; margin: 1.5rem 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .myths li { margin: 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: 10px; }
+  .myths li:nth-child(4n+2) { border-top-color: var(--sky); }
+  .myths li:nth-child(4n+3) { border-top-color: var(--mint); }
+  .myths li:nth-child(4n+4) { border-top-color: var(--gold); }
+  .myths h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .myths p { margin: 0; font-size: 1rem; line-height: 1.6; }
+
+  /* para fixar */
+  .recap { margin: 1.8rem 0 0; padding: 1.1rem 1.4rem; background: var(--gold-soft); border-left: 4px solid var(--mint); border-radius: 0 10px 10px 0; }
+  .recap h3 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: .05em; text-transform: uppercase; color: var(--gold-ink); }
+  .recap ul { margin: 0; padding-left: 1.2rem; }
+  .recap li { font-family: var(--sans); font-size: 0.98rem; line-height: 1.55; margin-bottom: 0.25rem; }
+
+  /* revisão rápida */
+  .quiz { display: grid; gap: 0.7rem; margin: 1.5rem 0; }
+  .quiz details { border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; }
+  .quiz details:nth-child(3n+2) { border-left-color: var(--pink); }
+  .quiz details:nth-child(3n+3) { border-left-color: var(--mint); }
+  .quiz summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); line-height: 1.45; }
+  .quiz details[open] summary { margin-bottom: 0.5rem; }
+  .quiz p { margin: 0; font-size: 1.02rem; }
+
+  .refs { font-family: var(--sans); padding-left: 1.4rem; margin: 0; }
+  .refs li { font-family: var(--sans); font-size: 0.92rem; line-height: 1.55; margin-bottom: 0.7rem; word-break: break-word; }
+  .refs li:target { background: var(--gold-soft); border-radius: 6px; }
+
+  .back { display: inline-block; margin-top: 1rem; font-family: var(--sans); font-size: 0.85rem; text-decoration: none; }
+
+  footer { background: var(--navy-deep); color: var(--on-navy-muted); border-top: 3px solid var(--gold); padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px)); font-size: 0.88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  footer a { color: var(--on-navy); text-decoration: none; }
+  footer a:hover { color: var(--gold); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+  }
+  @media (max-width: 760px) {
+    .myths { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .nav ul { display: none; }
+    .hero { padding: 2.5rem 0; }
+    .wrap { padding: 0 1rem; }
+    article p, article li { font-size: 1.05rem; }
+    th, td { padding: 0.6rem 0.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    .nav, .toc, footer, .back, .crumb { display: none !important; }
+    body { background: #fff; }
+    .hero-band { background: none; color: #111; border: 0; }
+    .hero-band h1 { color: #5B2A86; }
+    .dek, .byline, .byline strong { color: #333; }
+    .layout { display: block; padding: 0; }
+    article { border: 0; padding: 0; }
+    .table-wrap { overflow: visible; }
+    figure, blockquote, .myths li, .recap, .quiz details, tr { break-inside: avoid; }
+  }
+
+  /* blocos de código (Gherkin) */
+  pre.code { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: #2B1B3D; color: #F7F0FF; border-radius: 10px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.92rem; line-height: 1.6; tab-size: 2; }
+  pre.code code { font-family: inherit; white-space: pre; }
+  pre.code .k { color: #FFB703; font-weight: 700; }
+  pre.code .s { color: #5FD3C4; font-weight: 700; }
+  pre.code .c { color: #A898C0; }
+  pre.code .p { color: #C9A7F5; }
+  article code { font-family: Consolas, "Courier New", monospace; font-size: 0.92em; }
+  article :not(pre) > code { background: var(--accent-soft); color: var(--ink); padding: 0.05em 0.35em; border-radius: 4px; }
+
+  /* fórmulas */
+  pre.formula { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.95rem; line-height: 1.5; }
+
+  /* glossário */
+  dl.glossary { margin: 1.2rem 0; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  dl.glossary dt, dl.glossary dd { margin: 0; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 0.95rem; line-height: 1.5; }
+  dl.glossary dt { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--gold-soft) 60%, var(--surface)); }
+  dl.glossary dd { color: var(--text); }
+  dl.glossary dt:nth-last-of-type(1), dl.glossary dd:last-of-type { border-bottom: 0; }
+  @media (max-width: 720px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dt { border-bottom: 0; padding-bottom: 0.2rem; } }
+
+  /* figuras geradas pelo PlantUML e código recolhível */
+  figure.puml img { width: auto; max-width: 100%; margin: 0 auto; background: #FFFFFF; padding: 12px; }
+  details.codebox { margin: 1rem 0 1.5rem; border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 1rem; }
+  details.codebox summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); }
+  details.codebox pre.code { max-height: 480px; overflow: auto; }
+
+  /* nota de atenção */
+  aside.note { margin: 1.2rem 0 1.5rem; padding: 0.8rem 1.1rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; }
+  aside.note p { margin: 0; }
+
+  /* link para o simulador e teclas */
+  .launch { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-weight: 600; font-size: 1rem; background: var(--accent-strong); color: var(--surface); text-decoration: none; padding: 0.65rem 1.2rem; border-radius: 10px; }
+  .launch:hover { background: var(--navy-deep); color: #FFFFFF; }
+  kbd { font-family: var(--sans); font-size: 0.85em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; white-space: nowrap; }
+  .promptbox { position: relative; margin: 1rem 0 1.6rem; }
+  .promptbox pre.code { margin: 0; padding-top: 2.6rem; max-height: 420px; overflow: auto; }
+  .promptbox pre.code code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .promptbox .copy { position: absolute; top: 8px; right: 14px; z-index: 1; font: 600 0.8rem var(--sans); color: #2B1B3D; background: #FFB703; border: 0; border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  /* figura larga rola de lado em telas pequenas (CLAUDE.md, seção 6) */
+  @media (max-width: 720px) { figure { overflow-x: auto; } figure img { width: 680px; max-width: none; } figure figcaption { position: sticky; left: 0; max-width: calc(100vw - 3rem); } }
+  /* endereços longos em código quebram linha em vez de alargar a página */
+  article p code, article li code, article td code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body id="top">
+
+<nav class="nav" aria-label="Navegação do site">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-home>Giovani Perotto Mesquita</a>
+    <div class="nav-right">
+      <ul>
+        <li><a href="index.html" data-home>Início</a></li>
+        <li><a href="about.html" data-about>Sobre</a></li>
+        <li><a href="resume.html" data-resume>Currículo</a></li>
+        <li><a href="projects.html" data-projects aria-current="page">Projetos</a></li>
+        <li><a href="contact.html" data-contact>Contato</a></li>
+      </ul>
+      <div class="lang">
+        <button type="button" class="lang-current" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" data-label="Idioma / Language / Lingua" aria-label="Idioma / Language / Lingua: Português"><span class="lang-now"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg>PT</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="lang-list" id="lang-list" role="listbox" aria-label="Idioma / Language / Lingua" hidden>
+          <button type="button" role="option" id="tab-pt" aria-controls="pt" aria-selected="true" lang="pt-BR" data-code="PT"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg><span>Português</span></button>
+          <button type="button" role="option" id="tab-en" aria-controls="en" aria-selected="false" lang="en" tabindex="-1" data-code="EN"><svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><rect width="19" height="10" fill="#B22234"/><rect y="0.769" width="19" height="0.769" fill="#fff"/><rect y="2.308" width="19" height="0.769" fill="#fff"/><rect y="3.846" width="19" height="0.769" fill="#fff"/><rect y="5.385" width="19" height="0.769" fill="#fff"/><rect y="6.923" width="19" height="0.769" fill="#fff"/><rect y="8.462" width="19" height="0.769" fill="#fff"/><rect width="7.6" height="5.385" fill="#3C3B6E"/></svg><span>English</span></button>
+          <button type="button" role="option" id="tab-it" aria-controls="it" aria-selected="false" lang="it" tabindex="-1" data-code="IT"><svg class="flag" viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg><span>Italiano</span></button>
+          <button type="button" role="option" id="tab-es" aria-controls="es" aria-selected="false" lang="es" tabindex="-1" data-code="ES"><svg class="flag" viewBox="0 0 750 500" aria-hidden="true"><rect width="750" height="500" fill="#AA151B"/><rect y="125" width="750" height="250" fill="#F1BF00"/></svg><span>Español</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</nav>
+
+<!-- ===================== PT ===================== -->
+<div id="pt" role="tabpanel" aria-labelledby="tab-pt" lang="pt-BR">
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projetos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Planilha → Jira: tutorial</h1>
+      <p class="dek">Como transformar as linhas de uma planilha em épicos, estórias e tarefas no Jira, conferir tudo antes de enviar e receber a planilha de volta com as chaves criadas.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado em <time datetime="2026-12-22">22/12/2026</time></span>
+        <span class="credit">Revisado e formatado usando Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-pt">
+    <h2 id="toc-pt">Índice</h2>
+    <ol>
+      <li><a href="#intro-pt">O que é o Planilha → Jira</a></li>
+      <li><a href="#conceitos-pt">Glossário em linguagem simples</a></li>
+      <li><a href="#caminho-pt">Por que existe um proxy</a></li>
+      <li><a href="#planilha-pt">A planilha que o app lê</a></li>
+      <li><a href="#passos-pt">Roteiro 1: simular com a planilha de exemplo</a></li>
+      <li><a href="#jira-pt">Roteiro 2: criar no Jira de verdade</a></li>
+      <li><a href="#conferencia-pt">Conferência: erros e avisos</a></li>
+      <li><a href="#regras-pt">Regras e campos enviados</a></li>
+      <li><a href="#resultado-pt">Depois da execução</a></li>
+      <li><a href="#seguranca-pt">Segurança e privacidade</a></li>
+      <li><a href="#script-pt">Se você usava o script Python</a></li>
+      <li><a href="#erros-pt">Erros comuns</a></li>
+      <li><a href="#revisao-pt">Revisão rápida</a></li>
+      <li><a href="#referencias-pt">Referências</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-pt" aria-labelledby="h-intro-pt">
+<h2 id="h-intro-pt">O que é o Planilha → Jira</h2>
+<p>O Planilha → Jira lê uma planilha Excel com o trabalho planejado e cria os itens correspondentes no Jira: um <strong>épico</strong> por demanda, as <strong>estórias</strong> de cada épico e uma <strong>tarefa</strong> por linha. No fim, ele devolve a mesma planilha com as chaves criadas (ENS-101, ENS-102…) gravadas nas colunas TicketE, TicketS e TicketT. <sup><a href="#ref-1-pt">[1]</a></sup></p>
+<p><a class="launch" href="planilha-jira.html">Abrir o Planilha → Jira <span aria-hidden="true">→</span></a></p>
+<p>É um único arquivo HTML, que abre no navegador, sem instalação. A lógica é a mesma de um script Python que a equipe já usava. A diferença é que, antes de criar qualquer coisa, o app mostra linha por linha o que vai acontecer.</p>
+<h3>O que você precisa saber antes de começar</h3>
+<ul>
+<li><strong>Comece pela Simulação.</strong> É o modo que vem marcado. Ele faz todo o processo e gera chaves fictícias (SIM-…), mas nada vai para o Jira.</li>
+<li><strong>Para o Jira Cloud, você vai precisar do proxy local.</strong> É um pequeno programa em Python que o próprio app gera. A seção “Por que existe um proxy” explica o motivo.</li>
+<li><strong>O app não desfaz nada no Jira.</strong> Item criado fica criado. Por isso existem a simulação, a conferência e a janela de confirmação.</li>
+<li><strong>O token nunca é guardado.</strong> Nem o app nem o proxy o gravam em disco.</li>
+<li><strong>Os dados deste tutorial são fictícios.</strong> Baixe a <a href="planilha-jira-exemplo.xlsx" download>planilha de exemplo</a> para seguir o roteiro.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="conceitos-pt" aria-labelledby="h-conceitos-pt">
+<h2 id="h-conceitos-pt">Glossário em linguagem simples</h2>
+<dl class="glossary">
+<dt>Épico</dt><dd>Um bloco grande de trabalho, que reúne várias estórias. Aqui, cada demanda (coluna Request) vira um épico.</dd>
+<dt>Estória</dt><dd>Uma entrega com valor para quem usa o sistema, dentro de um épico. No Jira em português o tipo costuma se chamar “História”.</dd>
+<dt>Tarefa</dt><dd>Um passo concreto para fazer a estória: desenvolver, testar, analisar. Cada linha da planilha vira uma tarefa, e o tipo dela no Jira vem da coluna Etapa.</dd>
+<dt>Chave</dt><dd>O código que o Jira dá a cada item, formado pelo projeto e um número: ENS-101. É o que o app grava de volta na planilha.</dd>
+<dt>Token de API</dt><dd>Uma senha própria para programas, criada na sua conta Atlassian. Ela substitui a senha da conta nas chamadas à API, pode ter prazo de validade e pode ser revogada sem mexer na sua senha. <sup><a href="#ref-2-pt">[2]</a></sup></dd>
+<dt>Proxy local</dt><dd>Um programa que roda no seu computador e repassa os pedidos do app ao Jira. Ele existe só para contornar o bloqueio do navegador descrito abaixo.</dd>
+<dt>CORS</dt><dd>A regra do navegador que impede uma página de ler a resposta de outro site, a não ser que esse site autorize. <sup><a href="#ref-6-pt">[6]</a></sup></dd>
+<dt>Transição</dt><dd>A mudança de status de um item no fluxo do Jira, como “A fazer” para “Em andamento”. Cada transição tem um número (ID) que varia de um Jira para outro. <sup><a href="#ref-8-pt">[8]</a></sup></dd>
+<dt>ADF</dt><dd>O formato de documento que a API do Jira pede para textos longos, como a descrição. O app converte o texto da planilha para ele. <sup><a href="#ref-9-pt">[9]</a></sup></dd>
+</dl>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="caminho-pt" aria-labelledby="h-caminho-pt">
+<h2 id="h-caminho-pt">Por que existe um proxy</h2>
+<p>O app roda dentro do navegador. Quando ele chama o Jira Cloud direto, o navegador envia antes um pedido de verificação e só entrega a resposta se o Jira disser que aceita chamadas daquela página. O Jira Cloud não faz isso para chamadas com token de API, e o navegador bloqueia a resposta. <sup><a href="#ref-5-pt">[5]</a></sup> <sup><a href="#ref-6-pt">[6]</a></sup></p>
+<figure>
+<img src="rc_images/PlanilhaJiraFluxo.svg" alt="Diagrama do caminho dos dados. 1: a planilha .xlsx do seu computador é carregada no navegador, onde o app lê, confere e monta os pedidos. 2: no modo Proxy local, o navegador envia os pedidos com o token ao proxy, um programa Python que roda em 127.0.0.1, porta 8787. 3: o proxy repassa os pedidos ao Jira Cloud por HTTPS. 4: as chaves criadas voltam ao navegador. 5: o app oferece a planilha atualizada para download. Uma seta tracejada vermelha, com um X, vai do navegador direto ao Jira: no modo Direto, o Jira Cloud não libera o navegador (CORS) e a resposta é bloqueada. Notas: no modo Simulação nada sai do navegador, as chaves são fictícias, SIM-ENS-1 e assim por diante, e a planilha baixada leva -SIMULACAO no nome; o token fica só na memória da página e do pedido, nem o app nem o proxy o gravam em disco." width="1000" height="496" loading="lazy">
+<figcaption>O caminho dos dados. No modo Direto, o Jira Cloud bloqueia o navegador; por isso existe o proxy local.</figcaption>
+</figure>
+<p>O proxy resolve isso sem mexer no Jira. Ele roda no seu computador, no endereço 127.0.0.1, que só o próprio computador acessa. O navegador fala com o proxy, que libera a página, e o proxy fala com o Jira como qualquer programa faria. A autenticação continua a mesma: e-mail e token no cabeçalho Authorization. <sup><a href="#ref-3-pt">[3]</a></sup></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Modo</th><th>O que acontece</th><th>Quando usar</th></tr></thead>
+<tbody>
+<tr><td><strong>Simulação</strong></td><td>Nada sai do navegador. As chaves são fictícias (SIM-ENS-1…).</td><td>Sempre antes da primeira criação real e para conferir uma planilha nova.</td></tr>
+<tr><td><strong>Proxy local</strong></td><td>Os pedidos passam por <code>proxy-jira.py</code> no seu computador.</td><td>Jira Cloud (o caso normal).</td></tr>
+<tr><td><strong>Direto</strong></td><td>O navegador chama o Jira sem intermediário.</td><td>Só se o servidor Jira tiver sido configurado para aceitar chamadas desta página. No Jira Cloud, não funciona.</td></tr>
+</tbody></table></div>
+<p>O proxy usa só a biblioteca padrão do Python 3.7 ou mais novo, então não há nada para instalar além do próprio Python. A documentação do Python avisa que esse servidor embutido não é feito para produção. <sup><a href="#ref-10-pt">[10]</a></sup> Aqui ele não é: atende só o seu computador, só enquanto a janela estiver aberta.</p>
+<p><strong>Aviso do Chrome.</strong> Se você abrir o app pelo site (giovanipm.github.io), o Chrome pode pedir permissão para a página acessar a rede local, porque ela chama 127.0.0.1. Permita para este site. Com o arquivo salvo e aberto do seu computador, essa situação é diferente. <sup><a href="#ref-7-pt">[7]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="planilha-pt" aria-labelledby="h-planilha-pt">
+<h2 id="h-planilha-pt">A planilha que o app lê</h2>
+<p>O app lê a aba chamada <strong>Planilha</strong>, com os nomes das colunas na linha 1. A ordem das colunas não importa, e colunas extras (uma Observação, por exemplo) são ignoradas e continuam no arquivo. Os nomes precisam ser exatamente estes, com acento:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Coluna</th><th>Para que serve</th></tr></thead>
+<tbody>
+<tr><td>Projeto</td><td>Chave do projeto no Jira (ENS, TRE). Obrigatória.</td></tr>
+<tr><td>Request, Épico</td><td>Formam o nome e o identificador do épico: “[Request] - Épico”.</td></tr>
+<tr><td>Data, Módulo, Tipo, Usuário Projeto, Retorno, Prioridade</td><td>Campos do épico. A Data vai como AAAA-MM-DD; o app aceita célula de data do Excel, texto AAAA-MM-DD ou DD/MM/AAAA.</td></tr>
+<tr><td>Task, Estória</td><td>Formam o nome da estória (“[Tipo] - [Task] - Estória”) e o identificador dela (“[Task] - Estória”).</td></tr>
+<tr><td>US, Pontos, UUID PO</td><td>Descrição, pontos e relator da estória.</td></tr>
+<tr><td>Tarefa, Etapa, Horas, UUID Recurso</td><td>Nome, tipo no Jira, estimativa e responsável da tarefa. O UUID Recurso também é o responsável pela estória.</td></tr>
+<tr><td>TicketE, TicketS, TicketT</td><td>Chaves do épico, da estória e da tarefa. Vazio ou 0 significa “criar”. Uma chave significa “já existe”.</td></tr>
+</tbody></table></div>
+<p>Os campos UUID são os identificadores de conta do Jira (accountId), não nomes nem e-mails.</p>
+<h3>Como as linhas viram itens</h3>
+<figure>
+<img src="rc_images/PlanilhaJiraHierarquia.svg" alt="Diagrama em duas partes. À esquerda, a planilha de exemplo: linha 2, projeto ENS, Request 50101, Task 70001; linha 3, ENS, 50101, 70001; linha 4, ENS, 50101, 70002; linha 5, TRE, 50102, 70010; linha 6, ENS, 50103, 70020, com TicketE ENS-50. À direita, o que o app cria. Épico 50101 Portal de pagamentos, das linhas 2 a 4, com duas estórias: 70001 Segunda via do boleto, das linhas 2 e 3, com as tarefas Criar a tela de segunda via e Testar a tela de segunda via; e 70002 Extrato do cliente, da linha 4, com a tarefa API do extrato. Épico 50102 Relatórios gerenciais, do projeto TRE, linha 5, com a estória 70010 Painel de vendas e a tarefa Modelar o painel. Épico ENS-50, que já existe e não é criado, linha 6, com a estória 70020 Migrar cadastro de clientes e a tarefa Script de migração. Regras: mesmo [Request] - Épico é o mesmo épico; mesmo [Task] - Estória é a mesma estória; cada linha é uma tarefa. Total: 2 épicos, 4 estórias e 5 tarefas, 11 itens, o que a Simulação mostra." width="1000" height="620" loading="lazy">
+<figcaption>As cinco linhas da planilha de exemplo viram 11 itens: o identificador do épico e o da estória decidem o que é reaproveitado.</figcaption>
+</figure>
+<ul>
+<li><strong>Linhas com o mesmo “[Request] - Épico” usam o mesmo épico.</strong> Ele é criado na primeira linha e reaproveitado nas outras, mesmo que haja outras linhas no meio.</li>
+<li><strong>Linhas com o mesmo “[Task] - Estória” usam a mesma estória.</strong></li>
+<li><strong>Cada linha cria uma tarefa</strong>, a não ser que a coluna TicketT já tenha chave.</li>
+<li><strong>Uma chave já preenchida vale para as outras linhas do mesmo épico ou estória.</strong> Na linha 6 do exemplo, TicketE = ENS-50: o épico já existe, então o app cria só a estória e a tarefa, penduradas nele.</li>
+<li><strong>O marcador 🧑‍💼 corta o nome da estória.</strong> Se a célula Estória tiver “Segunda via do boleto 🧑‍💼 PO: Pessoa PO”, vai para o Jira só o que vem antes do marcador.</li>
+<li><strong>Linhas totalmente vazias são ignoradas</strong> e continuam vazias na planilha devolvida.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="passos-pt" aria-labelledby="h-passos-pt">
+<h2 id="h-passos-pt">Roteiro 1: simular com a planilha de exemplo</h2>
+<p>Este roteiro não envia nada. Ele serve para ver o processo inteiro com segurança.</p>
+<ol>
+<li>Baixe a <a href="planilha-jira-exemplo.xlsx" download>planilha de exemplo</a> e abra o <a href="planilha-jira.html">app</a>. O modo <strong>Simulação</strong> já vem marcado.</li>
+<li>Na seção <strong>2 Planilha</strong>, clique em <strong>escolha o arquivo</strong> e escolha <code>planilha-jira-exemplo.xlsx</code>. Arrastar o arquivo para o quadro tracejado também funciona.</li>
+<li>Confira as etiquetas: <strong>5 linhas, 2 épicos a criar, 4 estórias a criar, 5 tarefas a criar</strong>. Na tabela, as linhas 3 e 4 mostram “↑ mesmo da linha 2” no épico, e a linha 6 mostra ENS-50, que já existe.
+<figure>
+<img src="rc_images/PlanilhaJiraPlanilha.png" alt="Seção 2, Planilha, com planilha-jira-exemplo.xlsx carregada: “5 linhas lidas da aba Planilha”; etiquetas 5 linhas, 2 épicos a criar, 4 estórias a criar e 5 tarefas a criar; tabela com as colunas Linha, Projeto, Épico, Estória, Tarefa, Etapa (tipo), Horas, TicketE, TicketS, TicketT e Conferência; nas linhas 3 e 4 o épico aparece como “↑ mesmo da linha 2”, na linha 3 a estória também; na linha 6 o TicketE já tem ENS-50; todas as linhas com “✔ ok” na conferência." width="1108" height="796" loading="lazy">
+<figcaption>A planilha de exemplo carregada. Antes de enviar qualquer coisa, a tabela mostra o que será criado e o que será reaproveitado.</figcaption>
+</figure></li>
+<li>Clique na linha 4 (ou chegue nela com Tab e tecle Enter). A janela mostra que o épico é o da linha 2 e traz o pedido completo da estória e da tarefa. Feche com <strong>Fechar</strong> ou Esc.
+<figure>
+<img src="rc_images/PlanilhaJiraLinha.png" alt="Janela “Linha 4: o que será enviado”: na parte Épico, “Usa o item criado na linha 2. Nada é enviado.”; na parte Estória, o pedido POST /rest/api/3/issue em JSON, com assignee id-dev-0001, customfield_10022 igual a 3, description em formato de documento do Jira com o texto “Como cliente, quero ver meu extrato do mês.”, issuetype História e parent com a chave do épico ainda a criar; botão Fechar." width="876" height="740" loading="lazy">
+<figcaption>Clicar numa linha mostra o pedido exato que vai ao Jira. A chave do item pai aparece entre ‹ › porque ainda não existe.</figcaption>
+</figure></li>
+<li>Na seção <strong>3 Criar no Jira</strong>, clique em <strong>Simular criação</strong>. A confirmação diz “Simulação de 2 épicos, 4 estórias e 5 tarefas. Nada será enviado ao Jira.” Clique em <strong>Simular</strong>.</li>
+<li>Espere a mensagem <strong>Concluído: 11 itens criados, 0 falhas.</strong> O log mostra cada pedido, na ordem, e as transições que seriam aplicadas.
+<figure>
+<img src="rc_images/PlanilhaJiraExecucao.png" alt="Seção 3, Criar no Jira, depois da simulação: botões Simular criação e Parar, aviso amarelo do modo simulação, barra de progresso cheia, “Concluído: 11 itens criados, 0 falhas.”, botões Baixar planilha atualizada e Baixar log; o log mostra a linha 2 criando o épico [50101] - Portal de pagamentos (SIM-ENS-1, transições 11 e 21), a estória [Melhoria] - [70001] - Segunda via do boleto (SIM-ENS-2, transição 21) e a tarefa Criar a tela de segunda via (SIM-ENS-3); na linha 3, épico e estória já criados nesta execução e a tarefa SIM-ENS-4." width="1108" height="680" loading="lazy">
+<figcaption>A simulação completa. As chaves SIM- são fictícias e nada foi enviado.</figcaption>
+</figure></li>
+<li>Clique em <strong>Baixar planilha atualizada</strong>. O arquivo sai como <code>planilha-jira-exemplo-SIMULACAO.xlsx</code>, com SIM-ENS-1, SIM-ENS-2… nas colunas TicketE, TicketS e TicketT. Abra no Excel: o resto da planilha, inclusive formatação e a aba Leia-me, está como antes.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="jira-pt" aria-labelledby="h-jira-pt">
+<h2 id="h-jira-pt">Roteiro 2: criar no Jira de verdade</h2>
+<p>Faça a simulação antes. Depois, com a sua planilha (não a de exemplo, que usa projetos e IDs inventados):</p>
+<ol>
+<li><strong>Crie um token de API</strong> na sua conta Atlassian (Configurações da conta → Segurança → Tokens de API). Copie o valor na hora: ele não aparece de novo. Escolha um prazo de validade curto. <sup><a href="#ref-2-pt">[2]</a></sup></li>
+<li>No app, marque <strong>Proxy local</strong> e preencha a <strong>URL do Jira</strong> (por exemplo <code>https://sua-empresa.atlassian.net</code>), o <strong>E-mail da conta</strong> e o <strong>Token de API</strong>. Se você já usava o script, pode clicar em <strong>Importar setup.json</strong> em vez de digitar.
+<figure>
+<img src="rc_images/PlanilhaJiraConexao.png" alt="Seção 1, Conexão com o Jira, no modo Proxy local: três cartões de modo (Simulação, Proxy local marcado, Direto), campos URL do Jira com https://sua-empresa.atlassian.net, URL do proxy com http://127.0.0.1:8787, E-mail da conta com voce@exemplo.com e Token de API mascarado; botões Importar setup.json, Testar conexão e Baixar proxy local (Python); caixa “Lembrar modo, URL, proxy e e-mail neste navegador (o token nunca é guardado)” desmarcada; o quadro “Por que um proxy?” aberto, explicando o bloqueio do navegador (CORS) e como rodar python proxy-jira.py." width="1280" height="801" loading="lazy">
+<figcaption>A conexão em modo Proxy local. A URL e o e-mail são fictícios.</figcaption>
+</figure></li>
+<li>Clique em <strong>Baixar proxy local (Python)</strong>. O arquivo <code>proxy-jira.py</code> já vem com a URL do Jira e a porta da tela.</li>
+<li>Abra um terminal na pasta do download e rode o proxy. Deixe a janela aberta enquanto usa o app:
+<pre class="code">python proxy-jira.py
+Proxy em http://127.0.0.1:8787 -> https://sua-empresa.atlassian.net (Ctrl+C encerra)</pre></li>
+<li>Clique em <strong>Testar conexão</strong>. O esperado é <strong>Conectado como</strong> seguido do seu nome no Jira.</li>
+<li>Abra a seção <strong>4 Regras e campos enviados</strong> e confira as transições do seu projeto (veja a seção “Regras e campos enviados”).</li>
+<li>Carregue a sua planilha e confira a coluna <strong>Conferência</strong>. Corrija o que estiver com ✖ na planilha e carregue de novo.</li>
+<li>Clique em <strong>Criar itens no Jira</strong>. A confirmação mostra quantos itens serão criados e em qual endereço, e lembra que o app não desfaz itens criados. Clique em <strong>Criar</strong>.</li>
+<li>No fim, clique em <strong>Baixar planilha atualizada</strong>. Ela sai com o mesmo nome da original; guarde as duas versões até conferir o resultado. Clique também em <strong>Baixar log</strong>, que guarda o registro da execução em <code>log-planilha-jira.txt</code>.</li>
+<li>Encerre o proxy com Ctrl+C no terminal.</li>
+</ol>
+<p>Cada item é criado por <code>POST /rest/api/3/issue</code>, e as transições vêm logo depois, no próprio item criado. <sup><a href="#ref-4-pt">[4]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="conferencia-pt" aria-labelledby="h-conferencia-pt">
+<h2 id="h-conferencia-pt">Conferência: erros e avisos</h2>
+<p>Logo depois de carregar a planilha, o app confere cada linha e escreve o resultado na coluna <strong>Conferência</strong>. Há dois níveis:</p>
+<figure>
+<img src="rc_images/PlanilhaJiraErros.png" alt="Seção 2 com uma planilha que tem problemas: etiquetas 2 linhas com erro e 1 aviso; na linha 3, “✖ Horas inválidas: quatro”; na linha 4, o aviso “⚠ TicketS = ERRO na planilha: será criado de novo”; na linha 5, sem projeto, “✖ Projeto vazio”; abaixo, a seção 3 mostra a mensagem vermelha “Corrija as 2 linhas com erro (coluna Conferência) e carregue a planilha de novo.”" width="1108" height="1059" loading="lazy">
+<figcaption>Erros (✖) impedem a execução; avisos (⚠) só chamam a atenção.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Nível</th><th>Situação</th><th>O que fazer</th></tr></thead>
+<tbody>
+<tr><td>✖ erro</td><td>Projeto vazio</td><td>Preencha a chave do projeto.</td></tr>
+<tr><td>✖ erro</td><td>Etapa vazia, numa tarefa a criar</td><td>A Etapa é o tipo da tarefa no Jira: preencha com um tipo que exista no projeto.</td></tr>
+<tr><td>✖ erro</td><td>Horas inválidas</td><td>Use número (8, 2.5 ou 2,5).</td></tr>
+<tr><td>✖ erro</td><td>UUID Recurso vazio, numa estória ou tarefa a criar</td><td>Preencha o accountId do responsável.</td></tr>
+<tr><td>⚠ aviso</td><td>Épico, Estória, Usuário Projeto ou UUID PO vazios</td><td>Pode seguir, mas o item vai com o campo vazio.</td></tr>
+<tr><td>⚠ aviso</td><td>Data não reconhecida</td><td>Vai como está escrita; o Jira pode recusar.</td></tr>
+<tr><td>⚠ aviso</td><td>ERRO numa coluna Ticket</td><td>O item será criado de novo. Veja “Depois da execução”.</td></tr>
+</tbody></table></div>
+<p>Com qualquer erro, o botão de criar só mostra a mensagem “Corrija as N linhas com erro”. A correção é feita na planilha, no Excel, e depois ela é carregada de novo.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="regras-pt" aria-labelledby="h-regras-pt">
+<h2 id="h-regras-pt">Regras e campos enviados</h2>
+<p>Algumas coisas mudam de um Jira para outro. O app deixa essas regras na seção <strong>4</strong>, salvas neste navegador.</p>
+<figure>
+<img src="rc_images/PlanilhaJiraRegras.png" alt="Seção 4, Regras e campos enviados, aberta: Projetos sem relator (reporter) com TRE; Tipo de item da estória no Jira com História; tabela Transições depois de criar com o projeto ENS, “11, 21” no épico criado e “21” na estória criada, e o botão Remover; botões + Adicionar projeto e Restaurar padrão; tabela Campos enviados ao Jira, que liga cada campo do Jira (summary, customfield_10018, customfield_10101 a customfield_11400, issuetype, description, assignee, reporter, customfield_10022, parent, timetracking.originalEstimate, project) à coluna da planilha de onde ele vem." width="1108" height="1260" loading="lazy">
+<figcaption>As regras que mudam de um Jira para outro ficam na tela, e a tabela de campos mostra de onde sai cada valor.</figcaption>
+</figure>
+<ul>
+<li><strong>Projetos sem relator (reporter).</strong> Em alguns projetos o campo reporter não pode ser enviado. Nos projetos da lista (no padrão, TRE), estória e tarefa vão sem ele.</li>
+<li><strong>Tipo de item da estória.</strong> O nome do tipo no seu Jira: “História”, “Story”, “Estória”… Precisa ser exatamente o nome cadastrado.</li>
+<li><strong>Transições depois de criar.</strong> Para cada projeto, os IDs das transições aplicadas no épico e na estória recém-criados, na ordem. No padrão, ENS leva o épico por 11 e 21 e a estória por 21. Para descobrir os IDs do seu fluxo, abra no navegador, já logado no Jira, <code>https://sua-empresa.atlassian.net/rest/api/3/issue/CHAVE/transitions</code> trocando CHAVE por um item real: a resposta lista as transições possíveis a partir do status atual, com o id de cada uma. <sup><a href="#ref-8-pt">[8]</a></sup> Uma transição que falha só gera aviso no log; o item continua criado.</li>
+</ul>
+<p>A tabela <strong>Campos enviados ao Jira</strong> mostra de qual coluna vem cada campo. Os campos <code>customfield_…</code> são campos personalizados do Jira em que o script foi feito. Se o seu Jira usa outros números, o Jira recusa o pedido e o log mostra a mensagem dele (por exemplo “HTTP 400 — customfield_10101: …”). Nesse caso, o app precisa ser ajustado para os seus campos. <sup><a href="#ref-4-pt">[4]</a></sup></p>
+<p>Textos longos (descrição do épico, da estória e da tarefa) vão no formato de documento do Jira, com um parágrafo. <sup><a href="#ref-9-pt">[9]</a></sup> Os resumos (summary) são cortados em 250 caracteres, e as quebras de linha viram espaços.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="resultado-pt" aria-labelledby="h-resultado-pt">
+<h2 id="h-resultado-pt">Depois da execução</h2>
+<ul>
+<li><strong>A planilha devolvida muda só três colunas.</strong> O app troca apenas as células TicketE, TicketS e TicketT das linhas processadas. Fórmulas, formatação, filtros, outras abas e colunas extras ficam como estavam.</li>
+<li><strong>ERRO marca o que falhou.</strong> Se o Jira recusar um item, a célula recebe ERRO e o log traz o motivo. Os filhos de um item que falhou nem são tentados: também recebem ERRO.</li>
+<li><strong>Executar de novo é seguro.</strong> Depois de uma criação real, as chaves criadas passam a valer como “já existe”. Um novo clique em <strong>Criar itens no Jira</strong> só tenta o que ficou com ERRO ou o que não foi processado. Se nada faltar, a mensagem é “Nada a criar: todas as linhas já têm chaves.”</li>
+<li><strong>Parar não perde o que foi feito.</strong> O botão <strong>Parar</strong> termina a linha em andamento e para. As chaves já criadas ficam valendo: clique em criar de novo para continuar de onde parou.</li>
+<li><strong>Na planilha, ERRO também significa “criar de novo”.</strong> Ao carregar uma planilha que já tem ERRO em alguma coluna Ticket, o app avisa e cria aquele item outra vez.</li>
+<li><strong>Baixe antes de fechar.</strong> Se houver resultado de uma criação real ainda não baixado, o navegador pergunta antes de fechar a aba.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="seguranca-pt" aria-labelledby="h-seguranca-pt">
+<h2 id="h-seguranca-pt">Segurança e privacidade</h2>
+<ul>
+<li><strong>O token fica só na memória.</strong> Ele está no campo da tela e em cada pedido, e some ao fechar a aba. A opção <strong>Lembrar</strong> guarda no navegador o modo, a URL, o endereço do proxy e o e-mail, nunca o token.</li>
+<li><strong>O setup.json também fica só na memória.</strong> O app mostra o nome dos cabeçalhos importados, sem o valor. Não coloque esse arquivo em pasta compartilhada nem em repositório.</li>
+<li><strong>O proxy só serve o seu computador.</strong> Ele escuta só em 127.0.0.1, só repassa caminhos <code>/rest/api/</code>, só para a URL do Jira gravada nele. Entre as páginas abertas no navegador, só atende esta (do site ou do seu computador) e recusa as de outros sites. Ele repassa apenas os cabeçalhos Authorization e Content-Type e não grava nada.</li>
+<li><strong>O app não fala com mais ninguém.</strong> Ele não carrega nada da internet e só faz pedidos para o proxy ou para a URL do Jira informada.</li>
+<li><strong>Prefira tokens com prazo curto</strong> e revogue o token quando não precisar mais dele. <sup><a href="#ref-2-pt">[2]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="script-pt" aria-labelledby="h-script-pt">
+<h2 id="h-script-pt">Se você usava o script Python</h2>
+<p>O app faz o mesmo que <code>processa_refatorado.py</code>, com os mesmos campos e a mesma ordem. Com a planilha de exemplo, os dois geraram as mesmas chaves num Jira de mentira. <sup><a href="#ref-1-pt">[1]</a></sup> Algumas diferenças são de propósito:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Situação</th><th>Script</th><th>App</th></tr></thead>
+<tbody>
+<tr><td>Transição da estória</td><td>Aplicada no épico</td><td>Aplicada na própria estória</td></tr>
+<tr><td>Épico que volta depois de outro (A, B, A)</td><td>Cria um épico A duplicado</td><td>Reaproveita o primeiro</td></tr>
+<tr><td>Linha totalmente vazia</td><td>Tenta criar itens vazios</td><td>Ignora</td></tr>
+<tr><td>ERRO numa coluna Ticket</td><td>Trata como chave</td><td>Cria de novo</td></tr>
+<tr><td>Item pai que falhou</td><td>Envia os filhos com pai ERRO</td><td>Não envia os filhos</td></tr>
+<tr><td>Data como data do Excel</td><td>Falha ao montar o pedido</td><td>Converte para AAAA-MM-DD</td></tr>
+<tr><td>Pontos vazio</td><td>Envia um valor que não é JSON válido</td><td>Envia vazio (null)</td></tr>
+<tr><td>Horas</td><td>“8.0h”</td><td>“8h” (mesmo valor)</td></tr>
+<tr><td>Linhas com dado faltando</td><td>Descobre na hora do envio</td><td>Bloqueia antes, na conferência</td></tr>
+<tr><td>Planilha gravada</td><td>Reescreve o arquivo inteiro pelo pandas</td><td>Troca só as células Ticket</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="erros-pt" aria-labelledby="h-erros-pt">
+<h2 id="h-erros-pt">Erros comuns</h2>
+<ul class="myths">
+<li><h3>“Falha: não foi possível falar com…”</h3><p>No modo Direto, é o bloqueio do navegador: use o proxy. No modo Proxy local, o proxy não está rodando, está em outra porta ou foi baixado com outra URL do Jira. Baixe de novo e confira a mensagem que ele mostra ao iniciar.</p></li>
+<li><h3>HTTP 401</h3><p>E-mail ou token errados, ou token vencido ou revogado. Crie outro token e confira o e-mail da conta. <sup><a href="#ref-3-pt">[3]</a></sup></p></li>
+<li><h3>HTTP 400 com o nome de um campo</h3><p>O Jira recusou o pedido. Os motivos mais comuns: tipo de item (Etapa ou o tipo da estória) que não existe no projeto, valor de lista (Módulo, Tipo) diferente do cadastrado ou campo personalizado que não existe no seu Jira.</p></li>
+<li><h3>Transição com falha no log</h3><p>O ID não existe no fluxo ou não é permitido a partir do status atual. O item foi criado; ajuste os IDs na seção 4.</p></li>
+<li><h3>Pular a simulação</h3><p>A simulação mostra quantos itens serão criados. Se o número surpreender, é a planilha que está diferente do esperado, e é melhor descobrir antes.</p></li>
+<li><h3>Usar a planilha velha depois da criação</h3><p>Se você carregar de novo a planilha original, sem as chaves, o app vai criar tudo outra vez. Trabalhe sempre com a planilha baixada depois da execução.</p></li>
+<li><h3>O Chrome bloqueou o proxy</h3><p>Abrindo o app pelo site, o Chrome pode pedir permissão de rede local. Se ela foi negada, libere nas configurações do site (o cadeado ao lado do endereço). <sup><a href="#ref-7-pt">[7]</a></sup></p></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="revisao-pt" aria-labelledby="h-revisao-pt">
+<h2 id="h-revisao-pt">Revisão rápida</h2>
+<div class="recap">
+<h3>Para lembrar</h3>
+<ul>
+<li>Simule antes de criar: a simulação faz tudo, menos enviar.</li>
+<li>No Jira Cloud, use o proxy local; o modo Direto esbarra no bloqueio do navegador.</li>
+<li>Mesmo “[Request] - Épico” é o mesmo épico; mesmo “[Task] - Estória” é a mesma estória; cada linha é uma tarefa.</li>
+<li>Chave preenchida é “já existe”; vazio, 0 ou ERRO é “criar”.</li>
+<li>Erros na Conferência bloqueiam; avisos não.</li>
+<li>A planilha devolvida muda só TicketE, TicketS e TicketT.</li>
+<li>O token não é guardado, e o app não desfaz itens no Jira.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>1. A planilha tem três linhas com Request 50101 e Épico “Portal”, e uma linha de outro épico entre elas. Quantos épicos o app cria?</summary><p>Um para o Portal e um para o outro, dois no total. O épico “[50101] - Portal” é criado na primeira linha e reaproveitado nas outras, mesmo com a linha do meio.</p></details>
+<details><summary>2. Por que o modo Direto não funciona com o Jira Cloud?</summary><p>Porque o navegador só entrega a resposta de outro site quando ele autoriza (CORS), e o Jira Cloud não autoriza chamadas com token vindas de uma página. O proxy local faz o pedido fora do navegador.</p></details>
+<details><summary>3. Uma tarefa voltou com ERRO. O que fazer?</summary><p>Leia o motivo no log, corrija o que for preciso (no Jira ou nas regras) e clique em criar de novo: só o que ficou com ERRO é tentado. Se fechou o app, carregue a planilha baixada, que tem ERRO naquela célula, e crie de novo.</p></details>
+<details><summary>4. A célula TicketE tem ENS-50. O que acontece com essa linha?</summary><p>O épico não é criado: a estória e a tarefa são criadas dentro do ENS-50.</p></details>
+<details><summary>5. O que a opção Lembrar guarda?</summary><p>O modo, a URL do Jira, o endereço do proxy e o e-mail, neste navegador. O token nunca.</p></details>
+</div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="referencias-pt" aria-labelledby="h-referencias-pt">
+<h2 id="h-referencias-pt">Referências</h2>
+<ol class="refs">
+<li id="ref-1-pt"><strong>Planilha → Jira</strong> (o app), arquivo único em HTML, <a href="planilha-jira.html">planilha-jira.html</a>, com a lógica traduzida dos scripts Python <code>processa_refatorado.py</code> e <code>jiralib.py</code> do autor. Capturas e roteiro feitos em 22/12/2026 com a <a href="planilha-jira-exemplo.xlsx" download>planilha de exemplo</a>, de dados fictícios. Os testes usaram um Jira de mentira, que roda no próprio computador e responde como a API: não houve teste contra um Jira Cloud de verdade. Para ler e gravar .xlsx, o app traz embutida a biblioteca JSZip 3.10.2, sob licença MIT ou GPLv3, como diz o cabeçalho dentro do arquivo.</li>
+<li id="ref-2-pt">Atlassian, <strong>Manage API tokens for your Atlassian account</strong>, central de suporte, acesso em 22/12/2026, <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/" rel="noopener">support.atlassian.com</a>. Explica como criar e revogar o token. Diz que, desde 15/12/2024, um token novo expira por padrão em um ano, com prazo escolhido entre 1 e 365 dias, e que o valor não pode ser visto de novo depois de criado.</li>
+<li id="ref-3-pt">Atlassian, <strong>Basic auth for REST APIs</strong>, documentação do Jira Cloud, acesso em 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/" rel="noopener">developer.atlassian.com</a>. Mostra o cabeçalho Authorization montado com <code>e-mail:token</code> em base64 e diz que a senha da conta não serve mais para a API.</li>
+<li id="ref-4-pt">Atlassian, <strong>The Jira Cloud platform REST API v3, grupo Issues</strong>, acesso em 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/" rel="noopener">developer.atlassian.com</a>. Descreve <em>Create issue</em> (<code>POST /rest/api/3/issue</code>), <em>Get transitions</em> e <em>Transition issue</em>. O app, como o script original, cria pela versão 3 e aplica as transições pela versão 2 (<code>/rest/api/2/issue/{chave}/transitions</code>).</li>
+<li id="ref-5-pt">Atlassian, pedido <strong>JRACLOUD-65573</strong> no rastreador público, <a href="https://jira.atlassian.com/browse/JRACLOUD-65573" rel="noopener">jira.atlassian.com</a>, e a discussão <strong>CORS error with Jira REST API on Cloud</strong>, <a href="https://community.atlassian.com/t5/Jira-questions/CORS-error-with-Jira-REST-API-on-Cloud/qaq-p/1018216" rel="noopener">community.atlassian.com</a>, acesso em 22/12/2026. Tratam do bloqueio de CORS ao chamar a API do Jira Cloud com token a partir do navegador. Não são documentação oficial: são o pedido de melhoria e o relato de usuários.</li>
+<li id="ref-6-pt">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, acesso em 22/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explica por que o navegador só entrega a resposta de outro site quando esse site permite, e o pedido prévio (<em>preflight</em>, com o método OPTIONS) que o navegador faz antes de um POST com JSON.</li>
+<li id="ref-7-pt">Chrome for Developers, <strong>New permission prompt for Local Network Access</strong>, publicado em 09/06/2025, <a href="https://developer.chrome.com/blog/local-network-access" rel="noopener">developer.chrome.com</a>, e o guia <strong>Local Network Access</strong>, <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access" rel="noopener">developer.chrome.com</a>, acesso em 22/12/2026. O Chrome passa a pedir permissão quando um site público chama endereços do próprio computador, como 127.0.0.1. As fontes divergem na versão: o artigo de 2025 anuncia a chegada gradual, e o guia dá o Chrome 142 como lançamento.</li>
+<li id="ref-8-pt">Atlassian Community, <strong>Obtain transition ID for API request</strong>, acesso em 22/12/2026, <a href="https://community.atlassian.com/forums/Jira-questions/Obtain-transition-ID-for-API-request/qaq-p/1813246" rel="noopener">community.atlassian.com</a>. Mostra que um GET em <code>/rest/api/3/issue/{chave}/transitions</code> lista as transições possíveis a partir do status atual do item, com os IDs. É resposta da comunidade, não documentação oficial.</li>
+<li id="ref-9-pt">Atlassian, <strong>Atlassian Document Format: document structure</strong>, acesso em 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/" rel="noopener">developer.atlassian.com</a>. Define o documento (<code>doc</code>, versão 1) com parágrafos e textos, o formato que a API v3 pede para descrições.</li>
+<li id="ref-10-pt">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentação do Python 3, acesso em 22/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Avisa que o módulo não é recomendado para produção e que só faz verificações básicas de segurança. <code>ThreadingHTTPServer</code>, usado pelo proxy, existe desde o Python 3.7.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+<!-- ===================== EN ===================== -->
+<div id="en" role="tabpanel" aria-labelledby="tab-en" lang="en" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projects</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Spreadsheet → Jira: tutorial</h1>
+      <p class="dek">How to turn the rows of a spreadsheet into epics, stories and tasks in Jira, check everything before sending, and get the spreadsheet back with the created keys.</p>
+      <div class="byline">
+        <span>By <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Published on <time datetime="2026-12-22">22 December 2026</time></span>
+        <span class="credit">Reviewed and formatted using Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-en">
+    <h2 id="toc-en">Contents</h2>
+    <ol>
+      <li><a href="#intro-en">What Spreadsheet → Jira is</a></li>
+      <li><a href="#conceitos-en">Glossary in plain words</a></li>
+      <li><a href="#caminho-en">Why there is a proxy</a></li>
+      <li><a href="#planilha-en">The spreadsheet the app reads</a></li>
+      <li><a href="#passos-en">Walkthrough 1: simulate with the sample spreadsheet</a></li>
+      <li><a href="#jira-en">Walkthrough 2: create in the real Jira</a></li>
+      <li><a href="#conferencia-en">Check: errors and warnings</a></li>
+      <li><a href="#regras-en">Rules and fields sent</a></li>
+      <li><a href="#resultado-en">After the run</a></li>
+      <li><a href="#seguranca-en">Security and privacy</a></li>
+      <li><a href="#script-en">If you used the Python script</a></li>
+      <li><a href="#erros-en">Common mistakes</a></li>
+      <li><a href="#revisao-en">Quick review</a></li>
+      <li><a href="#referencias-en">References</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-en" aria-labelledby="h-intro-en">
+<h2 id="h-intro-en">What Spreadsheet → Jira is</h2>
+<p>Spreadsheet → Jira reads an Excel spreadsheet with planned work and creates the matching items in Jira: one <strong>epic</strong> per request, the <strong>stories</strong> of each epic and one <strong>task</strong> per row. At the end, it hands back the same spreadsheet with the created keys (ENS-101, ENS-102…) written into the TicketE, TicketS and TicketT columns. <sup><a href="#ref-1-en">[1]</a></sup></p>
+<p><a class="launch" href="planilha-jira.html#en">Open Spreadsheet → Jira <span aria-hidden="true">→</span></a></p>
+<p>It is a single HTML file that opens in the browser, with nothing to install. The logic is the same as a Python script the team already used. The difference is that, before creating anything, the app shows row by row what is going to happen.</p>
+<h3>What to know before you start</h3>
+<ul>
+<li><strong>Start with Simulation.</strong> It is the mode selected by default. It runs the whole process and makes up fake keys (SIM-…), but nothing goes to Jira.</li>
+<li><strong>For Jira Cloud you will need the local proxy.</strong> It is a small Python program generated by the app itself. The section “Why there is a proxy” explains the reason.</li>
+<li><strong>The app undoes nothing in Jira.</strong> An item once created stays created. That is why there are the simulation, the check and the confirmation window.</li>
+<li><strong>The token is never stored.</strong> Neither the app nor the proxy writes it to disk.</li>
+<li><strong>The spreadsheet columns have Portuguese names</strong> (Projeto, Épico, Estória, Tarefa…), because they come from the team’s workbook. The app’s interface is available in four languages.</li>
+<li><strong>The data in this tutorial is fictitious.</strong> Download the <a href="planilha-jira-exemplo.xlsx" download>sample spreadsheet</a> to follow the walkthrough.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="conceitos-en" aria-labelledby="h-conceitos-en">
+<h2 id="h-conceitos-en">Glossary in plain words</h2>
+<dl class="glossary">
+<dt>Epic</dt><dd>A large block of work grouping several stories. Here, each request (Request column) becomes an epic.</dd>
+<dt>Story</dt><dd>A delivery with value for whoever uses the system, inside an epic. In a Portuguese-language Jira the type is usually called “História”.</dd>
+<dt>Task</dt><dd>A concrete step to build the story: develop, test, analyse. Each spreadsheet row becomes a task, and its Jira type comes from the Etapa (step) column.</dd>
+<dt>Key</dt><dd>The code Jira gives each item, made of the project and a number: ENS-101. It is what the app writes back into the spreadsheet.</dd>
+<dt>API token</dt><dd>A password just for programs, created in your Atlassian account. It replaces the account password in API calls, can have an expiry date and can be revoked without touching your password. <sup><a href="#ref-2-en">[2]</a></sup></dd>
+<dt>Local proxy</dt><dd>A program running on your computer that forwards the app’s requests to Jira. It exists only to get around the browser block described below.</dd>
+<dt>CORS</dt><dd>The browser rule that stops a page from reading another site’s response unless that site allows it. <sup><a href="#ref-6-en">[6]</a></sup></dd>
+<dt>Transition</dt><dd>A status change of an item in the Jira workflow, such as “To do” to “In progress”. Each transition has a number (ID) that varies from one Jira to another. <sup><a href="#ref-8-en">[8]</a></sup></dd>
+<dt>ADF</dt><dd>The document format the Jira API requires for long texts, such as the description. The app converts the spreadsheet text into it. <sup><a href="#ref-9-en">[9]</a></sup></dd>
+</dl>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="caminho-en" aria-labelledby="h-caminho-en">
+<h2 id="h-caminho-en">Why there is a proxy</h2>
+<p>The app runs inside the browser. When it calls Jira Cloud directly, the browser first sends a check request and only hands over the response if Jira says it accepts calls from that page. Jira Cloud does not do that for calls made with an API token, and the browser blocks the response. <sup><a href="#ref-5-en">[5]</a></sup> <sup><a href="#ref-6-en">[6]</a></sup></p>
+<figure>
+<img src="rc_images/PlanilhaJiraFluxo-en.svg" alt="Diagram of the data path. 1: the .xlsx spreadsheet on your computer is loaded into the browser, where the app reads, checks and builds the requests. 2: in Local proxy mode, the browser sends the requests with the token to the proxy, a Python program running on 127.0.0.1, port 8787. 3: the proxy forwards the requests to Jira Cloud over HTTPS. 4: the created keys come back to the browser. 5: the app offers the updated spreadsheet for download. A dashed red arrow with an X goes from the browser straight to Jira: in Direct mode, Jira Cloud does not allow the browser (CORS) and the response is blocked. Notes: in Simulation mode nothing leaves the browser, the keys are fake, SIM-ENS-1 and so on, and the downloaded spreadsheet gets -SIMULACAO in its name; the token stays only in the page’s and the request’s memory, neither the app nor the proxy writes it to disk." width="1000" height="496" loading="lazy">
+<figcaption>The data path. In Direct mode, Jira Cloud blocks the browser; that is why the local proxy exists.</figcaption>
+</figure>
+<p>The proxy solves this without changing Jira. It runs on your computer, at the address 127.0.0.1, which only that computer can reach. The browser talks to the proxy, which allows the page, and the proxy talks to Jira like any other program would. Authentication stays the same: e-mail and token in the Authorization header. <sup><a href="#ref-3-en">[3]</a></sup></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Mode</th><th>What happens</th><th>When to use it</th></tr></thead>
+<tbody>
+<tr><td><strong>Simulation</strong></td><td>Nothing leaves the browser. The keys are fake (SIM-ENS-1…).</td><td>Always before the first real creation, and to check a new spreadsheet.</td></tr>
+<tr><td><strong>Local proxy</strong></td><td>Requests go through <code>proxy-jira.py</code> on your computer.</td><td>Jira Cloud (the normal case).</td></tr>
+<tr><td><strong>Direct</strong></td><td>The browser calls Jira with no intermediary.</td><td>Only if the Jira server has been set up to accept calls from this page. With Jira Cloud it does not work.</td></tr>
+</tbody></table></div>
+<p>The proxy uses only the standard library of Python 3.7 or later, so there is nothing to install besides Python itself. The Python documentation warns that this built-in server is not meant for production. <sup><a href="#ref-10-en">[10]</a></sup> Here it is not production: it serves only your computer, only while its window is open.</p>
+<p><strong>Chrome prompt.</strong> If you open the app from the website (giovanipm.github.io), Chrome may ask permission for the page to access the local network, because it calls 127.0.0.1. Allow it for this site. With the file saved and opened from your computer, the situation is different. <sup><a href="#ref-7-en">[7]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="planilha-en" aria-labelledby="h-planilha-en">
+<h2 id="h-planilha-en">The spreadsheet the app reads</h2>
+<p>The app reads the tab named <strong>Planilha</strong>, with the column names in row 1. Column order does not matter, and extra columns (an Observação, for instance) are ignored and stay in the file. The names must be exactly these, with accents:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Column</th><th>What it is for</th></tr></thead>
+<tbody>
+<tr><td>Projeto</td><td>Jira project key (ENS, TRE). Required.</td></tr>
+<tr><td>Request, Épico</td><td>Make up the epic’s name and identifier: “[Request] - Épico”.</td></tr>
+<tr><td>Data, Módulo, Tipo, Usuário Projeto, Retorno, Prioridade</td><td>Epic fields. Data (date) is sent as YYYY-MM-DD; the app accepts an Excel date cell, text YYYY-MM-DD or DD/MM/YYYY.</td></tr>
+<tr><td>Task, Estória</td><td>Make up the story’s name (“[Tipo] - [Task] - Estória”) and its identifier (“[Task] - Estória”).</td></tr>
+<tr><td>US, Pontos, UUID PO</td><td>Story description, points and reporter.</td></tr>
+<tr><td>Tarefa, Etapa, Horas, UUID Recurso</td><td>Task name, Jira type, estimate (hours) and assignee. UUID Recurso is also the story’s assignee.</td></tr>
+<tr><td>TicketE, TicketS, TicketT</td><td>Keys of the epic, story and task. Empty or 0 means “create”. A key means “already exists”.</td></tr>
+</tbody></table></div>
+<p>The UUID fields are Jira account identifiers (accountId), not names or e-mails.</p>
+<h3>How rows become items</h3>
+<figure>
+<img src="rc_images/PlanilhaJiraHierarquia-en.svg" alt="Two-part diagram. On the left, the sample spreadsheet: row 2, project ENS, Request 50101, Task 70001; row 3, ENS, 50101, 70001; row 4, ENS, 50101, 70002; row 5, TRE, 50102, 70010; row 6, ENS, 50103, 70020, with TicketE ENS-50. On the right, what the app creates. Epic 50101 Portal de pagamentos, from rows 2 to 4, with two stories: 70001 Segunda via do boleto, from rows 2 and 3, with the tasks Criar a tela de segunda via and Testar a tela de segunda via; and 70002 Extrato do cliente, from row 4, with the task API do extrato. Epic 50102 Relatórios gerenciais, project TRE, row 5, with the story 70010 Painel de vendas and the task Modelar o painel. Epic ENS-50, which already exists and is not created, row 6, with the story 70020 Migrar cadastro de clientes and the task Script de migração. Rules: the same [Request] - Épico is the same epic; the same [Task] - Estória is the same story; each row is one task. Total: 2 epics, 4 stories and 5 tasks, 11 items, which is what the Simulation shows." width="1000" height="620" loading="lazy">
+<figcaption>The five rows of the sample spreadsheet become 11 items: the epic and story identifiers decide what is reused.</figcaption>
+</figure>
+<ul>
+<li><strong>Rows with the same “[Request] - Épico” use the same epic.</strong> It is created on the first row and reused on the others, even if other rows sit in between.</li>
+<li><strong>Rows with the same “[Task] - Estória” use the same story.</strong></li>
+<li><strong>Each row creates one task</strong>, unless the TicketT column already holds a key.</li>
+<li><strong>A key already filled in applies to the other rows of the same epic or story.</strong> In row 6 of the sample, TicketE = ENS-50: the epic exists, so the app creates only the story and the task, under it.</li>
+<li><strong>The 🧑‍💼 marker cuts the story name.</strong> If the Estória cell says “Segunda via do boleto 🧑‍💼 PO: Pessoa PO”, only what comes before the marker goes to Jira.</li>
+<li><strong>Fully empty rows are skipped</strong> and stay empty in the returned spreadsheet.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="passos-en" aria-labelledby="h-passos-en">
+<h2 id="h-passos-en">Walkthrough 1: simulate with the sample spreadsheet</h2>
+<p>This walkthrough sends nothing. It lets you see the whole process safely.</p>
+<ol>
+<li>Download the <a href="planilha-jira-exemplo.xlsx" download>sample spreadsheet</a> and open the <a href="planilha-jira.html#en">app</a>. <strong>Simulation</strong> mode is already selected.</li>
+<li>In section <strong>2 Spreadsheet</strong>, click <strong>choose the file</strong> and pick <code>planilha-jira-exemplo.xlsx</code>. Dragging the file onto the dashed box also works.</li>
+<li>Check the chips: <strong>5 rows, 2 epics to create, 4 stories to create, 5 tasks to create</strong>. In the table, rows 3 and 4 show “↑ same as row 2” for the epic, and row 6 shows ENS-50, which already exists.
+<figure>
+<img src="rc_images/PlanilhaJiraPlanilha-en.png" alt="Section 2, Spreadsheet, with planilha-jira-exemplo.xlsx loaded: “5 rows read from the Planilha tab”; chips 5 rows, 2 epics to create, 4 stories to create and 5 tasks to create; a table with the columns Row, Project, Epic, Story, Task, Step (type), Hours, TicketE, TicketS, TicketT and Check; in rows 3 and 4 the epic shows “↑ same as row 2”, and in row 3 the story does too; in row 6 TicketE already holds ENS-50; every row shows “✔ ok” in the check column." width="1108" height="699" loading="lazy">
+<figcaption>The sample spreadsheet loaded. Before anything is sent, the table shows what will be created and what will be reused.</figcaption>
+</figure></li>
+<li>Click row 4 (or reach it with Tab and press Enter). The window shows that the epic is the one from row 2 and lists the full request for the story and the task. Close it with <strong>Close</strong> or Esc.
+<figure>
+<img src="rc_images/PlanilhaJiraLinha-en.png" alt="Window “Row 4: what will be sent”: under Epic, “Uses the item created in row 2. Nothing is sent.”; under Story, the request POST /rest/api/3/issue in JSON, with assignee id-dev-0001, customfield_10022 equal to 3, a description in Jira document format with the text “Como cliente, quero ver meu extrato do mês.”, issuetype História and parent holding the key of the epic still to be created; a Close button." width="876" height="740" loading="lazy">
+<figcaption>Clicking a row shows the exact request that goes to Jira. The parent key appears between ‹ › because it does not exist yet.</figcaption>
+</figure></li>
+<li>In section <strong>3 Create in Jira</strong>, click <strong>Simulate creation</strong>. The confirmation says “Simulation of 2 epics, 4 stories and 5 tasks. Nothing will be sent to Jira.” Click <strong>Simulate</strong>.</li>
+<li>Wait for the message <strong>Done: 11 items created, 0 failures.</strong> The log shows every request, in order, and the transitions that would be applied.
+<figure>
+<img src="rc_images/PlanilhaJiraExecucao-en.png" alt="Section 3, Create in Jira, after the simulation: buttons Simulate creation and Stop, the yellow simulation-mode notice, a full progress bar, “Done: 11 items created, 0 failures.”, buttons Download updated spreadsheet and Download log; the log shows row 2 creating the epic [50101] - Portal de pagamentos (SIM-ENS-1, transitions 11 and 21), the story [Melhoria] - [70001] - Segunda via do boleto (SIM-ENS-2, transition 21) and the task Criar a tela de segunda via (SIM-ENS-3); in row 3, epic and story already created in this run and task SIM-ENS-4." width="1108" height="680" loading="lazy">
+<figcaption>The complete simulation. The SIM- keys are fake and nothing was sent.</figcaption>
+</figure></li>
+<li>Click <strong>Download updated spreadsheet</strong>. The file is named <code>planilha-jira-exemplo-SIMULACAO.xlsx</code>, with SIM-ENS-1, SIM-ENS-2… in the TicketE, TicketS and TicketT columns. Open it in Excel: the rest of the spreadsheet, including formatting and the Leia-me tab, is as before.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="jira-en" aria-labelledby="h-jira-en">
+<h2 id="h-jira-en">Walkthrough 2: create in the real Jira</h2>
+<p>Run the simulation first. Then, with your own spreadsheet (not the sample, which uses made-up projects and IDs):</p>
+<ol>
+<li><strong>Create an API token</strong> in your Atlassian account (Account settings → Security → API tokens). Copy the value right away: it is not shown again. Choose a short expiry. <sup><a href="#ref-2-en">[2]</a></sup></li>
+<li>In the app, select <strong>Local proxy</strong> and fill in the <strong>Jira URL</strong> (for example <code>https://your-company.atlassian.net</code>), the <strong>Account e-mail</strong> and the <strong>API token</strong>. If you used the script before, you can click <strong>Import setup.json</strong> instead of typing.
+<figure>
+<img src="rc_images/PlanilhaJiraConexao-en.png" alt="Section 1, Jira connection, in Local proxy mode: three mode cards (Simulation, Local proxy selected, Direct), the fields Jira URL with https://your-company.atlassian.net, Proxy URL with http://127.0.0.1:8787, Account e-mail with you@example.com and a masked API token; buttons Import setup.json, Test connection and Download local proxy (Python); the unchecked box “Remember mode, URL, proxy and e-mail in this browser (the token is never stored)”; the “Why a proxy?” panel open, explaining the browser block (CORS) and how to run python proxy-jira.py." width="1280" height="801" loading="lazy">
+<figcaption>The connection in Local proxy mode. The URL and e-mail are fictitious.</figcaption>
+</figure></li>
+<li>Click <strong>Download local proxy (Python)</strong>. The file <code>proxy-jira.py</code> already carries the Jira URL and the port from the screen.</li>
+<li>Open a terminal in the download folder and run the proxy. Keep the window open while you use the app. The start-up message is in Portuguese (“Proxy em…”, proxy at…; “Ctrl+C encerra”, Ctrl+C stops it):
+<pre class="code">python proxy-jira.py
+Proxy em http://127.0.0.1:8787 -> https://your-company.atlassian.net (Ctrl+C encerra)</pre></li>
+<li>Click <strong>Test connection</strong>. You should see <strong>Connected as</strong> followed by your Jira name.</li>
+<li>Open section <strong>4 Rules and fields sent</strong> and check the transitions for your project (see the section “Rules and fields sent”).</li>
+<li>Load your spreadsheet and check the <strong>Check</strong> column. Fix anything marked ✖ in the spreadsheet and load it again.</li>
+<li>Click <strong>Create items in Jira</strong>. The confirmation shows how many items will be created and at which address, and reminds you that the app does not undo created items. Click <strong>Create</strong>.</li>
+<li>At the end, click <strong>Download updated spreadsheet</strong>. It keeps the original’s name; keep both versions until you have checked the result. Also click <strong>Download log</strong>, which saves the run record in <code>log-planilha-jira.txt</code>.</li>
+<li>Stop the proxy with Ctrl+C in the terminal.</li>
+</ol>
+<p>Each item is created with <code>POST /rest/api/3/issue</code>, and the transitions come right after, on the item just created. <sup><a href="#ref-4-en">[4]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="conferencia-en" aria-labelledby="h-conferencia-en">
+<h2 id="h-conferencia-en">Check: errors and warnings</h2>
+<p>Right after loading the spreadsheet, the app checks each row and writes the result in the <strong>Check</strong> column. There are two levels:</p>
+<figure>
+<img src="rc_images/PlanilhaJiraErros-en.png" alt="Section 2 with a spreadsheet that has problems: chips 2 rows with errors and 1 warnings; in row 3, “✖ Invalid Horas: quatro”; in row 4, the warning “⚠ TicketS = ERRO in the spreadsheet: it will be created again”; in row 5, without a project, “✖ Empty Projeto”; below, section 3 shows the red message “Fix the 2 rows with errors (Check column) and load the spreadsheet again.”" width="1108" height="1033" loading="lazy">
+<figcaption>Errors (✖) block the run; warnings (⚠) only draw attention.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Level</th><th>Situation</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>✖ error</td><td>Empty Projeto</td><td>Fill in the project key.</td></tr>
+<tr><td>✖ error</td><td>Empty Etapa, on a task to create</td><td>Etapa is the task’s Jira type: fill in a type that exists in the project.</td></tr>
+<tr><td>✖ error</td><td>Invalid Horas</td><td>Use a number (8, 2.5 or 2,5).</td></tr>
+<tr><td>✖ error</td><td>Empty UUID Recurso, on a story or task to create</td><td>Fill in the assignee’s accountId.</td></tr>
+<tr><td>⚠ warning</td><td>Empty Épico, Estória, Usuário Projeto or UUID PO</td><td>You can go on, but the item is sent with the field empty.</td></tr>
+<tr><td>⚠ warning</td><td>Unrecognised Data</td><td>It is sent as written; Jira may refuse it.</td></tr>
+<tr><td>⚠ warning</td><td>ERRO in a Ticket column</td><td>The item will be created again. See “After the run”.</td></tr>
+</tbody></table></div>
+<p>With any error, the create button only shows the message “Fix the N rows with errors”. You fix them in the spreadsheet, in Excel, and then load it again.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="regras-en" aria-labelledby="h-regras-en">
+<h2 id="h-regras-en">Rules and fields sent</h2>
+<p>Some things change from one Jira to another. The app keeps those rules in section <strong>4</strong>, saved in this browser.</p>
+<figure>
+<img src="rc_images/PlanilhaJiraRegras-en.png" alt="Section 4, Rules and fields sent, open: Projects without reporter with TRE; Jira issue type for stories with História; the table Transitions after creating with project ENS, “11, 21” on the created epic and “21” on the created story, and a Remove button; buttons + Add project and Restore defaults; the table Fields sent to Jira, linking each Jira field (summary, customfield_10018, customfield_10101 to customfield_11400, issuetype, description, assignee, reporter, customfield_10022, parent, timetracking.originalEstimate, project) to the spreadsheet column it comes from." width="1108" height="1260" loading="lazy">
+<figcaption>The rules that change from one Jira to another are on screen, and the field table shows where each value comes from.</figcaption>
+</figure>
+<ul>
+<li><strong>Projects without reporter.</strong> In some projects the reporter field cannot be sent. For the projects in the list (TRE by default), stories and tasks go without it.</li>
+<li><strong>Jira issue type for stories.</strong> The type name in your Jira: “História”, “Story”, “Estória”… It must be exactly the registered name.</li>
+<li><strong>Transitions after creating.</strong> For each project, the IDs of the transitions applied to the newly created epic and story, in order. By default, ENS moves the epic through 11 and 21 and the story through 21. To find the IDs of your workflow, open in the browser, already logged in to Jira, <code>https://your-company.atlassian.net/rest/api/3/issue/KEY/transitions</code>, replacing KEY with a real item: the response lists the transitions available from its current status, with each id. <sup><a href="#ref-8-en">[8]</a></sup> A failing transition only logs a warning; the item stays created.</li>
+</ul>
+<p>The <strong>Fields sent to Jira</strong> table shows which column each field comes from. The <code>customfield_…</code> fields are custom fields of the Jira the script was written for. If your Jira uses other numbers, Jira refuses the request and the log shows its message (for example “HTTP 400 — customfield_10101: …”). In that case the app has to be adjusted to your fields. <sup><a href="#ref-4-en">[4]</a></sup></p>
+<p>Long texts (epic, story and task descriptions) go in Jira document format, as one paragraph. <sup><a href="#ref-9-en">[9]</a></sup> Summaries are cut at 250 characters, and line breaks become spaces.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="resultado-en" aria-labelledby="h-resultado-en">
+<h2 id="h-resultado-en">After the run</h2>
+<ul>
+<li><strong>The returned spreadsheet changes only three columns.</strong> The app replaces only the TicketE, TicketS and TicketT cells of the processed rows. Formulas, formatting, filters, other tabs and extra columns stay as they were.</li>
+<li><strong>ERRO marks what failed.</strong> If Jira refuses an item, the cell gets ERRO and the log gives the reason. The children of a failed item are not even tried: they get ERRO too.</li>
+<li><strong>Running again is safe.</strong> After a real creation, the created keys count as “already exists”. Another click on <strong>Create items in Jira</strong> only tries what got ERRO or what was not processed. If nothing is missing, the message is “Nothing to create: every row already has keys.”</li>
+<li><strong>Stop does not lose what was done.</strong> The <strong>Stop</strong> button finishes the row in progress and stops. The keys already created stay valid: click create again to carry on from where it stopped.</li>
+<li><strong>In the spreadsheet, ERRO also means “create again”.</strong> When you load a spreadsheet that already has ERRO in a Ticket column, the app warns you and creates that item again.</li>
+<li><strong>Download before closing.</strong> If there is a real-creation result not yet downloaded, the browser asks before closing the tab.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="seguranca-en" aria-labelledby="h-seguranca-en">
+<h2 id="h-seguranca-en">Security and privacy</h2>
+<ul>
+<li><strong>The token stays only in memory.</strong> It is in the field on screen and in each request, and it is gone when you close the tab. The <strong>Remember</strong> option stores the mode, URL, proxy address and e-mail in the browser, never the token.</li>
+<li><strong>setup.json also stays only in memory.</strong> The app shows the names of the imported headers, without their values. Do not put that file in a shared folder or a repository.</li>
+<li><strong>The proxy serves only your computer.</strong> It listens only on 127.0.0.1, forwards only <code>/rest/api/</code> paths, and only to the Jira URL written into it. Among pages open in the browser, it serves only this one (from the site or from your computer) and refuses those of other sites. It forwards only the Authorization and Content-Type headers and stores nothing.</li>
+<li><strong>The app talks to no one else.</strong> It loads nothing from the internet and only sends requests to the proxy or to the Jira URL you entered.</li>
+<li><strong>Prefer short-lived tokens</strong> and revoke the token when you no longer need it. <sup><a href="#ref-2-en">[2]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="script-en" aria-labelledby="h-script-en">
+<h2 id="h-script-en">If you used the Python script</h2>
+<p>The app does the same as <code>processa_refatorado.py</code>, with the same fields and the same order. With the sample spreadsheet, both produced the same keys on a mock Jira. <sup><a href="#ref-1-en">[1]</a></sup> Some differences are deliberate:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Situation</th><th>Script</th><th>App</th></tr></thead>
+<tbody>
+<tr><td>Story transition</td><td>Applied to the epic</td><td>Applied to the story itself</td></tr>
+<tr><td>Epic that comes back after another (A, B, A)</td><td>Creates a duplicate epic A</td><td>Reuses the first one</td></tr>
+<tr><td>Fully empty row</td><td>Tries to create empty items</td><td>Skips it</td></tr>
+<tr><td>ERRO in a Ticket column</td><td>Treats it as a key</td><td>Creates it again</td></tr>
+<tr><td>Parent item that failed</td><td>Sends the children with parent ERRO</td><td>Does not send the children</td></tr>
+<tr><td>Data as an Excel date</td><td>Fails while building the request</td><td>Converts to YYYY-MM-DD</td></tr>
+<tr><td>Empty Pontos</td><td>Sends a value that is not valid JSON</td><td>Sends empty (null)</td></tr>
+<tr><td>Horas</td><td>“8.0h”</td><td>“8h” (same value)</td></tr>
+<tr><td>Rows with missing data</td><td>Found out when sending</td><td>Blocked beforehand, in the check</td></tr>
+<tr><td>Written spreadsheet</td><td>Rewrites the whole file through pandas</td><td>Replaces only the Ticket cells</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="erros-en" aria-labelledby="h-erros-en">
+<h2 id="h-erros-en">Common mistakes</h2>
+<ul class="myths">
+<li><h3>“Failed: could not reach…”</h3><p>In Direct mode, it is the browser block: use the proxy. In Local proxy mode, the proxy is not running, is on another port or was downloaded with another Jira URL. Download it again and check the message it prints at start-up.</p></li>
+<li><h3>HTTP 401</h3><p>Wrong e-mail or token, or an expired or revoked token. Create another token and check the account e-mail. <sup><a href="#ref-3-en">[3]</a></sup></p></li>
+<li><h3>HTTP 400 naming a field</h3><p>Jira refused the request. The usual reasons: an issue type (Etapa or the story type) that does not exist in the project, a list value (Módulo, Tipo) different from the registered one, or a custom field that does not exist in your Jira.</p></li>
+<li><h3>Failed transition in the log</h3><p>The ID does not exist in the workflow or is not allowed from the current status. The item was created; adjust the IDs in section 4.</p></li>
+<li><h3>Skipping the simulation</h3><p>The simulation shows how many items will be created. If the number is a surprise, the spreadsheet is not what you expected, and it is better to find out first.</p></li>
+<li><h3>Using the old spreadsheet after creation</h3><p>If you load the original spreadsheet again, without the keys, the app will create everything again. Always work with the spreadsheet downloaded after the run.</p></li>
+<li><h3>Chrome blocked the proxy</h3><p>When the app is opened from the website, Chrome may ask for local-network permission. If it was denied, allow it in the site settings (the icon next to the address). <sup><a href="#ref-7-en">[7]</a></sup></p></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="revisao-en" aria-labelledby="h-revisao-en">
+<h2 id="h-revisao-en">Quick review</h2>
+<div class="recap">
+<h3>To remember</h3>
+<ul>
+<li>Simulate before creating: the simulation does everything except send.</li>
+<li>With Jira Cloud, use the local proxy; Direct mode hits the browser block.</li>
+<li>Same “[Request] - Épico” is the same epic; same “[Task] - Estória” is the same story; each row is one task.</li>
+<li>A filled key means “already exists”; empty, 0 or ERRO means “create”.</li>
+<li>Errors in the Check column block; warnings do not.</li>
+<li>The returned spreadsheet changes only TicketE, TicketS and TicketT.</li>
+<li>The token is not stored, and the app does not undo items in Jira.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>1. The spreadsheet has three rows with Request 50101 and Épico “Portal”, and a row of another epic between them. How many epics does the app create?</summary><p>One for Portal and one for the other, two in total. The epic “[50101] - Portal” is created on the first row and reused on the others, even with the row in between.</p></details>
+<details><summary>2. Why does Direct mode not work with Jira Cloud?</summary><p>Because the browser only hands over another site’s response when that site allows it (CORS), and Jira Cloud does not allow token calls coming from a page. The local proxy makes the request outside the browser.</p></details>
+<details><summary>3. A task came back with ERRO. What should you do?</summary><p>Read the reason in the log, fix what is needed (in Jira or in the rules) and click create again: only what got ERRO is tried. If you closed the app, load the downloaded spreadsheet, which has ERRO in that cell, and create again.</p></details>
+<details><summary>4. The TicketE cell holds ENS-50. What happens with that row?</summary><p>The epic is not created: the story and the task are created inside ENS-50.</p></details>
+<details><summary>5. What does the Remember option store?</summary><p>The mode, the Jira URL, the proxy address and the e-mail, in this browser. Never the token.</p></details>
+</div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="referencias-en" aria-labelledby="h-referencias-en">
+<h2 id="h-referencias-en">References</h2>
+<ol class="refs">
+<li id="ref-1-en"><strong>Spreadsheet → Jira</strong> (the app), a single HTML file, <a href="planilha-jira.html#en">planilha-jira.html</a>, with the logic translated from the author’s Python scripts <code>processa_refatorado.py</code> and <code>jiralib.py</code>. Screenshots and walkthrough made on 22 December 2026 with the <a href="planilha-jira-exemplo.xlsx" download>sample spreadsheet</a>, which holds fictitious data. Tests used a mock Jira running on the same computer and answering like the API: there was no test against a real Jira Cloud. To read and write .xlsx, the app embeds the JSZip 3.10.2 library, under the MIT or GPLv3 licence, as the header inside the file says.</li>
+<li id="ref-2-en">Atlassian, <strong>Manage API tokens for your Atlassian account</strong>, support centre, accessed on 22 December 2026, <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/" rel="noopener">support.atlassian.com</a>. Explains how to create and revoke the token. It says that, since 15 December 2024, a new token expires after one year by default, with a lifetime chosen between 1 and 365 days, and that the value cannot be seen again after creation.</li>
+<li id="ref-3-en">Atlassian, <strong>Basic auth for REST APIs</strong>, Jira Cloud documentation, accessed on 22 December 2026, <a href="https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/" rel="noopener">developer.atlassian.com</a>. Shows the Authorization header built from <code>e-mail:token</code> in base64 and says the account password no longer works for the API.</li>
+<li id="ref-4-en">Atlassian, <strong>The Jira Cloud platform REST API v3, Issues group</strong>, accessed on 22 December 2026, <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/" rel="noopener">developer.atlassian.com</a>. Describes <em>Create issue</em> (<code>POST /rest/api/3/issue</code>), <em>Get transitions</em> and <em>Transition issue</em>. Like the original script, the app creates through version 3 and applies transitions through version 2 (<code>/rest/api/2/issue/{key}/transitions</code>).</li>
+<li id="ref-5-en">Atlassian, request <strong>JRACLOUD-65573</strong> in the public tracker, <a href="https://jira.atlassian.com/browse/JRACLOUD-65573" rel="noopener">jira.atlassian.com</a>, and the thread <strong>CORS error with Jira REST API on Cloud</strong>, <a href="https://community.atlassian.com/t5/Jira-questions/CORS-error-with-Jira-REST-API-on-Cloud/qaq-p/1018216" rel="noopener">community.atlassian.com</a>, accessed on 22 December 2026. They deal with the CORS block when calling the Jira Cloud API with a token from the browser. They are not official documentation: they are the improvement request and user reports.</li>
+<li id="ref-6-en">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, accessed on 22 December 2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explains why the browser only hands over another site’s response when that site allows it, and the preliminary request (<em>preflight</em>, with the OPTIONS method) the browser sends before a POST with JSON.</li>
+<li id="ref-7-en">Chrome for Developers, <strong>New permission prompt for Local Network Access</strong>, published 9 June 2025, <a href="https://developer.chrome.com/blog/local-network-access" rel="noopener">developer.chrome.com</a>, and the guide <strong>Local Network Access</strong>, <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access" rel="noopener">developer.chrome.com</a>, accessed on 22 December 2026. Chrome asks for permission when a public site calls addresses on the computer itself, such as 127.0.0.1. The sources differ on the version: the 2025 article announces a gradual rollout, and the guide gives Chrome 142 as the launch.</li>
+<li id="ref-8-en">Atlassian Community, <strong>Obtain transition ID for API request</strong>, accessed on 22 December 2026, <a href="https://community.atlassian.com/forums/Jira-questions/Obtain-transition-ID-for-API-request/qaq-p/1813246" rel="noopener">community.atlassian.com</a>. Shows that a GET on <code>/rest/api/3/issue/{key}/transitions</code> lists the transitions available from the item’s current status, with their IDs. It is a community answer, not official documentation.</li>
+<li id="ref-9-en">Atlassian, <strong>Atlassian Document Format: document structure</strong>, accessed on 22 December 2026, <a href="https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/" rel="noopener">developer.atlassian.com</a>. Defines the document (<code>doc</code>, version 1) with paragraphs and text, the format API v3 requires for descriptions.</li>
+<li id="ref-10-en">Python Software Foundation, <strong>http.server — HTTP servers</strong>, Python 3 documentation, accessed on 22 December 2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Warns that the module is not recommended for production and only implements basic security checks. <code>ThreadingHTTPServer</code>, used by the proxy, exists since Python 3.7.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+<!-- ===================== IT ===================== -->
+<div id="it" role="tabpanel" aria-labelledby="tab-it" lang="it" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Progetti</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Foglio → Jira: tutorial</h1>
+      <p class="dek">Come trasformare le righe di un foglio in epic, storie e task in Jira, verificare tutto prima dell’invio e riavere il foglio con le chiavi create.</p>
+      <div class="byline">
+        <span>Di <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Pubblicato il <time datetime="2026-12-22">22/12/2026</time></span>
+        <span class="credit">Rivisto e formattato con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-it">
+    <h2 id="toc-it">Indice</h2>
+    <ol>
+      <li><a href="#intro-it">Che cos’è Foglio → Jira</a></li>
+      <li><a href="#conceitos-it">Glossario in parole semplici</a></li>
+      <li><a href="#caminho-it">Perché esiste un proxy</a></li>
+      <li><a href="#planilha-it">Il foglio che l’app legge</a></li>
+      <li><a href="#passos-it">Percorso 1: simulare con il foglio di esempio</a></li>
+      <li><a href="#jira-it">Percorso 2: creare nel Jira reale</a></li>
+      <li><a href="#conferencia-it">Verifica: errori e avvisi</a></li>
+      <li><a href="#regras-it">Regole e campi inviati</a></li>
+      <li><a href="#resultado-it">Dopo l’esecuzione</a></li>
+      <li><a href="#seguranca-it">Sicurezza e privacy</a></li>
+      <li><a href="#script-it">Se usavi lo script Python</a></li>
+      <li><a href="#erros-it">Errori comuni</a></li>
+      <li><a href="#revisao-it">Ripasso rapido</a></li>
+      <li><a href="#referencias-it">Riferimenti</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-it" aria-labelledby="h-intro-it">
+<h2 id="h-intro-it">Che cos’è Foglio → Jira</h2>
+<p>Foglio → Jira legge un foglio Excel con il lavoro pianificato e crea gli elementi corrispondenti in Jira: un <strong>epic</strong> per richiesta, le <strong>storie</strong> di ogni epic e un <strong>task</strong> per riga. Alla fine restituisce lo stesso foglio con le chiavi create (ENS-101, ENS-102…) scritte nelle colonne TicketE, TicketS e TicketT. <sup><a href="#ref-1-it">[1]</a></sup></p>
+<p><a class="launch" href="planilha-jira.html#it">Apri Foglio → Jira <span aria-hidden="true">→</span></a></p>
+<p>È un unico file HTML che si apre nel browser, senza installazione. La logica è la stessa di uno script Python che il team già usava. La differenza è che, prima di creare qualsiasi cosa, l’app mostra riga per riga cosa succederà.</p>
+<h3>Cosa sapere prima di iniziare</h3>
+<ul>
+<li><strong>Inizia dalla Simulazione.</strong> È la modalità selezionata all’apertura. Esegue tutto il processo e genera chiavi fittizie (SIM-…), ma non invia nulla a Jira.</li>
+<li><strong>Per Jira Cloud ti servirà il proxy locale.</strong> È un piccolo programma Python generato dall’app stessa. La sezione “Perché esiste un proxy” spiega il motivo.</li>
+<li><strong>L’app non annulla nulla in Jira.</strong> Un elemento creato resta creato. Per questo esistono la simulazione, la verifica e la finestra di conferma.</li>
+<li><strong>Il token non viene mai salvato.</strong> Né l’app né il proxy lo scrivono su disco.</li>
+<li><strong>Le colonne del foglio hanno nomi in portoghese</strong> (Projeto, Épico, Estória, Tarefa…), perché vengono dal file del team. L’interfaccia dell’app è disponibile in quattro lingue.</li>
+<li><strong>I dati di questo tutorial sono fittizi.</strong> Scarica il <a href="planilha-jira-exemplo.xlsx" download>foglio di esempio</a> per seguire il percorso.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="conceitos-it" aria-labelledby="h-conceitos-it">
+<h2 id="h-conceitos-it">Glossario in parole semplici</h2>
+<dl class="glossary">
+<dt>Epic</dt><dd>Un grande blocco di lavoro che raccoglie più storie. Qui ogni richiesta (colonna Request) diventa un epic.</dd>
+<dt>Storia</dt><dd>Una consegna con valore per chi usa il sistema, dentro un epic. In un Jira in portoghese il tipo di solito si chiama “História”.</dd>
+<dt>Task</dt><dd>Un passo concreto per realizzare la storia: sviluppare, testare, analizzare. Ogni riga del foglio diventa un task, e il suo tipo in Jira viene dalla colonna Etapa (fase).</dd>
+<dt>Chiave</dt><dd>Il codice che Jira assegna a ogni elemento, formato dal progetto e da un numero: ENS-101. È ciò che l’app riscrive nel foglio.</dd>
+<dt>Token API</dt><dd>Una password solo per i programmi, creata nel tuo account Atlassian. Sostituisce la password dell’account nelle chiamate all’API, può avere una scadenza e può essere revocata senza toccare la tua password. <sup><a href="#ref-2-it">[2]</a></sup></dd>
+<dt>Proxy locale</dt><dd>Un programma che gira sul tuo computer e inoltra a Jira le richieste dell’app. Esiste solo per aggirare il blocco del browser descritto sotto.</dd>
+<dt>CORS</dt><dd>La regola del browser che impedisce a una pagina di leggere la risposta di un altro sito, a meno che quel sito non lo consenta. <sup><a href="#ref-6-it">[6]</a></sup></dd>
+<dt>Transizione</dt><dd>Il cambio di stato di un elemento nel flusso di Jira, come “Da fare” a “In corso”. Ogni transizione ha un numero (ID) che varia da un Jira all’altro. <sup><a href="#ref-8-it">[8]</a></sup></dd>
+<dt>ADF</dt><dd>Il formato di documento che l’API di Jira richiede per i testi lunghi, come la descrizione. L’app converte il testo del foglio in questo formato. <sup><a href="#ref-9-it">[9]</a></sup></dd>
+</dl>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="caminho-it" aria-labelledby="h-caminho-it">
+<h2 id="h-caminho-it">Perché esiste un proxy</h2>
+<p>L’app gira dentro il browser. Quando chiama Jira Cloud direttamente, il browser invia prima una richiesta di verifica e consegna la risposta solo se Jira dice di accettare chiamate da quella pagina. Jira Cloud non lo fa per le chiamate con token API, e il browser blocca la risposta. <sup><a href="#ref-5-it">[5]</a></sup> <sup><a href="#ref-6-it">[6]</a></sup></p>
+<figure>
+<img src="rc_images/PlanilhaJiraFluxo-it.svg" alt="Diagramma del percorso dei dati. 1: il foglio .xlsx del tuo computer viene caricato nel browser, dove l’app legge, verifica e prepara le richieste. 2: in modalità Proxy locale, il browser invia le richieste con il token al proxy, un programma Python in esecuzione su 127.0.0.1, porta 8787. 3: il proxy inoltra le richieste a Jira Cloud via HTTPS. 4: le chiavi create tornano al browser. 5: l’app offre il foglio aggiornato da scaricare. Una freccia rossa tratteggiata con una X va dal browser direttamente a Jira: in modalità Diretta, Jira Cloud non consente il browser (CORS) e la risposta viene bloccata. Note: in modalità Simulazione nulla esce dal browser, le chiavi sono fittizie, SIM-ENS-1 e così via, e il foglio scaricato ha -SIMULACAO nel nome; il token resta solo nella memoria della pagina e della richiesta, né l’app né il proxy lo scrivono su disco." width="1000" height="496" loading="lazy">
+<figcaption>Il percorso dei dati. In modalità Diretta, Jira Cloud blocca il browser; per questo esiste il proxy locale.</figcaption>
+</figure>
+<p>Il proxy risolve il problema senza toccare Jira. Gira sul tuo computer, all’indirizzo 127.0.0.1, raggiungibile solo dal computer stesso. Il browser parla con il proxy, che autorizza la pagina, e il proxy parla con Jira come farebbe qualsiasi programma. L’autenticazione resta la stessa: e-mail e token nell’intestazione Authorization. <sup><a href="#ref-3-it">[3]</a></sup></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Modalità</th><th>Cosa succede</th><th>Quando usarla</th></tr></thead>
+<tbody>
+<tr><td><strong>Simulazione</strong></td><td>Nulla esce dal browser. Le chiavi sono fittizie (SIM-ENS-1…).</td><td>Sempre prima della prima creazione reale e per controllare un foglio nuovo.</td></tr>
+<tr><td><strong>Proxy locale</strong></td><td>Le richieste passano per <code>proxy-jira.py</code> sul tuo computer.</td><td>Jira Cloud (il caso normale).</td></tr>
+<tr><td><strong>Diretta</strong></td><td>Il browser chiama Jira senza intermediari.</td><td>Solo se il server Jira è stato configurato per accettare chiamate da questa pagina. Con Jira Cloud non funziona.</td></tr>
+</tbody></table></div>
+<p>Il proxy usa solo la libreria standard di Python 3.7 o successivo, quindi non c’è nulla da installare oltre a Python. La documentazione di Python avverte che questo server integrato non è pensato per la produzione. <sup><a href="#ref-10-it">[10]</a></sup> Qui non lo è: serve solo il tuo computer, solo finché la sua finestra è aperta.</p>
+<p><strong>Richiesta di Chrome.</strong> Se apri l’app dal sito (giovanipm.github.io), Chrome può chiedere il permesso per consentire alla pagina di accedere alla rete locale, perché chiama 127.0.0.1. Consentilo per questo sito. Con il file salvato e aperto dal tuo computer la situazione è diversa. <sup><a href="#ref-7-it">[7]</a></sup></p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="planilha-it" aria-labelledby="h-planilha-it">
+<h2 id="h-planilha-it">Il foglio che l’app legge</h2>
+<p>L’app legge la scheda chiamata <strong>Planilha</strong>, con i nomi delle colonne nella riga 1. L’ordine delle colonne non conta, e le colonne in più (una Observação, per esempio) vengono ignorate e restano nel file. I nomi devono essere esattamente questi, con gli accenti:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Colonna</th><th>A cosa serve</th></tr></thead>
+<tbody>
+<tr><td>Projeto</td><td>Chiave del progetto in Jira (ENS, TRE). Obbligatoria.</td></tr>
+<tr><td>Request, Épico</td><td>Formano il nome e l’identificatore dell’epic: “[Request] - Épico”.</td></tr>
+<tr><td>Data, Módulo, Tipo, Usuário Projeto, Retorno, Prioridade</td><td>Campi dell’epic. Data va come AAAA-MM-GG; l’app accetta una cella data di Excel, testo AAAA-MM-GG o GG/MM/AAAA.</td></tr>
+<tr><td>Task, Estória</td><td>Formano il nome della storia (“[Tipo] - [Task] - Estória”) e il suo identificatore (“[Task] - Estória”).</td></tr>
+<tr><td>US, Pontos, UUID PO</td><td>Descrizione, punti e reporter della storia.</td></tr>
+<tr><td>Tarefa, Etapa, Horas, UUID Recurso</td><td>Nome, tipo in Jira, stima in ore e assegnatario del task. UUID Recurso è anche l’assegnatario della storia.</td></tr>
+<tr><td>TicketE, TicketS, TicketT</td><td>Chiavi di epic, storia e task. Vuoto o 0 significa “creare”. Una chiave significa “esiste già”.</td></tr>
+</tbody></table></div>
+<p>I campi UUID sono gli identificatori di account di Jira (accountId), non nomi né e-mail.</p>
+<h3>Come le righe diventano elementi</h3>
+<figure>
+<img src="rc_images/PlanilhaJiraHierarquia-it.svg" alt="Diagramma in due parti. A sinistra, il foglio di esempio: riga 2, progetto ENS, Request 50101, Task 70001; riga 3, ENS, 50101, 70001; riga 4, ENS, 50101, 70002; riga 5, TRE, 50102, 70010; riga 6, ENS, 50103, 70020, con TicketE ENS-50. A destra, cosa crea l’app. Epic 50101 Portal de pagamentos, dalle righe 2 a 4, con due storie: 70001 Segunda via do boleto, dalle righe 2 e 3, con i task Criar a tela de segunda via e Testar a tela de segunda via; e 70002 Extrato do cliente, dalla riga 4, con il task API do extrato. Epic 50102 Relatórios gerenciais, progetto TRE, riga 5, con la storia 70010 Painel de vendas e il task Modelar o painel. Epic ENS-50, che esiste già e non viene creato, riga 6, con la storia 70020 Migrar cadastro de clientes e il task Script de migração. Regole: lo stesso [Request] - Épico è lo stesso epic; lo stesso [Task] - Estória è la stessa storia; ogni riga è un task. Totale: 2 epic, 4 storie e 5 task, 11 elementi, quello che mostra la Simulazione." width="1000" height="620" loading="lazy">
+<figcaption>Le cinque righe del foglio di esempio diventano 11 elementi: gli identificatori di epic e storia decidono cosa viene riutilizzato.</figcaption>
+</figure>
+<ul>
+<li><strong>Le righe con lo stesso “[Request] - Épico” usano lo stesso epic.</strong> Viene creato nella prima riga e riutilizzato nelle altre, anche se in mezzo ci sono altre righe.</li>
+<li><strong>Le righe con lo stesso “[Task] - Estória” usano la stessa storia.</strong></li>
+<li><strong>Ogni riga crea un task</strong>, a meno che la colonna TicketT non contenga già una chiave.</li>
+<li><strong>Una chiave già compilata vale per le altre righe dello stesso epic o della stessa storia.</strong> Nella riga 6 dell’esempio, TicketE = ENS-50: l’epic esiste già, quindi l’app crea solo la storia e il task, sotto di esso.</li>
+<li><strong>Il marcatore 🧑‍💼 taglia il nome della storia.</strong> Se la cella Estória contiene “Segunda via do boleto 🧑‍💼 PO: Pessoa PO”, a Jira va solo ciò che precede il marcatore.</li>
+<li><strong>Le righe del tutto vuote vengono ignorate</strong> e restano vuote nel foglio restituito.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="passos-it" aria-labelledby="h-passos-it">
+<h2 id="h-passos-it">Percorso 1: simulare con il foglio di esempio</h2>
+<p>Questo percorso non invia nulla. Serve a vedere tutto il processo in sicurezza.</p>
+<ol>
+<li>Scarica il <a href="planilha-jira-exemplo.xlsx" download>foglio di esempio</a> e apri l’<a href="planilha-jira.html#it">app</a>. La modalità <strong>Simulazione</strong> è già selezionata.</li>
+<li>Nella sezione <strong>2 Foglio</strong>, fai clic su <strong>scegli il file</strong> e scegli <code>planilha-jira-exemplo.xlsx</code>. Funziona anche trascinare il file nel riquadro tratteggiato.</li>
+<li>Controlla le etichette: <strong>5 righe, 2 epic da creare, 4 storie da creare, 5 task da creare</strong>. Nella tabella, le righe 3 e 4 mostrano “↑ come riga 2” nell’epic, e la riga 6 mostra ENS-50, che esiste già.
+<figure>
+<img src="rc_images/PlanilhaJiraPlanilha-it.png" alt="Sezione 2, Foglio, con planilha-jira-exemplo.xlsx caricato: “5 righe lette dalla scheda Planilha”; etichette 5 righe, 2 epic da creare, 4 storie da creare e 5 task da creare; tabella con le colonne Riga, Progetto, Epic, Storia, Task, Fase (tipo), Ore, TicketE, TicketS, TicketT e Verifica; nelle righe 3 e 4 l’epic mostra “↑ come riga 2”, nella riga 3 anche la storia; nella riga 6 TicketE contiene già ENS-50; tutte le righe hanno “✔ ok” nella verifica." width="1108" height="640" loading="lazy">
+<figcaption>Il foglio di esempio caricato. Prima di inviare qualsiasi cosa, la tabella mostra cosa sarà creato e cosa sarà riutilizzato.</figcaption>
+</figure></li>
+<li>Fai clic sulla riga 4 (oppure raggiungila con Tab e premi Invio). La finestra mostra che l’epic è quello della riga 2 e riporta la richiesta completa della storia e del task. Chiudila con <strong>Chiudi</strong> o Esc.
+<figure>
+<img src="rc_images/PlanilhaJiraLinha-it.png" alt="Finestra “Riga 4: cosa sarà inviato”: nella parte Epic, “Usa l’elemento creato nella riga 2. Non viene inviato nulla.”; nella parte Storia, la richiesta POST /rest/api/3/issue in JSON, con assignee id-dev-0001, customfield_10022 uguale a 3, description nel formato documento di Jira con il testo “Como cliente, quero ver meu extrato do mês.”, issuetype História e parent con la chiave dell’epic ancora da creare; pulsante Chiudi." width="876" height="740" loading="lazy">
+<figcaption>Facendo clic su una riga si vede la richiesta esatta che va a Jira. La chiave del padre appare tra ‹ › perché non esiste ancora.</figcaption>
+</figure></li>
+<li>Nella sezione <strong>3 Crea in Jira</strong>, fai clic su <strong>Simula creazione</strong>. La conferma dice “Simulazione di 2 epic, 4 storie e 5 task. Nulla sarà inviato a Jira.” Fai clic su <strong>Simula</strong>.</li>
+<li>Attendi il messaggio <strong>Completato: 11 elementi creati, 0 errori.</strong> Il log mostra ogni richiesta, in ordine, e le transizioni che verrebbero applicate.
+<figure>
+<img src="rc_images/PlanilhaJiraExecucao-it.png" alt="Sezione 3, Crea in Jira, dopo la simulazione: pulsanti Simula creazione e Ferma, avviso giallo della modalità simulazione, barra di avanzamento piena, “Completato: 11 elementi creati, 0 errori.”, pulsanti Scarica foglio aggiornato e Scarica log; il log mostra la riga 2 che crea l’epic [50101] - Portal de pagamentos (SIM-ENS-1, transizioni 11 e 21), la storia [Melhoria] - [70001] - Segunda via do boleto (SIM-ENS-2, transizione 21) e il task Criar a tela de segunda via (SIM-ENS-3); nella riga 3, epic e storia già creati in questa esecuzione e il task SIM-ENS-4." width="1108" height="680" loading="lazy">
+<figcaption>La simulazione completa. Le chiavi SIM- sono fittizie e non è stato inviato nulla.</figcaption>
+</figure></li>
+<li>Fai clic su <strong>Scarica foglio aggiornato</strong>. Il file si chiama <code>planilha-jira-exemplo-SIMULACAO.xlsx</code>, con SIM-ENS-1, SIM-ENS-2… nelle colonne TicketE, TicketS e TicketT. Aprilo in Excel: il resto del foglio, compresi formattazione e scheda Leia-me, è come prima.</li>
+</ol>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="jira-it" aria-labelledby="h-jira-it">
+<h2 id="h-jira-it">Percorso 2: creare nel Jira reale</h2>
+<p>Fai prima la simulazione. Poi, con il tuo foglio (non quello di esempio, che usa progetti e ID inventati):</p>
+<ol>
+<li><strong>Crea un token API</strong> nel tuo account Atlassian (Impostazioni account → Sicurezza → Token API). Copia subito il valore: non viene mostrato di nuovo. Scegli una scadenza breve. <sup><a href="#ref-2-it">[2]</a></sup></li>
+<li>Nell’app, seleziona <strong>Proxy locale</strong> e compila <strong>URL di Jira</strong> (per esempio <code>https://tua-azienda.atlassian.net</code>), <strong>E-mail dell’account</strong> e <strong>Token API</strong>. Se usavi lo script, puoi fare clic su <strong>Importa setup.json</strong> invece di digitare.
+<figure>
+<img src="rc_images/PlanilhaJiraConexao-it.png" alt="Sezione 1, Connessione a Jira, in modalità Proxy locale: tre schede di modalità (Simulazione, Proxy locale selezionato, Diretta), i campi URL di Jira con https://tua-azienda.atlassian.net, URL del proxy con http://127.0.0.1:8787, E-mail dell’account con tu@esempio.it e Token API mascherato; i pulsanti Importa setup.json, Prova connessione e Scarica proxy locale (Python); la casella “Ricorda modalità, URL, proxy ed e-mail in questo browser (il token non viene mai salvato)” non selezionata; il riquadro “Perché un proxy?” aperto, che spiega il blocco del browser (CORS) e come eseguire python proxy-jira.py." width="1280" height="801" loading="lazy">
+<figcaption>La connessione in modalità Proxy locale. URL ed e-mail sono fittizi.</figcaption>
+</figure></li>
+<li>Fai clic su <strong>Scarica proxy locale (Python)</strong>. Il file <code>proxy-jira.py</code> contiene già l’URL di Jira e la porta indicati sullo schermo.</li>
+<li>Apri un terminale nella cartella del download ed esegui il proxy. Lascia la finestra aperta mentre usi l’app. Il messaggio di avvio è in portoghese (“Proxy em…”, proxy su…; “Ctrl+C encerra”, Ctrl+C lo chiude):
+<pre class="code">python proxy-jira.py
+Proxy em http://127.0.0.1:8787 -> https://tua-azienda.atlassian.net (Ctrl+C encerra)</pre></li>
+<li>Fai clic su <strong>Prova connessione</strong>. Il risultato atteso è <strong>Connesso come</strong> seguito dal tuo nome in Jira.</li>
+<li>Apri la sezione <strong>4 Regole e campi inviati</strong> e controlla le transizioni del tuo progetto (vedi la sezione “Regole e campi inviati”).</li>
+<li>Carica il tuo foglio e controlla la colonna <strong>Verifica</strong>. Correggi nel foglio ciò che è segnato con ✖ e ricaricalo.</li>
+<li>Fai clic su <strong>Crea elementi in Jira</strong>. La conferma mostra quanti elementi saranno creati e a quale indirizzo, e ricorda che l’app non annulla gli elementi creati. Fai clic su <strong>Crea</strong>.</li>
+<li>Alla fine, fai clic su <strong>Scarica foglio aggiornato</strong>. Ha lo stesso nome dell’originale; conserva entrambe le versioni finché non hai verificato il risultato. Fai clic anche su <strong>Scarica log</strong>, che salva il registro dell’esecuzione in <code>log-planilha-jira.txt</code>.</li>
+<li>Chiudi il proxy con Ctrl+C nel terminale.</li>
+</ol>
+<p>Ogni elemento viene creato con <code>POST /rest/api/3/issue</code>, e le transizioni vengono subito dopo, sull’elemento appena creato. <sup><a href="#ref-4-it">[4]</a></sup></p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="conferencia-it" aria-labelledby="h-conferencia-it">
+<h2 id="h-conferencia-it">Verifica: errori e avvisi</h2>
+<p>Subito dopo il caricamento del foglio, l’app controlla ogni riga e scrive il risultato nella colonna <strong>Verifica</strong>. Ci sono due livelli:</p>
+<figure>
+<img src="rc_images/PlanilhaJiraErros-it.png" alt="Sezione 2 con un foglio che ha problemi: etichette 2 righe con errori e 1 avvisi; nella riga 3, “✖ Horas non valide: quatro”; nella riga 4, l’avviso “⚠ TicketS = ERRO nel foglio: sarà creato di nuovo”; nella riga 5, senza progetto, “✖ Projeto vuoto”; sotto, la sezione 3 mostra il messaggio rosso “Correggi le 2 righe con errori (colonna Verifica) e ricarica il foglio.”" width="1108" height="994" loading="lazy">
+<figcaption>Gli errori (✖) bloccano l’esecuzione; gli avvisi (⚠) richiamano solo l’attenzione.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Livello</th><th>Situazione</th><th>Cosa fare</th></tr></thead>
+<tbody>
+<tr><td>✖ errore</td><td>Projeto vuoto</td><td>Compila la chiave del progetto.</td></tr>
+<tr><td>✖ errore</td><td>Etapa vuota, in un task da creare</td><td>Etapa è il tipo del task in Jira: compilala con un tipo che esiste nel progetto.</td></tr>
+<tr><td>✖ errore</td><td>Horas non valide</td><td>Usa un numero (8, 2.5 o 2,5).</td></tr>
+<tr><td>✖ errore</td><td>UUID Recurso vuoto, in una storia o un task da creare</td><td>Compila l’accountId dell’assegnatario.</td></tr>
+<tr><td>⚠ avviso</td><td>Épico, Estória, Usuário Projeto o UUID PO vuoti</td><td>Puoi proseguire, ma l’elemento viene inviato con il campo vuoto.</td></tr>
+<tr><td>⚠ avviso</td><td>Data non riconosciuta</td><td>Viene inviata così com’è scritta; Jira può rifiutarla.</td></tr>
+<tr><td>⚠ avviso</td><td>ERRO in una colonna Ticket</td><td>L’elemento sarà creato di nuovo. Vedi “Dopo l’esecuzione”.</td></tr>
+</tbody></table></div>
+<p>Con qualsiasi errore, il pulsante di creazione mostra solo il messaggio “Correggi le N righe con errori”. La correzione si fa nel foglio, in Excel, e poi il foglio va ricaricato.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="regras-it" aria-labelledby="h-regras-it">
+<h2 id="h-regras-it">Regole e campi inviati</h2>
+<p>Alcune cose cambiano da un Jira all’altro. L’app tiene queste regole nella sezione <strong>4</strong>, salvate in questo browser.</p>
+<figure>
+<img src="rc_images/PlanilhaJiraRegras-it.png" alt="Sezione 4, Regole e campi inviati, aperta: Progetti senza reporter con TRE; Tipo di elemento Jira per le storie con História; la tabella Transizioni dopo la creazione con il progetto ENS, “11, 21” sull’epic creato e “21” sulla storia creata, e il pulsante Rimuovi; i pulsanti + Aggiungi progetto e Ripristina predefiniti; la tabella Campi inviati a Jira, che collega ogni campo Jira (summary, customfield_10018, da customfield_10101 a customfield_11400, issuetype, description, assignee, reporter, customfield_10022, parent, timetracking.originalEstimate, project) alla colonna del foglio da cui proviene." width="1108" height="1279" loading="lazy">
+<figcaption>Le regole che cambiano da un Jira all’altro sono sullo schermo, e la tabella dei campi mostra da dove viene ogni valore.</figcaption>
+</figure>
+<ul>
+<li><strong>Progetti senza reporter.</strong> In alcuni progetti il campo reporter non può essere inviato. Nei progetti dell’elenco (TRE per impostazione predefinita), storie e task vengono inviati senza.</li>
+<li><strong>Tipo di elemento Jira per le storie.</strong> Il nome del tipo nel tuo Jira: “História”, “Story”, “Estória”… Deve essere esattamente il nome registrato.</li>
+<li><strong>Transizioni dopo la creazione.</strong> Per ogni progetto, gli ID delle transizioni applicate all’epic e alla storia appena creati, in ordine. Per impostazione predefinita, ENS porta l’epic per 11 e 21 e la storia per 21. Per scoprire gli ID del tuo flusso, apri nel browser, con l’accesso a Jira già fatto, <code>https://tua-azienda.atlassian.net/rest/api/3/issue/CHIAVE/transitions</code>, sostituendo CHIAVE con un elemento reale: la risposta elenca le transizioni possibili dallo stato attuale, con l’id di ciascuna. <sup><a href="#ref-8-it">[8]</a></sup> Una transizione che fallisce genera solo un avviso nel log; l’elemento resta creato.</li>
+</ul>
+<p>La tabella <strong>Campi inviati a Jira</strong> mostra da quale colonna viene ogni campo. I campi <code>customfield_…</code> sono campi personalizzati del Jira per cui è stato scritto lo script. Se il tuo Jira usa altri numeri, Jira rifiuta la richiesta e il log mostra il suo messaggio (per esempio “HTTP 400 — customfield_10101: …”). In quel caso l’app va adattata ai tuoi campi. <sup><a href="#ref-4-it">[4]</a></sup></p>
+<p>I testi lunghi (descrizioni di epic, storia e task) vanno nel formato documento di Jira, con un paragrafo. <sup><a href="#ref-9-it">[9]</a></sup> I riepiloghi (summary) vengono tagliati a 250 caratteri, e gli a capo diventano spazi.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="resultado-it" aria-labelledby="h-resultado-it">
+<h2 id="h-resultado-it">Dopo l’esecuzione</h2>
+<ul>
+<li><strong>Il foglio restituito cambia solo tre colonne.</strong> L’app sostituisce solo le celle TicketE, TicketS e TicketT delle righe elaborate. Formule, formattazione, filtri, altre schede e colonne in più restano com’erano.</li>
+<li><strong>ERRO segna ciò che è fallito.</strong> Se Jira rifiuta un elemento, la cella riceve ERRO e il log riporta il motivo. I figli di un elemento fallito non vengono nemmeno tentati: ricevono anch’essi ERRO.</li>
+<li><strong>Eseguire di nuovo è sicuro.</strong> Dopo una creazione reale, le chiavi create valgono come “esiste già”. Un nuovo clic su <strong>Crea elementi in Jira</strong> tenta solo ciò che ha ERRO o ciò che non è stato elaborato. Se non manca nulla, il messaggio è “Niente da creare: tutte le righe hanno già le chiavi.”</li>
+<li><strong>Fermare non perde il lavoro fatto.</strong> Il pulsante <strong>Ferma</strong> completa la riga in corso e si ferma. Le chiavi già create restano valide: fai di nuovo clic su crea per riprendere da dove si era fermato.</li>
+<li><strong>Nel foglio, ERRO significa anche “creare di nuovo”.</strong> Se carichi un foglio che ha già ERRO in una colonna Ticket, l’app avvisa e crea di nuovo quell’elemento.</li>
+<li><strong>Scarica prima di chiudere.</strong> Se c’è il risultato di una creazione reale non ancora scaricato, il browser chiede conferma prima di chiudere la scheda.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="seguranca-it" aria-labelledby="h-seguranca-it">
+<h2 id="h-seguranca-it">Sicurezza e privacy</h2>
+<ul>
+<li><strong>Il token resta solo in memoria.</strong> Si trova nel campo sullo schermo e in ogni richiesta, e sparisce quando chiudi la scheda. L’opzione <strong>Ricorda</strong> salva nel browser la modalità, l’URL, l’indirizzo del proxy e l’e-mail, mai il token.</li>
+<li><strong>Anche setup.json resta solo in memoria.</strong> L’app mostra i nomi delle intestazioni importate, senza i valori. Non mettere quel file in una cartella condivisa né in un repository.</li>
+<li><strong>Il proxy serve solo il tuo computer.</strong> Ascolta solo su 127.0.0.1, inoltra solo percorsi <code>/rest/api/</code> e solo all’URL di Jira scritto al suo interno. Tra le pagine aperte nel browser, serve solo questa (dal sito o dal tuo computer) e rifiuta quelle di altri siti. Inoltra solo le intestazioni Authorization e Content-Type e non salva nulla.</li>
+<li><strong>L’app non parla con nessun altro.</strong> Non carica nulla da internet e invia richieste solo al proxy o all’URL di Jira indicato.</li>
+<li><strong>Preferisci token con scadenza breve</strong> e revoca il token quando non ti serve più. <sup><a href="#ref-2-it">[2]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="script-it" aria-labelledby="h-script-it">
+<h2 id="h-script-it">Se usavi lo script Python</h2>
+<p>L’app fa lo stesso di <code>processa_refatorado.py</code>, con gli stessi campi e lo stesso ordine. Con il foglio di esempio, entrambi hanno prodotto le stesse chiavi su un Jira finto. <sup><a href="#ref-1-it">[1]</a></sup> Alcune differenze sono volute:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Situazione</th><th>Script</th><th>App</th></tr></thead>
+<tbody>
+<tr><td>Transizione della storia</td><td>Applicata all’epic</td><td>Applicata alla storia stessa</td></tr>
+<tr><td>Epic che ritorna dopo un altro (A, B, A)</td><td>Crea un epic A duplicato</td><td>Riutilizza il primo</td></tr>
+<tr><td>Riga del tutto vuota</td><td>Tenta di creare elementi vuoti</td><td>La ignora</td></tr>
+<tr><td>ERRO in una colonna Ticket</td><td>Lo tratta come chiave</td><td>Crea di nuovo</td></tr>
+<tr><td>Elemento padre fallito</td><td>Invia i figli con padre ERRO</td><td>Non invia i figli</td></tr>
+<tr><td>Data come data di Excel</td><td>Fallisce nel costruire la richiesta</td><td>Converte in AAAA-MM-GG</td></tr>
+<tr><td>Pontos vuoto</td><td>Invia un valore che non è JSON valido</td><td>Invia vuoto (null)</td></tr>
+<tr><td>Horas</td><td>“8.0h”</td><td>“8h” (stesso valore)</td></tr>
+<tr><td>Righe con dati mancanti</td><td>Lo scopre al momento dell’invio</td><td>Le blocca prima, nella verifica</td></tr>
+<tr><td>Foglio scritto</td><td>Riscrive l’intero file tramite pandas</td><td>Sostituisce solo le celle Ticket</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="erros-it" aria-labelledby="h-erros-it">
+<h2 id="h-erros-it">Errori comuni</h2>
+<ul class="myths">
+<li><h3>“Errore: impossibile raggiungere…”</h3><p>In modalità Diretta è il blocco del browser: usa il proxy. In modalità Proxy locale, il proxy non è in esecuzione, è su un’altra porta o è stato scaricato con un altro URL di Jira. Scaricalo di nuovo e controlla il messaggio che mostra all’avvio.</p></li>
+<li><h3>HTTP 401</h3><p>E-mail o token sbagliati, oppure token scaduto o revocato. Crea un altro token e controlla l’e-mail dell’account. <sup><a href="#ref-3-it">[3]</a></sup></p></li>
+<li><h3>HTTP 400 con il nome di un campo</h3><p>Jira ha rifiutato la richiesta. I motivi più comuni: un tipo di elemento (Etapa o il tipo della storia) che non esiste nel progetto, un valore di elenco (Módulo, Tipo) diverso da quello registrato o un campo personalizzato che non esiste nel tuo Jira.</p></li>
+<li><h3>Transizione fallita nel log</h3><p>L’ID non esiste nel flusso o non è consentito dallo stato attuale. L’elemento è stato creato; correggi gli ID nella sezione 4.</p></li>
+<li><h3>Saltare la simulazione</h3><p>La simulazione mostra quanti elementi saranno creati. Se il numero sorprende, il foglio è diverso da quanto previsto, ed è meglio scoprirlo prima.</p></li>
+<li><h3>Usare il foglio vecchio dopo la creazione</h3><p>Se ricarichi il foglio originale, senza le chiavi, l’app creerà tutto di nuovo. Lavora sempre con il foglio scaricato dopo l’esecuzione.</p></li>
+<li><h3>Chrome ha bloccato il proxy</h3><p>Aprendo l’app dal sito, Chrome può chiedere il permesso di accesso alla rete locale. Se è stato negato, consentilo nelle impostazioni del sito (l’icona accanto all’indirizzo). <sup><a href="#ref-7-it">[7]</a></sup></p></li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="revisao-it" aria-labelledby="h-revisao-it">
+<h2 id="h-revisao-it">Ripasso rapido</h2>
+<div class="recap">
+<h3>Da ricordare</h3>
+<ul>
+<li>Simula prima di creare: la simulazione fa tutto tranne inviare.</li>
+<li>Con Jira Cloud usa il proxy locale; la modalità Diretta si scontra con il blocco del browser.</li>
+<li>Stesso “[Request] - Épico” è lo stesso epic; stesso “[Task] - Estória” è la stessa storia; ogni riga è un task.</li>
+<li>Una chiave compilata significa “esiste già”; vuoto, 0 o ERRO significa “creare”.</li>
+<li>Gli errori nella colonna Verifica bloccano; gli avvisi no.</li>
+<li>Il foglio restituito cambia solo TicketE, TicketS e TicketT.</li>
+<li>Il token non viene salvato, e l’app non annulla elementi in Jira.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>1. Il foglio ha tre righe con Request 50101 ed Épico “Portal”, e una riga di un altro epic in mezzo. Quanti epic crea l’app?</summary><p>Uno per Portal e uno per l’altro, due in tutto. L’epic “[50101] - Portal” viene creato nella prima riga e riutilizzato nelle altre, anche con la riga in mezzo.</p></details>
+<details><summary>2. Perché la modalità Diretta non funziona con Jira Cloud?</summary><p>Perché il browser consegna la risposta di un altro sito solo se quel sito lo consente (CORS), e Jira Cloud non consente chiamate con token provenienti da una pagina. Il proxy locale fa la richiesta fuori dal browser.</p></details>
+<details><summary>3. Un task è tornato con ERRO. Cosa fare?</summary><p>Leggi il motivo nel log, correggi ciò che serve (in Jira o nelle regole) e fai di nuovo clic su crea: viene tentato solo ciò che ha ERRO. Se hai chiuso l’app, carica il foglio scaricato, che ha ERRO in quella cella, e crea di nuovo.</p></details>
+<details><summary>4. La cella TicketE contiene ENS-50. Cosa succede a quella riga?</summary><p>L’epic non viene creato: la storia e il task vengono creati dentro ENS-50.</p></details>
+<details><summary>5. Cosa salva l’opzione Ricorda?</summary><p>La modalità, l’URL di Jira, l’indirizzo del proxy e l’e-mail, in questo browser. Mai il token.</p></details>
+</div>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="referencias-it" aria-labelledby="h-referencias-it">
+<h2 id="h-referencias-it">Riferimenti</h2>
+<ol class="refs">
+<li id="ref-1-it"><strong>Foglio → Jira</strong> (l’app), un unico file HTML, <a href="planilha-jira.html#it">planilha-jira.html</a>, con la logica tradotta dagli script Python <code>processa_refatorado.py</code> e <code>jiralib.py</code> dell’autore. Schermate e percorso realizzati il 22/12/2026 con il <a href="planilha-jira-exemplo.xlsx" download>foglio di esempio</a>, con dati fittizi. I test hanno usato un Jira finto, in esecuzione sullo stesso computer e che risponde come l’API: non c’è stato alcun test su un Jira Cloud reale. Per leggere e scrivere .xlsx, l’app incorpora la libreria JSZip 3.10.2, con licenza MIT o GPLv3, come indica l’intestazione nel file.</li>
+<li id="ref-2-it">Atlassian, <strong>Manage API tokens for your Atlassian account</strong>, centro di supporto, consultato il 22/12/2026, <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/" rel="noopener">support.atlassian.com</a>. Spiega come creare e revocare il token. Dice che, dal 15/12/2024, un nuovo token scade per impostazione predefinita dopo un anno, con una durata scelta tra 1 e 365 giorni, e che il valore non può essere rivisto dopo la creazione.</li>
+<li id="ref-3-it">Atlassian, <strong>Basic auth for REST APIs</strong>, documentazione di Jira Cloud, consultato il 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/" rel="noopener">developer.atlassian.com</a>. Mostra l’intestazione Authorization costruita con <code>e-mail:token</code> in base64 e dice che la password dell’account non vale più per l’API.</li>
+<li id="ref-4-it">Atlassian, <strong>The Jira Cloud platform REST API v3, gruppo Issues</strong>, consultato il 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/" rel="noopener">developer.atlassian.com</a>. Descrive <em>Create issue</em> (<code>POST /rest/api/3/issue</code>), <em>Get transitions</em> e <em>Transition issue</em>. Come lo script originale, l’app crea tramite la versione 3 e applica le transizioni tramite la versione 2 (<code>/rest/api/2/issue/{chiave}/transitions</code>).</li>
+<li id="ref-5-it">Atlassian, richiesta <strong>JRACLOUD-65573</strong> nel tracker pubblico, <a href="https://jira.atlassian.com/browse/JRACLOUD-65573" rel="noopener">jira.atlassian.com</a>, e la discussione <strong>CORS error with Jira REST API on Cloud</strong>, <a href="https://community.atlassian.com/t5/Jira-questions/CORS-error-with-Jira-REST-API-on-Cloud/qaq-p/1018216" rel="noopener">community.atlassian.com</a>, consultati il 22/12/2026. Trattano il blocco CORS quando si chiama l’API di Jira Cloud con un token dal browser. Non sono documentazione ufficiale: sono la richiesta di miglioramento e le segnalazioni degli utenti.</li>
+<li id="ref-6-it">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, consultato il 22/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Spiega perché il browser consegna la risposta di un altro sito solo se quel sito lo consente, e la richiesta preliminare (<em>preflight</em>, con il metodo OPTIONS) che il browser invia prima di un POST con JSON.</li>
+<li id="ref-7-it">Chrome for Developers, <strong>New permission prompt for Local Network Access</strong>, pubblicato il 09/06/2025, <a href="https://developer.chrome.com/blog/local-network-access" rel="noopener">developer.chrome.com</a>, e la guida <strong>Local Network Access</strong>, <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access" rel="noopener">developer.chrome.com</a>, consultati il 22/12/2026. Chrome chiede un’autorizzazione quando un sito pubblico chiama indirizzi del computer stesso, come 127.0.0.1. Le fonti divergono sulla versione: l’articolo del 2025 annuncia un’introduzione graduale, e la guida indica Chrome 142 come lancio.</li>
+<li id="ref-8-it">Atlassian Community, <strong>Obtain transition ID for API request</strong>, consultato il 22/12/2026, <a href="https://community.atlassian.com/forums/Jira-questions/Obtain-transition-ID-for-API-request/qaq-p/1813246" rel="noopener">community.atlassian.com</a>. Mostra che un GET su <code>/rest/api/3/issue/{chiave}/transitions</code> elenca le transizioni possibili dallo stato attuale dell’elemento, con gli ID. È una risposta della comunità, non documentazione ufficiale.</li>
+<li id="ref-9-it">Atlassian, <strong>Atlassian Document Format: document structure</strong>, consultato il 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/" rel="noopener">developer.atlassian.com</a>. Definisce il documento (<code>doc</code>, versione 1) con paragrafi e testi, il formato che l’API v3 richiede per le descrizioni.</li>
+<li id="ref-10-it">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentazione di Python 3, consultato il 22/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Avverte che il modulo non è raccomandato per la produzione e che implementa solo controlli di sicurezza di base. <code>ThreadingHTTPServer</code>, usato dal proxy, esiste da Python 3.7.</li>
+</ol>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+<!-- ===================== ES ===================== -->
+<div id="es" role="tabpanel" aria-labelledby="tab-es" lang="es" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Proyectos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Planilla → Jira: tutorial</h1>
+      <p class="dek">Cómo convertir las filas de una planilla en épicas, historias y tareas en Jira, revisar todo antes de enviar y recibir la planilla de vuelta con las claves creadas.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado el <time datetime="2026-12-22">22/12/2026</time></span>
+        <span class="credit">Revisado y formateado con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-es">
+    <h2 id="toc-es">Índice</h2>
+    <ol>
+      <li><a href="#intro-es">Qué es Planilla → Jira</a></li>
+      <li><a href="#conceitos-es">Glosario en palabras simples</a></li>
+      <li><a href="#caminho-es">Por qué existe un proxy</a></li>
+      <li><a href="#planilha-es">La planilla que lee la app</a></li>
+      <li><a href="#passos-es">Recorrido 1: simular con la planilla de ejemplo</a></li>
+      <li><a href="#jira-es">Recorrido 2: crear en el Jira real</a></li>
+      <li><a href="#conferencia-es">Revisión: errores y avisos</a></li>
+      <li><a href="#regras-es">Reglas y campos enviados</a></li>
+      <li><a href="#resultado-es">Después de la ejecución</a></li>
+      <li><a href="#seguranca-es">Seguridad y privacidad</a></li>
+      <li><a href="#script-es">Si usabas el script Python</a></li>
+      <li><a href="#erros-es">Errores comunes</a></li>
+      <li><a href="#revisao-es">Repaso rápido</a></li>
+      <li><a href="#referencias-es">Referencias</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-es" aria-labelledby="h-intro-es">
+<h2 id="h-intro-es">Qué es Planilla → Jira</h2>
+<p>Planilla → Jira lee una planilla de Excel con el trabajo planificado y crea los elementos correspondientes en Jira: una <strong>épica</strong> por pedido, las <strong>historias</strong> de cada épica y una <strong>tarea</strong> por fila. Al final, devuelve la misma planilla con las claves creadas (ENS-101, ENS-102…) grabadas en las columnas TicketE, TicketS y TicketT. <sup><a href="#ref-1-es">[1]</a></sup></p>
+<p><a class="launch" href="planilha-jira.html#es">Abrir Planilla → Jira <span aria-hidden="true">→</span></a></p>
+<p>Es un único archivo HTML que se abre en el navegador, sin instalación. La lógica es la misma de un script Python que el equipo ya usaba. La diferencia es que, antes de crear nada, la app muestra fila por fila lo que va a pasar.</p>
+<h3>Lo que conviene saber antes de empezar</h3>
+<ul>
+<li><strong>Empieza por la Simulación.</strong> Es el modo que viene marcado. Hace todo el proceso y genera claves ficticias (SIM-…), pero nada va a Jira.</li>
+<li><strong>Para Jira Cloud vas a necesitar el proxy local.</strong> Es un pequeño programa en Python que genera la propia app. La sección “Por qué existe un proxy” explica el motivo.</li>
+<li><strong>La app no deshace nada en Jira.</strong> Lo que se crea queda creado. Por eso existen la simulación, la revisión y la ventana de confirmación.</li>
+<li><strong>El token nunca se guarda.</strong> Ni la app ni el proxy lo graban en disco.</li>
+<li><strong>Las columnas de la planilla tienen nombres en portugués</strong> (Projeto, Épico, Estória, Tarefa…), porque vienen del archivo del equipo. La interfaz de la app está en cuatro idiomas.</li>
+<li><strong>Los datos de este tutorial son ficticios.</strong> Descarga la <a href="planilha-jira-exemplo.xlsx" download>planilla de ejemplo</a> para seguir el recorrido.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="conceitos-es" aria-labelledby="h-conceitos-es">
+<h2 id="h-conceitos-es">Glosario en palabras simples</h2>
+<dl class="glossary">
+<dt>Épica</dt><dd>Un bloque grande de trabajo que reúne varias historias. Aquí, cada pedido (columna Request) se vuelve una épica.</dd>
+<dt>Historia</dt><dd>Una entrega con valor para quien usa el sistema, dentro de una épica. En un Jira en portugués el tipo suele llamarse “História”.</dd>
+<dt>Tarea</dt><dd>Un paso concreto para hacer la historia: desarrollar, probar, analizar. Cada fila de la planilla se vuelve una tarea, y su tipo en Jira viene de la columna Etapa.</dd>
+<dt>Clave</dt><dd>El código que Jira da a cada elemento, formado por el proyecto y un número: ENS-101. Es lo que la app graba de vuelta en la planilla.</dd>
+<dt>Token de API</dt><dd>Una contraseña solo para programas, creada en tu cuenta de Atlassian. Reemplaza la contraseña de la cuenta en las llamadas a la API, puede tener vencimiento y se puede revocar sin tocar tu contraseña. <sup><a href="#ref-2-es">[2]</a></sup></dd>
+<dt>Proxy local</dt><dd>Un programa que corre en tu computadora y reenvía a Jira las solicitudes de la app. Existe solo para sortear el bloqueo del navegador que se describe abajo.</dd>
+<dt>CORS</dt><dd>La regla del navegador que impide que una página lea la respuesta de otro sitio, salvo que ese sitio lo autorice. <sup><a href="#ref-6-es">[6]</a></sup></dd>
+<dt>Transición</dt><dd>El cambio de estado de un elemento en el flujo de Jira, como “Por hacer” a “En curso”. Cada transición tiene un número (ID) que varía de un Jira a otro. <sup><a href="#ref-8-es">[8]</a></sup></dd>
+<dt>ADF</dt><dd>El formato de documento que la API de Jira pide para textos largos, como la descripción. La app convierte el texto de la planilla a ese formato. <sup><a href="#ref-9-es">[9]</a></sup></dd>
+</dl>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="caminho-es" aria-labelledby="h-caminho-es">
+<h2 id="h-caminho-es">Por qué existe un proxy</h2>
+<p>La app corre dentro del navegador. Cuando llama a Jira Cloud directamente, el navegador envía antes una solicitud de verificación y solo entrega la respuesta si Jira dice que acepta llamadas desde esa página. Jira Cloud no lo hace para llamadas con token de API, y el navegador bloquea la respuesta. <sup><a href="#ref-5-es">[5]</a></sup> <sup><a href="#ref-6-es">[6]</a></sup></p>
+<figure>
+<img src="rc_images/PlanilhaJiraFluxo-es.svg" alt="Diagrama del camino de los datos. 1: la planilla .xlsx de tu computadora se carga en el navegador, donde la app lee, revisa y arma las solicitudes. 2: en el modo Proxy local, el navegador envía las solicitudes con el token al proxy, un programa Python que corre en 127.0.0.1, puerto 8787. 3: el proxy reenvía las solicitudes a Jira Cloud por HTTPS. 4: las claves creadas vuelven al navegador. 5: la app ofrece la planilla actualizada para descargar. Una flecha roja discontinua, con una X, va del navegador directo a Jira: en el modo Directo, Jira Cloud no habilita al navegador (CORS) y la respuesta se bloquea. Notas: en el modo Simulación nada sale del navegador, las claves son ficticias, SIM-ENS-1 y así sucesivamente, y la planilla descargada lleva -SIMULACAO en el nombre; el token queda solo en la memoria de la página y de la solicitud, ni la app ni el proxy lo graban en disco." width="1000" height="496" loading="lazy">
+<figcaption>El camino de los datos. En el modo Directo, Jira Cloud bloquea el navegador; por eso existe el proxy local.</figcaption>
+</figure>
+<p>El proxy lo resuelve sin tocar Jira. Corre en tu computadora, en la dirección 127.0.0.1, a la que solo llega la propia computadora. El navegador habla con el proxy, que habilita la página, y el proxy habla con Jira como lo haría cualquier programa. La autenticación sigue igual: correo y token en el encabezado Authorization. <sup><a href="#ref-3-es">[3]</a></sup></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Modo</th><th>Qué pasa</th><th>Cuándo usarlo</th></tr></thead>
+<tbody>
+<tr><td><strong>Simulación</strong></td><td>Nada sale del navegador. Las claves son ficticias (SIM-ENS-1…).</td><td>Siempre antes de la primera creación real y para revisar una planilla nueva.</td></tr>
+<tr><td><strong>Proxy local</strong></td><td>Las solicitudes pasan por <code>proxy-jira.py</code> en tu computadora.</td><td>Jira Cloud (el caso normal).</td></tr>
+<tr><td><strong>Directo</strong></td><td>El navegador llama a Jira sin intermediarios.</td><td>Solo si el servidor Jira se configuró para aceptar llamadas desde esta página. Con Jira Cloud no funciona.</td></tr>
+</tbody></table></div>
+<p>El proxy usa solo la biblioteca estándar de Python 3.7 o posterior, así que no hay nada que instalar además del propio Python. La documentación de Python advierte que este servidor incorporado no está hecho para producción. <sup><a href="#ref-10-es">[10]</a></sup> Aquí no lo es: atiende solo a tu computadora, solo mientras su ventana esté abierta.</p>
+<p><strong>Aviso de Chrome.</strong> Si abres la app desde el sitio (giovanipm.github.io), Chrome puede pedir permiso para que la página acceda a la red local, porque llama a 127.0.0.1. Permítelo para este sitio. Con el archivo guardado y abierto desde tu computadora, la situación es distinta. <sup><a href="#ref-7-es">[7]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="planilha-es" aria-labelledby="h-planilha-es">
+<h2 id="h-planilha-es">La planilla que lee la app</h2>
+<p>La app lee la pestaña llamada <strong>Planilha</strong>, con los nombres de las columnas en la fila 1. El orden de las columnas no importa, y las columnas extra (una Observação, por ejemplo) se ignoran y siguen en el archivo. Los nombres tienen que ser exactamente estos, con tilde:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Columna</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td>Projeto</td><td>Clave del proyecto en Jira (ENS, TRE). Obligatoria.</td></tr>
+<tr><td>Request, Épico</td><td>Forman el nombre y el identificador de la épica: “[Request] - Épico”.</td></tr>
+<tr><td>Data, Módulo, Tipo, Usuário Projeto, Retorno, Prioridade</td><td>Campos de la épica. Data (fecha) va como AAAA-MM-DD; la app acepta una celda de fecha de Excel, texto AAAA-MM-DD o DD/MM/AAAA.</td></tr>
+<tr><td>Task, Estória</td><td>Forman el nombre de la historia (“[Tipo] - [Task] - Estória”) y su identificador (“[Task] - Estória”).</td></tr>
+<tr><td>US, Pontos, UUID PO</td><td>Descripción, puntos e informador de la historia.</td></tr>
+<tr><td>Tarefa, Etapa, Horas, UUID Recurso</td><td>Nombre, tipo en Jira, estimación en horas y responsable de la tarea. UUID Recurso también es el responsable de la historia.</td></tr>
+<tr><td>TicketE, TicketS, TicketT</td><td>Claves de la épica, la historia y la tarea. Vacío o 0 significa “crear”. Una clave significa “ya existe”.</td></tr>
+</tbody></table></div>
+<p>Los campos UUID son los identificadores de cuenta de Jira (accountId), no nombres ni correos.</p>
+<h3>Cómo las filas se vuelven elementos</h3>
+<figure>
+<img src="rc_images/PlanilhaJiraHierarquia-es.svg" alt="Diagrama en dos partes. A la izquierda, la planilla de ejemplo: fila 2, proyecto ENS, Request 50101, Task 70001; fila 3, ENS, 50101, 70001; fila 4, ENS, 50101, 70002; fila 5, TRE, 50102, 70010; fila 6, ENS, 50103, 70020, con TicketE ENS-50. A la derecha, lo que crea la app. Épica 50101 Portal de pagamentos, de las filas 2 a 4, con dos historias: 70001 Segunda via do boleto, de las filas 2 y 3, con las tareas Criar a tela de segunda via y Testar a tela de segunda via; y 70002 Extrato do cliente, de la fila 4, con la tarea API do extrato. Épica 50102 Relatórios gerenciais, proyecto TRE, fila 5, con la historia 70010 Painel de vendas y la tarea Modelar o painel. Épica ENS-50, que ya existe y no se crea, fila 6, con la historia 70020 Migrar cadastro de clientes y la tarea Script de migração. Reglas: el mismo [Request] - Épico es la misma épica; el mismo [Task] - Estória es la misma historia; cada fila es una tarea. Total: 2 épicas, 4 historias y 5 tareas, 11 elementos, lo que muestra la Simulación." width="1000" height="620" loading="lazy">
+<figcaption>Las cinco filas de la planilla de ejemplo se vuelven 11 elementos: los identificadores de la épica y de la historia deciden qué se reutiliza.</figcaption>
+</figure>
+<ul>
+<li><strong>Las filas con el mismo “[Request] - Épico” usan la misma épica.</strong> Se crea en la primera fila y se reutiliza en las demás, aunque haya otras filas en el medio.</li>
+<li><strong>Las filas con el mismo “[Task] - Estória” usan la misma historia.</strong></li>
+<li><strong>Cada fila crea una tarea</strong>, salvo que la columna TicketT ya tenga clave.</li>
+<li><strong>Una clave ya cargada vale para las demás filas de la misma épica o historia.</strong> En la fila 6 del ejemplo, TicketE = ENS-50: la épica ya existe, así que la app crea solo la historia y la tarea, colgadas de ella.</li>
+<li><strong>El marcador 🧑‍💼 corta el nombre de la historia.</strong> Si la celda Estória dice “Segunda via do boleto 🧑‍💼 PO: Pessoa PO”, a Jira va solo lo que está antes del marcador.</li>
+<li><strong>Las filas totalmente vacías se ignoran</strong> y siguen vacías en la planilla devuelta.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="passos-es" aria-labelledby="h-passos-es">
+<h2 id="h-passos-es">Recorrido 1: simular con la planilla de ejemplo</h2>
+<p>Este recorrido no envía nada. Sirve para ver todo el proceso con seguridad.</p>
+<ol>
+<li>Descarga la <a href="planilha-jira-exemplo.xlsx" download>planilla de ejemplo</a> y abre la <a href="planilha-jira.html#es">app</a>. El modo <strong>Simulación</strong> ya viene marcado.</li>
+<li>En la sección <strong>2 Planilla</strong>, haz clic en <strong>elige el archivo</strong> y elige <code>planilha-jira-exemplo.xlsx</code>. Arrastrar el archivo al recuadro punteado también funciona.</li>
+<li>Revisa las etiquetas: <strong>5 filas, 2 épicas a crear, 4 historias a crear, 5 tareas a crear</strong>. En la tabla, las filas 3 y 4 muestran “↑ igual que fila 2” en la épica, y la fila 6 muestra ENS-50, que ya existe.
+<figure>
+<img src="rc_images/PlanilhaJiraPlanilha-es.png" alt="Sección 2, Planilla, con planilha-jira-exemplo.xlsx cargada: “5 filas leídas de la pestaña Planilha”; etiquetas 5 filas, 2 épicas a crear, 4 historias a crear y 5 tareas a crear; tabla con las columnas Fila, Proyecto, Épica, Historia, Tarea, Etapa (tipo), Horas, TicketE, TicketS, TicketT y Revisión; en las filas 3 y 4 la épica muestra “↑ igual que fila 2”, y en la fila 3 también la historia; en la fila 6 TicketE ya tiene ENS-50; todas las filas con “✔ ok” en la revisión." width="1108" height="699" loading="lazy">
+<figcaption>La planilla de ejemplo cargada. Antes de enviar nada, la tabla muestra qué se creará y qué se reutilizará.</figcaption>
+</figure></li>
+<li>Haz clic en la fila 4 (o llega a ella con Tab y pulsa Enter). La ventana muestra que la épica es la de la fila 2 y trae la solicitud completa de la historia y de la tarea. Ciérrala con <strong>Cerrar</strong> o Esc.
+<figure>
+<img src="rc_images/PlanilhaJiraLinha-es.png" alt="Ventana “Fila 4: qué se enviará”: en la parte Épica, “Usa el elemento creado en la fila 2. No se envía nada.”; en la parte Historia, la solicitud POST /rest/api/3/issue en JSON, con assignee id-dev-0001, customfield_10022 igual a 3, description en formato de documento de Jira con el texto “Como cliente, quero ver meu extrato do mês.”, issuetype História y parent con la clave de la épica que aún se va a crear; botón Cerrar." width="876" height="740" loading="lazy">
+<figcaption>Al hacer clic en una fila se ve la solicitud exacta que va a Jira. La clave del padre aparece entre ‹ › porque todavía no existe.</figcaption>
+</figure></li>
+<li>En la sección <strong>3 Crear en Jira</strong>, haz clic en <strong>Simular creación</strong>. La confirmación dice “Simulación de 2 épicas, 4 historias y 5 tareas. Nada se enviará a Jira.” Haz clic en <strong>Simular</strong>.</li>
+<li>Espera el mensaje <strong>Terminado: 11 elementos creados, 0 fallas.</strong> El log muestra cada solicitud, en orden, y las transiciones que se aplicarían.
+<figure>
+<img src="rc_images/PlanilhaJiraExecucao-es.png" alt="Sección 3, Crear en Jira, después de la simulación: botones Simular creación y Detener, aviso amarillo del modo simulación, barra de progreso llena, “Terminado: 11 elementos creados, 0 fallas.”, botones Descargar planilla actualizada y Descargar log; el log muestra la fila 2 creando la épica [50101] - Portal de pagamentos (SIM-ENS-1, transiciones 11 y 21), la historia [Melhoria] - [70001] - Segunda via do boleto (SIM-ENS-2, transición 21) y la tarea Criar a tela de segunda via (SIM-ENS-3); en la fila 3, épica e historia ya creadas en esta ejecución y la tarea SIM-ENS-4." width="1108" height="680" loading="lazy">
+<figcaption>La simulación completa. Las claves SIM- son ficticias y no se envió nada.</figcaption>
+</figure></li>
+<li>Haz clic en <strong>Descargar planilla actualizada</strong>. El archivo sale como <code>planilha-jira-exemplo-SIMULACAO.xlsx</code>, con SIM-ENS-1, SIM-ENS-2… en las columnas TicketE, TicketS y TicketT. Ábrelo en Excel: el resto de la planilla, incluidos el formato y la pestaña Leia-me, está como antes.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="jira-es" aria-labelledby="h-jira-es">
+<h2 id="h-jira-es">Recorrido 2: crear en el Jira real</h2>
+<p>Haz primero la simulación. Después, con tu planilla (no la de ejemplo, que usa proyectos e ID inventados):</p>
+<ol>
+<li><strong>Crea un token de API</strong> en tu cuenta de Atlassian (Configuración de la cuenta → Seguridad → Tokens de API). Copia el valor en el momento: no se vuelve a mostrar. Elige un vencimiento corto. <sup><a href="#ref-2-es">[2]</a></sup></li>
+<li>En la app, marca <strong>Proxy local</strong> y completa <strong>URL de Jira</strong> (por ejemplo <code>https://tu-empresa.atlassian.net</code>), <strong>Correo de la cuenta</strong> y <strong>Token de API</strong>. Si ya usabas el script, puedes hacer clic en <strong>Importar setup.json</strong> en lugar de escribir.
+<figure>
+<img src="rc_images/PlanilhaJiraConexao-es.png" alt="Sección 1, Conexión con Jira, en modo Proxy local: tres tarjetas de modo (Simulación, Proxy local marcado, Directo), los campos URL de Jira con https://tu-empresa.atlassian.net, URL del proxy con http://127.0.0.1:8787, Correo de la cuenta con tu@ejemplo.com y Token de API oculto; los botones Importar setup.json, Probar conexión y Descargar proxy local (Python); la casilla “Recordar modo, URL, proxy y correo en este navegador (el token nunca se guarda)” sin marcar; el recuadro “¿Por qué un proxy?” abierto, que explica el bloqueo del navegador (CORS) y cómo ejecutar python proxy-jira.py." width="1280" height="801" loading="lazy">
+<figcaption>La conexión en modo Proxy local. La URL y el correo son ficticios.</figcaption>
+</figure></li>
+<li>Haz clic en <strong>Descargar proxy local (Python)</strong>. El archivo <code>proxy-jira.py</code> ya trae la URL de Jira y el puerto de la pantalla.</li>
+<li>Abre una terminal en la carpeta de descarga y ejecuta el proxy. Deja la ventana abierta mientras usas la app. El mensaje de inicio está en portugués (“Proxy em…”, proxy en…; “Ctrl+C encerra”, Ctrl+C lo cierra):
+<pre class="code">python proxy-jira.py
+Proxy em http://127.0.0.1:8787 -> https://tu-empresa.atlassian.net (Ctrl+C encerra)</pre></li>
+<li>Haz clic en <strong>Probar conexión</strong>. Lo esperado es <strong>Conectado como</strong> seguido de tu nombre en Jira.</li>
+<li>Abre la sección <strong>4 Reglas y campos enviados</strong> y revisa las transiciones de tu proyecto (mira la sección “Reglas y campos enviados”).</li>
+<li>Carga tu planilla y revisa la columna <strong>Revisión</strong>. Corrige en la planilla lo marcado con ✖ y cárgala de nuevo.</li>
+<li>Haz clic en <strong>Crear elementos en Jira</strong>. La confirmación muestra cuántos elementos se crearán y en qué dirección, y recuerda que la app no deshace los elementos creados. Haz clic en <strong>Crear</strong>.</li>
+<li>Al final, haz clic en <strong>Descargar planilla actualizada</strong>. Sale con el mismo nombre que la original; guarda las dos versiones hasta revisar el resultado. Haz clic también en <strong>Descargar log</strong>, que guarda el registro de la ejecución en <code>log-planilha-jira.txt</code>.</li>
+<li>Cierra el proxy con Ctrl+C en la terminal.</li>
+</ol>
+<p>Cada elemento se crea con <code>POST /rest/api/3/issue</code>, y las transiciones vienen enseguida, en el propio elemento creado. <sup><a href="#ref-4-es">[4]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="conferencia-es" aria-labelledby="h-conferencia-es">
+<h2 id="h-conferencia-es">Revisión: errores y avisos</h2>
+<p>Justo después de cargar la planilla, la app revisa cada fila y escribe el resultado en la columna <strong>Revisión</strong>. Hay dos niveles:</p>
+<figure>
+<img src="rc_images/PlanilhaJiraErros-es.png" alt="Sección 2 con una planilla que tiene problemas: etiquetas 2 filas con errores y 1 avisos; en la fila 3, “✖ Horas no válidas: quatro”; en la fila 4, el aviso “⚠ TicketS = ERRO en la planilla: se creará de nuevo”; en la fila 5, sin proyecto, “✖ Projeto vacío”; abajo, la sección 3 muestra el mensaje rojo “Corrige las 2 filas con errores (columna Revisión) y vuelve a cargar la planilla.”" width="1108" height="1033" loading="lazy">
+<figcaption>Los errores (✖) impiden la ejecución; los avisos (⚠) solo llaman la atención.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Nivel</th><th>Situación</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td>✖ error</td><td>Projeto vacío</td><td>Completa la clave del proyecto.</td></tr>
+<tr><td>✖ error</td><td>Etapa vacía, en una tarea a crear</td><td>La Etapa es el tipo de la tarea en Jira: complétala con un tipo que exista en el proyecto.</td></tr>
+<tr><td>✖ error</td><td>Horas no válidas</td><td>Usa un número (8, 2.5 o 2,5).</td></tr>
+<tr><td>✖ error</td><td>UUID Recurso vacío, en una historia o tarea a crear</td><td>Completa el accountId del responsable.</td></tr>
+<tr><td>⚠ aviso</td><td>Épico, Estória, Usuário Projeto o UUID PO vacíos</td><td>Puedes seguir, pero el elemento va con el campo vacío.</td></tr>
+<tr><td>⚠ aviso</td><td>Data no reconocida</td><td>Se envía tal como está escrita; Jira puede rechazarla.</td></tr>
+<tr><td>⚠ aviso</td><td>ERRO en una columna Ticket</td><td>El elemento se creará de nuevo. Mira “Después de la ejecución”.</td></tr>
+</tbody></table></div>
+<p>Con cualquier error, el botón de crear solo muestra el mensaje “Corrige las N filas con errores”. La corrección se hace en la planilla, en Excel, y después se vuelve a cargar.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="regras-es" aria-labelledby="h-regras-es">
+<h2 id="h-regras-es">Reglas y campos enviados</h2>
+<p>Algunas cosas cambian de un Jira a otro. La app deja esas reglas en la sección <strong>4</strong>, guardadas en este navegador.</p>
+<figure>
+<img src="rc_images/PlanilhaJiraRegras-es.png" alt="Sección 4, Reglas y campos enviados, abierta: Proyectos sin informador (reporter) con TRE; Tipo de elemento de Jira para historias con História; la tabla Transiciones después de crear con el proyecto ENS, “11, 21” en la épica creada y “21” en la historia creada, y el botón Quitar; los botones + Agregar proyecto y Restaurar valores por defecto; la tabla Campos enviados a Jira, que relaciona cada campo de Jira (summary, customfield_10018, de customfield_10101 a customfield_11400, issuetype, description, assignee, reporter, customfield_10022, parent, timetracking.originalEstimate, project) con la columna de la planilla de donde viene." width="1108" height="1279" loading="lazy">
+<figcaption>Las reglas que cambian de un Jira a otro están en pantalla, y la tabla de campos muestra de dónde sale cada valor.</figcaption>
+</figure>
+<ul>
+<li><strong>Proyectos sin informador (reporter).</strong> En algunos proyectos el campo reporter no se puede enviar. En los proyectos de la lista (TRE por defecto), historias y tareas van sin él.</li>
+<li><strong>Tipo de elemento de Jira para historias.</strong> El nombre del tipo en tu Jira: “História”, “Story”, “Historia”… Tiene que ser exactamente el nombre registrado.</li>
+<li><strong>Transiciones después de crear.</strong> Para cada proyecto, los ID de las transiciones que se aplican a la épica y a la historia recién creadas, en orden. Por defecto, ENS lleva la épica por 11 y 21 y la historia por 21. Para descubrir los ID de tu flujo, abre en el navegador, con la sesión de Jira iniciada, <code>https://tu-empresa.atlassian.net/rest/api/3/issue/CLAVE/transitions</code>, cambiando CLAVE por un elemento real: la respuesta lista las transiciones posibles desde el estado actual, con el id de cada una. <sup><a href="#ref-8-es">[8]</a></sup> Una transición que falla solo deja un aviso en el log; el elemento queda creado.</li>
+</ul>
+<p>La tabla <strong>Campos enviados a Jira</strong> muestra de qué columna viene cada campo. Los campos <code>customfield_…</code> son campos personalizados del Jira para el que se hizo el script. Si tu Jira usa otros números, Jira rechaza la solicitud y el log muestra su mensaje (por ejemplo “HTTP 400 — customfield_10101: …”). En ese caso, hay que ajustar la app a tus campos. <sup><a href="#ref-4-es">[4]</a></sup></p>
+<p>Los textos largos (descripciones de la épica, la historia y la tarea) van en formato de documento de Jira, con un párrafo. <sup><a href="#ref-9-es">[9]</a></sup> Los resúmenes (summary) se cortan en 250 caracteres, y los saltos de línea se vuelven espacios.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="resultado-es" aria-labelledby="h-resultado-es">
+<h2 id="h-resultado-es">Después de la ejecución</h2>
+<ul>
+<li><strong>La planilla devuelta cambia solo tres columnas.</strong> La app reemplaza solo las celdas TicketE, TicketS y TicketT de las filas procesadas. Fórmulas, formato, filtros, otras pestañas y columnas extra quedan como estaban.</li>
+<li><strong>ERRO marca lo que falló.</strong> Si Jira rechaza un elemento, la celda recibe ERRO y el log trae el motivo. Los hijos de un elemento que falló ni se intentan: también reciben ERRO.</li>
+<li><strong>Ejecutar de nuevo es seguro.</strong> Después de una creación real, las claves creadas pasan a valer como “ya existe”. Un nuevo clic en <strong>Crear elementos en Jira</strong> solo intenta lo que quedó con ERRO o lo que no se procesó. Si no falta nada, el mensaje es “Nada que crear: todas las filas ya tienen claves.”</li>
+<li><strong>Detener no pierde lo hecho.</strong> El botón <strong>Detener</strong> termina la fila en curso y se detiene. Las claves ya creadas siguen valiendo: haz clic en crear de nuevo para seguir desde donde se detuvo.</li>
+<li><strong>En la planilla, ERRO también significa “crear de nuevo”.</strong> Al cargar una planilla que ya tiene ERRO en alguna columna Ticket, la app avisa y crea ese elemento otra vez.</li>
+<li><strong>Descarga antes de cerrar.</strong> Si hay un resultado de una creación real todavía sin descargar, el navegador pregunta antes de cerrar la pestaña.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="seguranca-es" aria-labelledby="h-seguranca-es">
+<h2 id="h-seguranca-es">Seguridad y privacidad</h2>
+<ul>
+<li><strong>El token queda solo en memoria.</strong> Está en el campo de la pantalla y en cada solicitud, y desaparece al cerrar la pestaña. La opción <strong>Recordar</strong> guarda en el navegador el modo, la URL, la dirección del proxy y el correo, nunca el token.</li>
+<li><strong>El setup.json también queda solo en memoria.</strong> La app muestra los nombres de los encabezados importados, sin el valor. No pongas ese archivo en una carpeta compartida ni en un repositorio.</li>
+<li><strong>El proxy solo atiende a tu computadora.</strong> Escucha solo en 127.0.0.1, solo reenvía rutas <code>/rest/api/</code> y solo a la URL de Jira grabada en él. Entre las páginas abiertas en el navegador, solo atiende a esta (desde el sitio o desde tu computadora) y rechaza las de otros sitios. Reenvía solo los encabezados Authorization y Content-Type y no graba nada.</li>
+<li><strong>La app no habla con nadie más.</strong> No carga nada de internet y solo hace solicitudes al proxy o a la URL de Jira indicada.</li>
+<li><strong>Prefiere tokens con vencimiento corto</strong> y revoca el token cuando ya no lo necesites. <sup><a href="#ref-2-es">[2]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="script-es" aria-labelledby="h-script-es">
+<h2 id="h-script-es">Si usabas el script Python</h2>
+<p>La app hace lo mismo que <code>processa_refatorado.py</code>, con los mismos campos y el mismo orden. Con la planilla de ejemplo, los dos generaron las mismas claves en un Jira simulado. <sup><a href="#ref-1-es">[1]</a></sup> Algunas diferencias son a propósito:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Situación</th><th>Script</th><th>App</th></tr></thead>
+<tbody>
+<tr><td>Transición de la historia</td><td>Aplicada a la épica</td><td>Aplicada a la propia historia</td></tr>
+<tr><td>Épica que vuelve después de otra (A, B, A)</td><td>Crea una épica A duplicada</td><td>Reutiliza la primera</td></tr>
+<tr><td>Fila totalmente vacía</td><td>Intenta crear elementos vacíos</td><td>La ignora</td></tr>
+<tr><td>ERRO en una columna Ticket</td><td>Lo trata como clave</td><td>Crea de nuevo</td></tr>
+<tr><td>Elemento padre que falló</td><td>Envía los hijos con padre ERRO</td><td>No envía los hijos</td></tr>
+<tr><td>Data como fecha de Excel</td><td>Falla al armar la solicitud</td><td>Convierte a AAAA-MM-DD</td></tr>
+<tr><td>Pontos vacío</td><td>Envía un valor que no es JSON válido</td><td>Envía vacío (null)</td></tr>
+<tr><td>Horas</td><td>“8.0h”</td><td>“8h” (mismo valor)</td></tr>
+<tr><td>Filas con datos faltantes</td><td>Lo descubre al enviar</td><td>Las bloquea antes, en la revisión</td></tr>
+<tr><td>Planilla grabada</td><td>Reescribe todo el archivo con pandas</td><td>Reemplaza solo las celdas Ticket</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="erros-es" aria-labelledby="h-erros-es">
+<h2 id="h-erros-es">Errores comunes</h2>
+<ul class="myths">
+<li><h3>“Falla: no se pudo llegar a…”</h3><p>En el modo Directo, es el bloqueo del navegador: usa el proxy. En el modo Proxy local, el proxy no está corriendo, está en otro puerto o se descargó con otra URL de Jira. Descárgalo de nuevo y revisa el mensaje que muestra al iniciar.</p></li>
+<li><h3>HTTP 401</h3><p>Correo o token equivocados, o token vencido o revocado. Crea otro token y revisa el correo de la cuenta. <sup><a href="#ref-3-es">[3]</a></sup></p></li>
+<li><h3>HTTP 400 con el nombre de un campo</h3><p>Jira rechazó la solicitud. Los motivos más comunes: un tipo de elemento (Etapa o el tipo de la historia) que no existe en el proyecto, un valor de lista (Módulo, Tipo) distinto del registrado o un campo personalizado que no existe en tu Jira.</p></li>
+<li><h3>Transición con falla en el log</h3><p>El ID no existe en el flujo o no está permitido desde el estado actual. El elemento se creó; ajusta los ID en la sección 4.</p></li>
+<li><h3>Saltarse la simulación</h3><p>La simulación muestra cuántos elementos se crearán. Si el número sorprende, la planilla es distinta de lo esperado, y es mejor descubrirlo antes.</p></li>
+<li><h3>Usar la planilla vieja después de crear</h3><p>Si vuelves a cargar la planilla original, sin las claves, la app va a crear todo otra vez. Trabaja siempre con la planilla descargada después de la ejecución.</p></li>
+<li><h3>Chrome bloqueó el proxy</h3><p>Al abrir la app desde el sitio, Chrome puede pedir permiso de red local. Si se negó, habilítalo en la configuración del sitio (el ícono junto a la dirección). <sup><a href="#ref-7-es">[7]</a></sup></p></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="revisao-es" aria-labelledby="h-revisao-es">
+<h2 id="h-revisao-es">Repaso rápido</h2>
+<div class="recap">
+<h3>Para recordar</h3>
+<ul>
+<li>Simula antes de crear: la simulación hace todo menos enviar.</li>
+<li>Con Jira Cloud, usa el proxy local; el modo Directo choca con el bloqueo del navegador.</li>
+<li>Mismo “[Request] - Épico” es la misma épica; mismo “[Task] - Estória” es la misma historia; cada fila es una tarea.</li>
+<li>Una clave cargada es “ya existe”; vacío, 0 o ERRO es “crear”.</li>
+<li>Los errores en la columna Revisión bloquean; los avisos no.</li>
+<li>La planilla devuelta cambia solo TicketE, TicketS y TicketT.</li>
+<li>El token no se guarda, y la app no deshace elementos en Jira.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>1. La planilla tiene tres filas con Request 50101 y Épico “Portal”, y una fila de otra épica entre ellas. ¿Cuántas épicas crea la app?</summary><p>Una para Portal y una para la otra, dos en total. La épica “[50101] - Portal” se crea en la primera fila y se reutiliza en las demás, aun con la fila del medio.</p></details>
+<details><summary>2. ¿Por qué el modo Directo no funciona con Jira Cloud?</summary><p>Porque el navegador solo entrega la respuesta de otro sitio cuando ese sitio lo autoriza (CORS), y Jira Cloud no autoriza llamadas con token que vienen de una página. El proxy local hace la solicitud fuera del navegador.</p></details>
+<details><summary>3. Una tarea volvió con ERRO. ¿Qué hacer?</summary><p>Lee el motivo en el log, corrige lo necesario (en Jira o en las reglas) y haz clic en crear de nuevo: solo se intenta lo que quedó con ERRO. Si cerraste la app, carga la planilla descargada, que tiene ERRO en esa celda, y crea de nuevo.</p></details>
+<details><summary>4. La celda TicketE tiene ENS-50. ¿Qué pasa con esa fila?</summary><p>La épica no se crea: la historia y la tarea se crean dentro de ENS-50.</p></details>
+<details><summary>5. ¿Qué guarda la opción Recordar?</summary><p>El modo, la URL de Jira, la dirección del proxy y el correo, en este navegador. Nunca el token.</p></details>
+</div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="referencias-es" aria-labelledby="h-referencias-es">
+<h2 id="h-referencias-es">Referencias</h2>
+<ol class="refs">
+<li id="ref-1-es"><strong>Planilla → Jira</strong> (la app), un único archivo HTML, <a href="planilha-jira.html#es">planilha-jira.html</a>, con la lógica traducida de los scripts Python <code>processa_refatorado.py</code> y <code>jiralib.py</code> del autor. Capturas y recorrido hechos el 22/12/2026 con la <a href="planilha-jira-exemplo.xlsx" download>planilla de ejemplo</a>, de datos ficticios. Las pruebas usaron un Jira simulado, que corre en la misma computadora y responde como la API: no hubo prueba contra un Jira Cloud real. Para leer y grabar .xlsx, la app trae incorporada la biblioteca JSZip 3.10.2, bajo licencia MIT o GPLv3, como dice el encabezado dentro del archivo.</li>
+<li id="ref-2-es">Atlassian, <strong>Manage API tokens for your Atlassian account</strong>, centro de soporte, consultado el 22/12/2026, <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/" rel="noopener">support.atlassian.com</a>. Explica cómo crear y revocar el token. Dice que, desde el 15/12/2024, un token nuevo vence por defecto en un año, con un plazo elegido entre 1 y 365 días, y que el valor no se puede volver a ver después de crearlo.</li>
+<li id="ref-3-es">Atlassian, <strong>Basic auth for REST APIs</strong>, documentación de Jira Cloud, consultado el 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/" rel="noopener">developer.atlassian.com</a>. Muestra el encabezado Authorization armado con <code>correo:token</code> en base64 y dice que la contraseña de la cuenta ya no sirve para la API.</li>
+<li id="ref-4-es">Atlassian, <strong>The Jira Cloud platform REST API v3, grupo Issues</strong>, consultado el 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/" rel="noopener">developer.atlassian.com</a>. Describe <em>Create issue</em> (<code>POST /rest/api/3/issue</code>), <em>Get transitions</em> y <em>Transition issue</em>. Como el script original, la app crea por la versión 3 y aplica las transiciones por la versión 2 (<code>/rest/api/2/issue/{clave}/transitions</code>).</li>
+<li id="ref-5-es">Atlassian, pedido <strong>JRACLOUD-65573</strong> en el rastreador público, <a href="https://jira.atlassian.com/browse/JRACLOUD-65573" rel="noopener">jira.atlassian.com</a>, y la discusión <strong>CORS error with Jira REST API on Cloud</strong>, <a href="https://community.atlassian.com/t5/Jira-questions/CORS-error-with-Jira-REST-API-on-Cloud/qaq-p/1018216" rel="noopener">community.atlassian.com</a>, consultados el 22/12/2026. Tratan del bloqueo de CORS al llamar a la API de Jira Cloud con token desde el navegador. No son documentación oficial: son el pedido de mejora y relatos de usuarios.</li>
+<li id="ref-6-es">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, consultado el 22/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explica por qué el navegador solo entrega la respuesta de otro sitio cuando ese sitio lo permite, y la solicitud previa (<em>preflight</em>, con el método OPTIONS) que el navegador envía antes de un POST con JSON.</li>
+<li id="ref-7-es">Chrome for Developers, <strong>New permission prompt for Local Network Access</strong>, publicado el 09/06/2025, <a href="https://developer.chrome.com/blog/local-network-access" rel="noopener">developer.chrome.com</a>, y la guía <strong>Local Network Access</strong>, <a href="https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access" rel="noopener">developer.chrome.com</a>, consultados el 22/12/2026. Chrome pide permiso cuando un sitio público llama a direcciones de la propia computadora, como 127.0.0.1. Las fuentes difieren en la versión: el artículo de 2025 anuncia una llegada gradual, y la guía da Chrome 142 como lanzamiento.</li>
+<li id="ref-8-es">Atlassian Community, <strong>Obtain transition ID for API request</strong>, consultado el 22/12/2026, <a href="https://community.atlassian.com/forums/Jira-questions/Obtain-transition-ID-for-API-request/qaq-p/1813246" rel="noopener">community.atlassian.com</a>. Muestra que un GET en <code>/rest/api/3/issue/{clave}/transitions</code> lista las transiciones posibles desde el estado actual del elemento, con sus ID. Es una respuesta de la comunidad, no documentación oficial.</li>
+<li id="ref-9-es">Atlassian, <strong>Atlassian Document Format: document structure</strong>, consultado el 22/12/2026, <a href="https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/" rel="noopener">developer.atlassian.com</a>. Define el documento (<code>doc</code>, versión 1) con párrafos y textos, el formato que la API v3 pide para las descripciones.</li>
+<li id="ref-10-es">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentación de Python 3, consultado el 22/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Advierte que el módulo no se recomienda para producción y que solo hace verificaciones básicas de seguridad. <code>ThreadingHTTPServer</code>, que usa el proxy, existe desde Python 3.7.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Giovani Perotto Mesquita · Porto Alegre, RS</span>
+    <span><a href="projects.html" data-projects data-foot="0">Projetos</a> · <a href="resume.html" data-resume data-foot="1">Currículo</a> · <a href="contact.html" data-contact data-foot="2">Contato</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.lang [role="option"]'));
+    var titles = {"pt": "Planilha → Jira: tutorial · Giovani Perotto Mesquita", "en": "Spreadsheet → Jira: tutorial · Giovani Perotto Mesquita", "it": "Foglio → Jira: tutorial · Giovani Perotto Mesquita", "es": "Planilla → Jira: tutorial · Giovani Perotto Mesquita"};
+    var foots = {"pt": ["Projetos", "Currículo", "Contato"], "en": ["Projects", "Resume", "Contact"], "it": ["Progetti", "Curriculum", "Contatti"], "es": ["Proyectos", "Currículum", "Contacto"]};
+    var langs = { pt: 'pt-BR', en: 'en', it: 'it', es: 'es' };
+    var bar = document.querySelector('.progress');
+    var article = document.querySelector('[role="tabpanel"]:not([hidden]) article');
+
+    function show(id, focus) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        if (on && focus) t.focus();
+      });
+      document.documentElement.lang = langs[id];
+      document.title = titles[id];
+      var suffix = id === 'pt' ? '' : '#' + id;
+      [['data-home', 'index.html'], ['data-about', 'about.html'], ['data-resume', 'resume.html'], ['data-projects', 'projects.html'], ['data-contact', 'contact.html']].forEach(function (p) {
+        document.querySelectorAll('[' + p[0] + ']').forEach(function (a) { a.href = p[1] + suffix; });
+      });
+      document.querySelectorAll('[data-foot]').forEach(function (a) { a.textContent = foots[id][+a.getAttribute('data-foot')]; });
+      article = document.querySelector('#' + id + ' article');
+      if (history.replaceState) history.replaceState(null, '', id === 'pt' ? location.pathname : '#' + id);
+      progress();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t.getAttribute('aria-controls')); });
+      t.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('aria-controls'), true); }
+      });
+    });
+
+    // barra de progresso de leitura
+    function progress() {
+      if (!article) return;
+      var r = article.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(Math.max(-r.top / total, 0), 1) : 1;
+      bar.style.width = (p * 100) + '%';
+    }
+    window.addEventListener('scroll', progress, { passive: true });
+    window.addEventListener('resize', progress);
+
+    // destaca a seção atual no índice
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          var panel = e.target.closest('[role="tabpanel"]');
+          panel.querySelectorAll('.toc a').forEach(function (a) {
+            if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-20% 0px -70% 0px' });
+      document.querySelectorAll('article section[id]').forEach(function (s) { io.observe(s); });
+    }
+
+    var h = (location.hash || '').replace('#', '');
+    var m = h.match(/^(?:.*-)?(en|it|es)$/);
+    if (m) {
+      show(m[1]);
+      if (h !== m[1]) { var el = document.getElementById(h); if (el) el.scrollIntoView(); if (history.replaceState) history.replaceState(null, '', '#' + h); }
+    } else progress();
+  })();
+</script>
+<script>
+  // seletor de idioma em combobox: abre a lista, sincroniza o botão e fecha
+  (function () {
+    var box = document.querySelector('.lang'); if (!box) return;
+    var btn = box.querySelector('.lang-current'), list = box.querySelector('.lang-list'), now = btn.querySelector('.lang-now');
+    var opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
+    var menu = {
+      pt: { index: 'Início', about: 'Sobre', resume: 'Currículo', projects: 'Projetos', contact: 'Contato' },
+      en: { index: 'Home', about: 'About', resume: 'Resume', projects: 'Projects', contact: 'Contact' },
+      it: { index: 'Home', about: 'Chi sono', resume: 'Curriculum', projects: 'Progetti', contact: 'Contatti' },
+      es: { index: 'Inicio', about: 'Sobre mí', resume: 'Currículum', projects: 'Proyectos', contact: 'Contacto' }
+    };
+    function translate(id) {
+      document.querySelectorAll('.nav ul a').forEach(function (l) {
+        var k = (l.getAttribute('href') || '').split('#')[0].replace('.html', '');
+        if (menu[id] && menu[id][k]) l.textContent = menu[id][k];
+      });
+      // links do menu para as páginas principais levam o idioma selecionado
+      var suf = id === 'pt' ? '' : '#' + id;
+      document.querySelectorAll('.nav a[href]').forEach(function (l) {
+        var m = l.getAttribute('href').match(/^(index|about|resume|projects|contact)\.html(#(pt|en|it|es))?$/);
+        if (m) l.setAttribute('href', m[1] + '.html' + suf);
+      });
+    }
+    function sync() {
+      var sel = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+      now.innerHTML = sel.querySelector('.flag').outerHTML + sel.getAttribute('data-code');
+      btn.setAttribute('aria-label', btn.getAttribute('data-label') + ': ' + sel.textContent.trim());
+      translate(sel.getAttribute('aria-controls'));
+      return sel;
+    }
+    function open() { list.hidden = false; btn.setAttribute('aria-expanded', 'true'); sync().focus(); }
+    function close(back) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+    btn.addEventListener('click', function () { if (list.hidden) open(); else close(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+      else if (e.key === 'Escape') close();
+    });
+    opts.forEach(function (o, i) {
+      o.addEventListener('click', function () { sync(); close(true); });
+      o.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (d) { e.preventDefault(); opts[(i + d + opts.length) % opts.length].focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if (e.key === 'Tab') close();
+      });
+    });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
+    new MutationObserver(sync).observe(list, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    sync();
+  })();
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b) return;
+  var code = document.getElementById(b.getAttribute('data-copy')), old = b.textContent;
+  function done() { b.textContent = b.getAttribute('data-done'); setTimeout(function () { b.textContent = old; }, 1500); }
+  function fallback() { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (x) {} }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(done, fallback); else fallback();
+});
+</script>
+</body>
+</html>
