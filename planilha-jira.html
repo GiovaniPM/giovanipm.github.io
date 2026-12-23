@@ -275,6 +275,7 @@ const I18N = {
   missCols:['Faltam colunas na linha 1 da aba “Planilha”: {l}.','Columns missing from row 1 of the “Planilha” tab: {l}.','Mancano colonne nella riga 1 della scheda “Planilha”: {l}.','Faltan columnas en la fila 1 de la pestaña “Planilha”: {l}.'],
   badFile:['O arquivo não é um .xlsx válido.','The file is not a valid .xlsx.','Il file non è un .xlsx valido.','El archivo no es un .xlsx válido.'],
   onlyXlsx:['Use um arquivo .xlsx ou .xlsm.','Use an .xlsx or .xlsm file.','Usa un file .xlsx o .xlsm.','Usa un archivo .xlsx o .xlsm.'],
+  loadedOldCusteio:['{f}: {n} linhas lidas da aba “Planilha”. A coluna {c} ainda se chama “Tipo” e tem só C ou O: foi tratada como “Custeio”, o Tipo vem da coluna {t} e o cabeçalho de {c} vira “Custeio” na exportação.','{f}: {n} rows read from the “Planilha” tab. Column {c} is still named “Tipo” and holds only C or O: it was treated as “Custeio”, Tipo comes from column {t}, and the {c} header becomes “Custeio” on export.','{f}: {n} righe lette dalla scheda “Planilha”. La colonna {c} si chiama ancora “Tipo” e contiene solo C o O: è stata trattata come “Custeio”, il Tipo viene dalla colonna {t} e l’intestazione di {c} diventa “Custeio” nell’esportazione.','{f}: {n} filas leídas de la pestaña “Planilha”. La columna {c} todavía se llama “Tipo” y solo tiene C u O: se trató como “Custeio”, el Tipo viene de la columna {t} y el encabezado de {c} pasa a ser “Custeio” al exportar.'],
   loaded:['{f}: {n} linhas lidas da aba “Planilha”.','{f}: {n} rows read from the “Planilha” tab.','{f}: {n} righe lette dalla scheda “Planilha”.','{f}: {n} filas leídas de la pestaña “Planilha”.'],
   sumRows:['linhas','rows','righe','filas'],
   sumEmpty:['linhas vazias ignoradas','empty rows skipped','righe vuote ignorate','filas vacías ignoradas'],
@@ -557,6 +558,18 @@ async function readXlsx(buf){
   });
   const head = rows.get(1) || new Map(), colOf = {};
   head.forEach((v,c)=>{ const h = normH(v); if(h && !(h in colOf)) colOf[h] = c; });
+  /* layout antigo: a coluna de custeio (C/O) também se chamava "Tipo", antes do Tipo de verdade.
+     Sem coluna "Custeio" e com dois ou mais "Tipo", se a primeira só tem C, O ou vazio, ela é o custeio:
+     o Tipo passa a ser o "Tipo" seguinte e, ao exportar, o cabeçalho antigo vira "Custeio". */
+  let oldCusteio = 0;
+  if(!('Custeio' in colOf)){
+    const tipos = []; head.forEach((v,c)=>{ if(normH(v)==='Tipo') tipos.push(c); }); tipos.sort((a,b)=>a-b);
+    if(tipos.length>=2){
+      let onlyCO = true;
+      rows.forEach((cells,rn)=>{ if(rn<2) return; const v = cells.get(tipos[0]); if(v!==undefined && !/^[CO]$/i.test(String(v).trim())) onlyCO = false; });
+      if(onlyCO){ oldCusteio = tipos[0]; colOf.Custeio = tipos[0]; colOf.Tipo = tipos[1]; }
+    }
+  }
   const miss = COLS.concat(['TicketE','TicketS','TicketT']).filter((c,i,a)=>a.indexOf(c)===i && !(c in colOf));
   if(miss.length) throw new Error(t('missCols',{l:miss.join(', ')}));
   const recs = []; let empty = 0;
@@ -570,7 +583,7 @@ async function readXlsx(buf){
   }
   /* linhas vazias no fim da planilha não contam */
   let tail = 0; for(let rn=last; rn>=2 && !recs.some(r=>r.row===rn); rn--) tail++;
-  return {recs, empty: empty - Math.min(empty,tail), d1904, path: sh.path, colOf};
+  return {recs, empty: empty - Math.min(empty,tail), d1904, path: sh.path, colOf, oldCusteio};
 }
 
 /* ================= Gravação das chaves no .xlsx original ================= */
@@ -606,6 +619,7 @@ async function patchXlsx(){
     is.append(tt); c.append(is);
   };
   /* simulação: grava o resultado da última simulação; execução real: grava tudo o que as execuções reais criaram desde que a planilha foi carregada */
+  if(SRC.oldCusteio) setCell(1, SRC.oldCusteio, 'Custeio');
   RECS.forEach(r=>{ const v = LASTSIM ? r.res : r.out; if(!v) return; setCell(r.row, SRC.colOf.TicketE, v.e); setCell(r.row, SRC.colOf.TicketS, v.s); setCell(r.row, SRC.colOf.TicketT, v.t); });
   zip.file(SRC.path, new XMLSerializer().serializeToString(doc));
   if(removedF && zip.file('xl/calcChain.xml')){
@@ -826,10 +840,11 @@ async function loadFile(f){
   try{
     const buf = await f.arrayBuffer();
     const r = await readXlsx(buf);
-    SRC = {name:f.name, buf, path:r.path, d1904:r.d1904, colOf:r.colOf};
+    SRC = {name:f.name, buf, path:r.path, d1904:r.d1904, colOf:r.colOf, oldCusteio:r.oldCusteio};
     RECS = r.recs; EMPTY = r.empty; DONE = false; DIRTY = false; LASTSIM = false;
     makePlan(RECS);
-    say(msg, 'loaded',{f:f.name, n:RECS.length});
+    if(r.oldCusteio) say(msg, 'loadedOldCusteio',{f:f.name, n:RECS.length, c:colName(r.oldCusteio), t:colName(r.colOf.Tipo)});
+    else say(msg, 'loaded',{f:f.name, n:RECS.length});
     $('#bDlX').disabled = true;
     renderTable(); renderSummary(); updateRunBtn();
   }catch(e){
