@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Cliente de API no estilo do Postman com servidor simulado e gerador de dados com regras, para testes. Arquivo único, sem instalação.">
+<title>Mock API</title>
+<style>
+:root{
+  --bg:#FFF7EC;--surface:#FFFFFF;--ink:#2B1B3D;--text:#3E3350;--muted:#756986;--line:#F1E2CF;
+  --accent:#0E8074;--accent-soft:#E2F6F2;--accent-strong:#5B2A86;--navy:#5B2A86;--on-navy:#FFFFFF;
+  --gold:#FFB703;--gold-ink:#B35300;--gold-soft:#FFF1C9;--bad:#B3261E;--bad-soft:#FDE7E7;--ok:#1E7B3A;--ok-soft:#E3F5E8;
+  --code-bg:#1B1426;--code-fg:#EDE6F7;
+  --sans:"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Consolas,"Cascadia Mono",Menlo,monospace;--radius:14px;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#1A1328;--surface:#241A36;--ink:#F7F0FF;--text:#E2D8F0;--muted:#A898C0;--line:#3A2D52;
+  --accent:#5FD3C4;--accent-soft:#1D3A38;--accent-strong:#C9A7F5;--navy:#3D1A5C;
+  --gold:#FFC94D;--gold-ink:#FFC94D;--gold-soft:#3A2E12;--bad:#FF8A80;--bad-soft:#3D1F24;--ok:#7BD88F;--ok-soft:#1C3324;
+  --code-bg:#120C1D;--code-fg:#EDE6F7;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top{background:var(--navy);color:var(--on-navy);padding:12px max(16px,env(safe-area-inset-left));display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--gold);color:#2B1B3D;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.top h1{margin:0;font-size:20px;color:#fff}
+.top p{margin:0;font-size:13px;opacity:.9}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tools select,.tools button{font:inherit;font-size:14px;border-radius:8px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;padding:6px 10px;min-height:36px;cursor:pointer;max-width:200px}
+.tools select option{color:#2B1B3D}
+.app{max-width:1500px;margin:0 auto;padding:16px;display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
+.card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.side h2{margin:0;font-size:16px;color:var(--ink)}
+.sidehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.work{display:grid;gap:16px;min-width:0}
+h3{margin:14px 0 6px;font-size:14px;color:var(--ink)}
+h4{margin:12px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.btn,.btn{font:inherit;font-size:14px;font-weight:600;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 12px;cursor:pointer;min-height:38px}
+button.btn:hover:not(:disabled){border-color:var(--accent)}
+button.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+button.btn.warn{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+button.btn.ico{min-width:36px;padding:6px 8px}
+input[type=text],input[type=number],input[type=password],select.in,textarea{font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%;min-width:0}
+textarea.code{font-family:var(--mono);font-size:13px;line-height:1.45;resize:vertical;min-height:120px;tab-size:2}
+label.f{display:grid;align-content:start;gap:4px;font-size:13px;font-weight:600;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 14px;margin-top:10px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.msg{margin:8px 0 0;font-size:13px;min-height:1.2em}
+.msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
+.mono{font-family:var(--mono);font-size:12.5px}
+/* barra lateral */
+.colh{display:flex;gap:4px;align-items:center;margin-top:8px}
+.colh .cname{font-weight:700;color:var(--ink);padding:5px 8px;min-height:34px}
+.colh .btn.ico{min-height:34px;min-width:32px;padding:3px 6px;font-size:13px}
+.tg{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;min-width:28px;min-height:34px}
+ul.reqs{list-style:none;margin:2px 0 6px;padding:0 0 0 14px}
+.rq{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:5px 8px;cursor:pointer;color:var(--text);font:inherit;font-size:14px;min-height:34px}
+.rq:hover{background:var(--accent-soft)}
+.rq.on{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.rn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mth{font:700 11px var(--mono);border-radius:5px;padding:1px 5px;border:1px solid currentColor;flex:none;min-width:48px;text-align:center}
+.m-GET{color:var(--ok)}.m-POST{color:var(--gold-ink)}.m-PUT{color:#2563EB}.m-PATCH{color:var(--accent-strong)}.m-DELETE{color:var(--bad)}.m-HEAD,.m-OPTIONS{color:var(--muted)}
+[data-theme="dark"] .m-PUT{color:#7FB0FF}
+.sidefoot{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+/* pedido */
+.rhead{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.rhead .rname{font-weight:700;font-size:16px;color:var(--ink)}
+.urlbar{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px}
+.urlbar select.in{font-weight:700;font-family:var(--mono)}
+.urlbar input{font-family:var(--mono);font-size:14px}
+.proxybox{border:1px solid var(--line);border-left:4px solid var(--gold-ink);border-radius:10px;padding:10px 14px;margin-top:10px;background:var(--bg)}
+.proxybox input[type=text]{background:var(--surface)}
+details.help summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details.help p{max-width:90ch;margin:8px 0 0;font-size:14px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:10px}
+.modes{display:flex;gap:8px;border:0;margin:0;padding:0}
+.mode{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
+.mode:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opts label.f{grid-auto-flow:column;align-items:center;gap:8px}
+.opts #seed{width:150px}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;margin-top:14px;border-bottom:2px solid var(--line)}
+.tabs button{font:inherit;font-size:14px;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;color:var(--muted);padding:8px 12px;cursor:pointer;min-height:40px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+#panel{padding-top:10px;min-width:0}
+.kvrow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr) auto;gap:6px;align-items:center;margin-bottom:6px}
+.kvrow.pv{grid-template-columns:auto minmax(0,1fr)}
+.kvk,.kvv{font-family:var(--mono)!important;font-size:13px!important}
+.tplbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;align-items:center}
+.tplbar .gsel{width:auto;max-width:170px;min-height:38px}
+pre.out{margin:8px 0 0;background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:12px;max-height:480px;overflow:auto;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.rule{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
+.rulehead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rulehead select.in{width:auto}
+.rulehead input[type=text]{width:140px}
+.rulebody{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;margin-top:8px}
+.rulebody .lbl{font-size:13px;font-weight:600;color:var(--ink)}
+/* resposta */
+.reshead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.reshead h2{margin:0;font-size:16px;color:var(--ink)}
+#resMeta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;margin-top:8px;color:var(--muted)}
+.st{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.st.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.st.warn{background:var(--gold-soft);color:var(--gold-ink);border-color:var(--gold-ink)}
+.st.bad{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:420px;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+thead th{position:sticky;top:0;background:var(--navy);color:#fff;font-weight:600;white-space:nowrap}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+/* janelas */
+dialog{border:0;border-radius:var(--radius);padding:0;max-width:min(980px,96vw);width:100%;background:var(--surface);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:94vh}
+dialog::backdrop{background:rgba(20,10,30,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font-size:17px;color:var(--ink)}
+.db{padding:14px 18px;overflow:auto;max-height:calc(94vh - 130px)}
+.df{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.gengrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.genctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
+.genctl label.f{min-width:0}
+.cat{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.catb{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;cursor:pointer;font:inherit;font-size:13px;color:var(--text)}
+.catb:hover{border-color:var(--accent)}
+.catb code{font-family:var(--mono);color:var(--accent-strong)}
+.catb .smp{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.catwrap{max-height:62vh;overflow:auto;padding-right:4px}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.prog div{height:100%;width:0;background:var(--accent);transition:width .15s}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:50}
+#toast.show{opacity:1}
+@media (max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:300px}.gengrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .urlbar{grid-template-columns:96px minmax(0,1fr)}.urlbar #bSend{grid-column:1/-1}
+  .kvrow{grid-template-columns:auto minmax(0,1fr) auto}.kvrow .kvv{grid-column:2/3;grid-row:2}.kvrow .kvk{grid-column:2/3}
+  .grid2{grid-template-columns:minmax(0,1fr)}.rulebody{grid-template-columns:minmax(0,1fr)}
+  .rulehead input[type=text]{width:110px}
+}
+@media (max-width:480px){.top p{display:none}.card{padding:12px}.app{padding:10px}.tools select{max-width:130px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top .tools,.side,.urlbar,.opts,.tabs{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">M</span><div><h1 data-i="appTitle"></h1><p data-i="appSub"></p></div></div>
+  <div class="tools">
+    <label class="sr" for="envSel" data-i="envLabel"></label>
+    <select id="envSel"></select>
+    <button id="bEnv" type="button" data-i="envManage"></button>
+    <label class="sr" for="lang" data-i="lang"></label>
+    <select id="lang"><option value="pt">🇧🇷 PT</option><option value="en">🇬🇧 EN</option><option value="it">🇮🇹 IT</option><option value="es">🇪🇸 ES</option></select>
+    <button id="theme" type="button" aria-pressed="false"></button>
+  </div>
+</header>
+<main class="app">
+  <aside class="side card" aria-labelledby="hColls">
+    <div class="sidehead"><h2 id="hColls" data-i="colls"></h2><button id="bNewCol" type="button" class="btn" data-i="newColBtn"></button></div>
+    <div id="tree"></div>
+    <div class="sidefoot">
+      <button id="bGen" type="button" class="btn pri" data-i="genBtn"></button>
+      <button id="bImport" type="button" class="btn" data-i="importBtn"></button>
+      <button id="bExportAll" type="button" class="btn" data-i="exportAll"></button>
+      <input id="fImport" type="file" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="note" data-i="importHint"></p>
+  </aside>
+  <section class="work">
+    <div class="card">
+      <div id="empty" class="empty" hidden><p data-i="emptyMsg"></p><button id="bEmptyAdd" type="button" class="btn pri" data-i="addReq"></button></div>
+      <div id="reqBody">
+        <div class="rhead">
+          <label class="sr" for="rName" data-i="reqName"></label>
+          <input id="rName" class="rname" type="text" autocomplete="off">
+          <button id="bDup" type="button" class="btn" data-i="dup"></button>
+          <button id="bDel" type="button" class="btn" data-i="delReq"></button>
+        </div>
+        <div class="urlbar">
+          <label class="sr" for="rMethod" data-i="method"></label>
+          <select id="rMethod" class="in"></select>
+          <label class="sr" for="rUrl" data-i="url"></label>
+          <input id="rUrl" type="text" spellcheck="false" autocomplete="off" data-ph="urlPh">
+          <button id="bSend" type="button" class="btn pri"></button>
+        </div>
+        <p id="urlWarn" class="msg bad" hidden></p>
+        <div class="opts">
+          <fieldset class="modes"><legend class="sr" data-i="modeLegend"></legend>
+            <label class="mode"><input type="radio" name="mode" id="mode-mock" value="mock"><span data-i="modeMock"></span></label>
+            <label class="mode"><input type="radio" name="mode" id="mode-real" value="real"><span data-i="modeReal"></span></label>
+            <label class="mode"><input type="radio" name="mode" id="mode-proxy" value="proxy"><span data-i="modeProxy"></span></label>
+          </fieldset>
+          <label class="f"><span data-i="seed"></span><input id="seed" type="text" autocomplete="off" spellcheck="false" data-ph="seedPh"></label>
+          <button id="bRun" type="button" class="btn" data-i="runBtn"></button>
+          <button id="bCode" type="button" class="btn" data-i="codeBtn"></button>
+        </div>
+        <p id="modeNote" class="note"></p>
+        <div id="proxyBox" class="proxybox" hidden>
+          <div class="grid2">
+            <label class="f"><span data-i="proxyUrl"></span><input id="proxyUrl" type="text" autocomplete="off" spellcheck="false"></label>
+            <label class="f"><span data-i="proxyTarget"></span><input id="proxyTarget" type="text" autocomplete="off" spellcheck="false" data-ph="proxyTargetPh"></label>
+          </div>
+          <div class="tplbar" style="margin-top:10px"><button id="bProxyDl" type="button" class="btn" data-i="proxyDl"></button><button id="bProxyTest" type="button" class="btn" data-i="proxyTest"></button></div>
+          <p id="proxyMsg" class="msg" aria-live="polite"></p>
+          <details class="help"><summary data-i="proxyWhy"></summary><p data-i="proxyWhyT"></p><p data-i="proxyHow"></p></details>
+        </div>
+        <div id="rtabs" role="tablist" class="tabs"></div>
+        <div id="panel" role="tabpanel"></div>
+      </div>
+    </div>
+    <div class="card" id="resCard">
+      <div class="reshead">
+        <h2 data-i="resTitle"></h2>
+        <div class="tabs" id="resTabs" role="tablist" style="margin:0;border:0">
+          <button type="button" role="tab" data-k="body" data-i="rt_body"></button>
+          <button type="button" role="tab" data-k="headers" data-i="rt_headers"></button>
+          <button type="button" role="tab" data-k="sent" data-i="rt_sent"></button>
+        </div>
+        <div><button id="bCopyRes" type="button" class="btn" data-i="copy" disabled></button> <button id="bSaveRes" type="button" class="btn" data-i="save" disabled></button></div>
+      </div>
+      <div id="resMeta" aria-live="polite"></div>
+      <div id="resOut"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="genDlg" aria-labelledby="genT">
+  <div class="dh"><h2 id="genT" data-i="genTitle"></h2><button type="button" class="btn" data-close data-i="close"></button></div>
+  <div class="db">
+    <p class="note" data-i="genIntro"></p>
+    <div class="gengrid">
+      <div>
+        <div class="genctl">
+          <label class="f"><span data-i="preset"></span><select id="gPreset" class="in"></select></label>
+          <label class="f"><span data-i="count"></span><input id="gCount" type="number" class="in" min="1" max="10000" value="5" style="width:90px"></label>
+          <label class="f"><span data-i="seed"></span><input id="gSeed" type="text" class="in" autocomplete="off" spellcheck="false" style="width:130px" data-ph="seedPh"></label>
+          <label class="f"><span data-i="format"></span><select id="gFmt" class="in"><option value="json">JSON</option><option value="ndjson">NDJSON</option><option value="csv">CSV</option></select></label>
+          <button id="gRun" type="button" class="btn pri" data-i="generate"></button>
+        </div>
+        <label class="f"><span data-i="template"></span><textarea id="gTpl" class="code" rows="12" spellcheck="false"></textarea></label>
+        <p id="gMsg" class="msg" aria-live="polite"></p>
+        <pre id="gOut" class="out" tabindex="0" aria-label="Output"></pre>
+        <div class="genctl"><button id="gCopy" type="button" class="btn" data-i="copy" disabled></button><button id="gSave" type="button" class="btn" data-i="save" disabled></button></div>
+      </div>
+      <div><h3 data-i="catalog"></h3><p class="note" data-i="catalogHint"></p><div id="gCat" class="catwrap"></div></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="envDlg" aria-labelledby="envT">
+  <div class="dh"><h2 id="envT" data-i="envTitle"></h2><button type="button" class="btn" data-close data-i="close"></button></div>
+  <div class="db">
+    <div class="genctl">
+      <label class="f"><span data-i="envEdit"></span><select id="envEditSel" class="in"></select></label>
+      <button id="bEnvNew" type="button" class="btn" data-i="envNew"></button>
+      <button id="bEnvExp" type="button" class="btn" data-i="envExport"></button>
+      <button id="bEnvDel" type="button" class="btn" data-i="del"></button>
+    </div>
+    <div id="envBody"></div>
+  </div>
+</dialog>
+
+<dialog id="runDlg" aria-labelledby="runT">
+  <div class="dh"><h2 id="runT" data-i="runTitle"></h2><button type="button" class="btn" data-close data-i="close"></button></div>
+  <div class="db">
+    <p class="note"><span data-i="runModeIs"></span> <b id="runMode"></b>. <span data-i="runIntro"></span></p>
+    <div class="genctl">
+      <label class="f"><span data-i="runScope"></span><select id="runScope" class="in"><option value="req" data-i="runScopeReq"></option><option value="col" data-i="runScopeCol"></option></select></label>
+      <label class="f"><span data-i="runN"></span><input id="runN" type="number" class="in" min="1" max="1000" value="5" style="width:90px"></label>
+      <label class="f"><span data-i="runGap"></span><input id="runGap" type="number" class="in" min="0" max="60000" value="0" style="width:110px"></label>
+      <label class="chk"><input id="runStopErr" type="checkbox"><span data-i="runStopErr"></span></label>
+      <button id="bRunGo" type="button" class="btn pri" data-i="runGo"></button>
+      <button id="bRunStop" type="button" class="btn warn" data-i="runStop" hidden></button>
+    </div>
+    <div class="prog" aria-hidden="true"><div id="runProg"></div></div>
+    <p id="runSum" class="msg" aria-live="polite"></p>
+    <div class="tw"><table><thead><tr><th>#</th><th data-i="reqName"></th><th data-i="status"></th><th data-i="time"></th><th>seed</th></tr></thead><tbody id="runBody"></tbody></table></div>
+  </div>
+  <div class="df"><button id="bRunSave" type="button" class="btn" data-i="runSave" disabled></button></div>
+</dialog>
+
+<dialog id="codeDlg" aria-labelledby="codeT">
+  <div class="dh"><h2 id="codeT" data-i="codeTitle"></h2><button type="button" class="btn" data-close data-i="close"></button></div>
+  <div class="db">
+    <div class="genctl"><label class="f"><span data-i="format"></span><select id="codeFmt" class="in"><option value="curl">curl</option><option value="fetch">JavaScript (fetch)</option><option value="python">Python (requests)</option></select></label><button id="bCodeCopy" type="button" class="btn" data-i="copy"></button></div>
+    <pre id="codeOut" class="out" tabindex="0"></pre>
+    <p class="note" data-i="codeNote"></p>
+  </div>
+</dialog>
+
+<dialog id="askDlg" aria-labelledby="askMsg">
+  <div class="db"><p id="askMsg" style="margin:0 0 4px;font-weight:600;color:var(--ink)"></p></div>
+  <div class="df"><button id="askNo" type="button" class="btn" data-i="cancel"></button><button id="askOk" type="button" class="btn warn"></button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= Textos: [pt, en, it, es] ================= */
+const I18N = {
+  appTitle:['Mock API','Mock API','Mock API','Mock API'],
+  appSub:['Cliente de API, servidor simulado e gerador de dados para testes','API client, mock server and test data generator','Client API, server simulato e generatore di dati per test','Cliente de API, servidor simulado y generador de datos para pruebas'],
+  lang:['Idioma','Language','Lingua','Idioma'],
+  themeDark:['Tema escuro','Dark theme','Tema scuro','Tema oscuro'],
+  themeLight:['Tema claro','Light theme','Tema chiaro','Tema claro'],
+  envLabel:['Ambiente ativo','Active environment','Ambiente attivo','Entorno activo'],
+  envManage:['Ambientes','Environments','Ambienti','Entornos'],
+  noEnv:['Sem ambiente','No environment','Nessun ambiente','Sin entorno'],
+  colls:['Coleções','Collections','Collezioni','Colecciones'],
+  newColBtn:['+ Coleção','+ Collection','+ Collezione','+ Colección'],
+  newCol:['Nova coleção','New collection','Nuova collezione','Nueva colección'],
+  colName:['Nome da coleção','Collection name','Nome della collezione','Nombre de la colección'],
+  toggleCol:['Abrir ou fechar a coleção','Open or close the collection','Apri o chiudi la collezione','Abrir o cerrar la colección'],
+  addReq:['Nova requisição','New request','Nuova richiesta','Nueva solicitud'],
+  newReq:['Nova requisição','New request','Nuova richiesta','Nueva solicitud'],
+  exportCol:['Exportar coleção (Postman v2.1)','Export collection (Postman v2.1)','Esporta collezione (Postman v2.1)','Exportar colección (Postman v2.1)'],
+  delCol:['Excluir coleção','Delete collection','Elimina collezione','Eliminar colección'],
+  delColQ:['Excluir a coleção “{n}” e todas as suas requisições?','Delete the collection “{n}” and all its requests?','Eliminare la collezione “{n}” e tutte le sue richieste?','¿Eliminar la colección “{n}” y todas sus solicitudes?'],
+  noReqs:['Sem requisições.','No requests.','Nessuna richiesta.','Sin solicitudes.'],
+  genBtn:['Gerador de dados','Data generator','Generatore di dati','Generador de datos'],
+  importBtn:['Importar','Import','Importa','Importar'],
+  exportAll:['Exportar tudo','Export all','Esporta tutto','Exportar todo'],
+  importHint:['Importe coleções e ambientes do Postman (v2.1) ou um backup deste app. Você também pode arrastar o arquivo para a página.','Import Postman collections (v2.1) and environments, or a backup from this app. You can also drag the file onto the page.','Importa collezioni e ambienti di Postman (v2.1) o un backup di questa app. Puoi anche trascinare il file nella pagina.','Importa colecciones y entornos de Postman (v2.1) o una copia de esta app. También puedes arrastrar el archivo a la página.'],
+  impOk:['Importado: {c} coleção(ões), {r} requisição(ões), {e} ambiente(s).','Imported: {c} collection(s), {r} request(s), {e} environment(s).','Importato: {c} collezione/i, {r} richiesta/e, {e} ambiente/i.','Importado: {c} colección(es), {r} solicitud(es), {e} entorno(s).'],
+  impBad:['Não reconheci o arquivo {f}. Use uma coleção ou ambiente do Postman (JSON) ou um backup deste app.','I did not recognise the file {f}. Use a Postman collection or environment (JSON) or a backup from this app.','Non riconosco il file {f}. Usa una collezione o un ambiente Postman (JSON) o un backup di questa app.','No reconozco el archivo {f}. Usa una colección o entorno de Postman (JSON) o una copia de esta app.'],
+  emptyMsg:['Esta coleção ainda não tem requisições.','This collection has no requests yet.','Questa collezione non ha ancora richieste.','Esta colección aún no tiene solicitudes.'],
+  reqName:['Nome da requisição','Request name','Nome della richiesta','Nombre de la solicitud'],
+  dup:['Duplicar','Duplicate','Duplica','Duplicar'],
+  delReq:['Excluir','Delete','Elimina','Eliminar'],
+  delReqQ:['Excluir a requisição “{n}”?','Delete the request “{n}”?','Eliminare la richiesta “{n}”?','¿Eliminar la solicitud “{n}”?'],
+  copySuffix:['(cópia)','(copy)','(copia)','(copia)'],
+  method:['Método HTTP','HTTP method','Metodo HTTP','Método HTTP'],
+  url:['URL','URL','URL','URL'],
+  urlPh:['{{baseUrl}}/caminho/:id','{{baseUrl}}/path/:id','{{baseUrl}}/percorso/:id','{{baseUrl}}/ruta/:id'],
+  send:['Enviar','Send','Invia','Enviar'],
+  sending:['Enviando…','Sending…','Invio…','Enviando…'],
+  modeLegend:['Para onde enviar','Where to send','Dove inviare','Adónde enviar'],
+  modeMock:['Servidor simulado (neste app)','Mock server (in this app)','Server simulato (in questa app)','Servidor simulado (en esta app)'],
+  modeReal:['API real (rede)','Real API (network)','API reale (rete)','API real (red)'],
+  modeMockNote:['A resposta é gerada aqui, a partir da aba Resposta simulada da requisição que casa com o método e o caminho. Nada sai do navegador.','The response is generated here, from the Mock response tab of the request that matches the method and path. Nothing leaves the browser.','La risposta è generata qui, dalla scheda Risposta simulata della richiesta che corrisponde a metodo e percorso. Nulla esce dal browser.','La respuesta se genera aquí, desde la pestaña Respuesta simulada de la solicitud que coincide con método y ruta. Nada sale del navegador.'],
+  modeRealNote:['O corpo, os cabeçalhos e os parâmetros (já com os dados gerados) vão para a URL pela rede. A API precisa aceitar CORS; só https e localhost são permitidos.','The body, headers and parameters (with the generated data) are sent over the network to the URL. The API must allow CORS; only https and localhost are allowed.','Corpo, intestazioni e parametri (con i dati generati) vengono inviati via rete all’URL. L’API deve accettare CORS; sono consentiti solo https e localhost.','El cuerpo, los encabezados y los parámetros (con los datos generados) se envían por la red a la URL. La API debe admitir CORS; solo se permiten https y localhost.'],
+  modeProxy:['Via proxy local','Via local proxy','Tramite proxy locale','Vía proxy local'],
+  modeProxyNote:['Como “API real”, mas a chamada passa por um proxy no seu computador (127.0.0.1), que repassa ao destino e devolve a resposta com CORS liberado. Use quando a API bloqueia o navegador ou fica na rede interna.','Like “Real API”, but the call goes through a proxy on your computer (127.0.0.1), which forwards it to the target and returns the response with CORS allowed. Use it when the API blocks the browser or sits on an internal network.','Come “API reale”, ma la chiamata passa per un proxy sul tuo computer (127.0.0.1), che la inoltra alla destinazione e restituisce la risposta con CORS consentito. Usalo quando l’API blocca il browser o sta in una rete interna.','Como “API real”, pero la llamada pasa por un proxy en tu equipo (127.0.0.1), que la reenvía al destino y devuelve la respuesta con CORS permitido. Úsalo cuando la API bloquea el navegador o está en una red interna.'],
+  proxyUrl:['Endereço do proxy','Proxy address','Indirizzo del proxy','Dirección del proxy'],
+  proxyTarget:['Destino do proxy (API)','Proxy target (API)','Destinazione del proxy (API)','Destino del proxy (API)'],
+  proxyTargetPh:['https://api.exemplo.com ou {{baseUrl}}','https://api.example.com or {{baseUrl}}','https://api.esempio.com o {{baseUrl}}','https://api.ejemplo.com o {{baseUrl}}'],
+  proxyDl:['Baixar proxy (Python)','Download proxy (Python)','Scarica proxy (Python)','Descargar proxy (Python)'],
+  proxyDled:['Arquivo proxy-mock.py baixado. Rode: python proxy-mock.py','File proxy-mock.py downloaded. Run: python proxy-mock.py','File proxy-mock.py scaricato. Esegui: python proxy-mock.py','Archivo proxy-mock.py descargado. Ejecuta: python proxy-mock.py'],
+  proxyTest:['Testar conexão','Test connection','Prova la connessione','Probar conexión'],
+  proxyOk:['Proxy ativo, encaminhando para {t}.','Proxy running, forwarding to {t}.','Proxy attivo, inoltra a {t}.','Proxy activo, reenviando a {t}.'],
+  proxyDiff:['Proxy ativo, mas encaminha para {t} e o campo Destino diz {w}. Reinicie o proxy com o destino certo.','Proxy running, but it forwards to {t} while the Target field says {w}. Restart the proxy with the right target.','Proxy attivo, ma inoltra a {t} mentre il campo Destinazione dice {w}. Riavvia il proxy con la destinazione giusta.','Proxy activo, pero reenvía a {t} y el campo Destino dice {w}. Reinicia el proxy con el destino correcto.'],
+  proxyWhy:['Por que um proxy local?','Why a local proxy?','Perché un proxy locale?','¿Por qué un proxy local?'],
+  proxyWhyT:['O navegador só deixa uma página ler a resposta de outro site se esse site permitir (CORS). Muitas APIs não permitem, e APIs da rede interna nem sempre são alcançáveis pela página. O proxy é um programa pequeno no seu computador: o app fala com ele em 127.0.0.1, e ele fala com a API sem a restrição do navegador.','The browser only lets a page read another site’s response if that site allows it (CORS). Many APIs do not, and internal-network APIs are not always reachable from the page. The proxy is a small program on your computer: the app talks to it at 127.0.0.1, and it talks to the API without the browser’s restriction.','Il browser lascia leggere a una pagina la risposta di un altro sito solo se quel sito lo consente (CORS). Molte API non lo consentono, e le API della rete interna non sempre sono raggiungibili dalla pagina. Il proxy è un piccolo programma sul tuo computer: l’app parla con lui a 127.0.0.1 ed egli parla con l’API senza la restrizione del browser.','El navegador solo deja que una página lea la respuesta de otro sitio si ese sitio lo permite (CORS). Muchas APIs no lo permiten, y las APIs de la red interna no siempre son alcanzables desde la página. El proxy es un programa pequeño en tu equipo: la app habla con él en 127.0.0.1 y él habla con la API sin la restricción del navegador.'],
+  proxyHow:['Como usar: preencha o Destino (ou deixe vazio para usar o endereço da requisição), clique em “Baixar proxy”, rode “python proxy-mock.py” (Python 3, sem bibliotecas extras) e deixe a janela aberta. Use --insecure para aceitar certificado não confiável de ambiente de teste. O proxy só escuta em 127.0.0.1, só repassa ao destino informado a ele e só aceita este app como origem. As URLs das requisições continuam completas: o app troca o endereço pelo do proxy.','How to use it: fill in the Target (or leave it empty to use the request address), click “Download proxy”, run “python proxy-mock.py” (Python 3, no extra libraries) and keep the window open. Use --insecure to accept an untrusted certificate in a test environment. The proxy listens only on 127.0.0.1, forwards only to the target given to it and accepts only this app as origin. Request URLs stay complete: the app swaps the address for the proxy’s.','Come usarlo: compila la Destinazione (o lasciala vuota per usare l’indirizzo della richiesta), fai clic su “Scarica proxy”, esegui “python proxy-mock.py” (Python 3, senza librerie extra) e tieni aperta la finestra. Usa --insecure per accettare un certificato non attendibile in un ambiente di test. Il proxy ascolta solo su 127.0.0.1, inoltra solo alla destinazione indicata e accetta solo questa app come origine. Gli URL delle richieste restano completi: l’app sostituisce l’indirizzo con quello del proxy.','Cómo usarlo: rellena el Destino (o déjalo vacío para usar la dirección de la solicitud), haz clic en “Descargar proxy”, ejecuta “python proxy-mock.py” (Python 3, sin bibliotecas extra) y deja la ventana abierta. Usa --insecure para aceptar un certificado no confiable en un entorno de prueba. El proxy solo escucha en 127.0.0.1, solo reenvía al destino que se le indicó y solo acepta esta app como origen. Las URL de las solicitudes siguen completas: la app cambia la dirección por la del proxy.'],
+  eProxyNeed:['Informe o endereço do proxy, por exemplo http://127.0.0.1:8788.','Enter the proxy address, for example http://127.0.0.1:8788.','Inserisci l’indirizzo del proxy, per esempio http://127.0.0.1:8788.','Indica la dirección del proxy, por ejemplo http://127.0.0.1:8788.'],
+  eProxyHost:['A URL aponta para {h}, mas o Destino do proxy é {t}. Ajuste a URL ou o Destino.','The URL points to {h}, but the proxy Target is {t}. Fix the URL or the Target.','L’URL punta a {h}, ma la Destinazione del proxy è {t}. Correggi l’URL o la Destinazione.','La URL apunta a {h}, pero el Destino del proxy es {t}. Corrige la URL o el Destino.'],
+  eNetProxy:['O proxy não respondeu em {u}. Confira se ele está rodando (python proxy-mock.py) e se o endereço e a porta estão certos.','The proxy did not answer at {u}. Check that it is running (python proxy-mock.py) and that the address and port are right.','Il proxy non ha risposto a {u}. Controlla che sia in esecuzione (python proxy-mock.py) e che indirizzo e porta siano corretti.','El proxy no respondió en {u}. Revisa que esté en marcha (python proxy-mock.py) y que la dirección y el puerto sean correctos.'],
+  viaProxy:['proxy local','local proxy','proxy locale','proxy local'],
+  seed:['Semente','Seed','Seme','Semilla'],
+  seedPh:['vazia = aleatória','empty = random','vuoto = casuale','vacía = aleatoria'],
+  seedUsed:['semente','seed','seme','semilla'],
+  runBtn:['Executar em lote','Run in batch','Esegui in serie','Ejecutar en lote'],
+  codeBtn:['Código','Code','Codice','Código'],
+  t_params:['Parâmetros','Params','Parametri','Parámetros'],
+  t_headers:['Cabeçalhos','Headers','Intestazioni','Encabezados'],
+  t_auth:['Autorização','Auth','Autorizzazione','Autorización'],
+  t_body:['Corpo','Body','Corpo','Cuerpo'],
+  t_mock:['Resposta simulada','Mock response','Risposta simulata','Respuesta simulada'],
+  t_rules:['Regras','Rules','Regole','Reglas'],
+  qParams:['Parâmetros de consulta (query)','Query parameters','Parametri di query','Parámetros de consulta (query)'],
+  pathVars:['Variáveis de caminho','Path variables','Variabili di percorso','Variables de ruta'],
+  pathHint:['Use :nome no caminho da URL, como /users/:id, para criar uma variável de caminho.','Use :name in the URL path, as in /users/:id, to create a path variable.','Usa :nome nel percorso dell’URL, come /users/:id, per creare una variabile di percorso.','Usa :nombre en la ruta de la URL, como /users/:id, para crear una variable de ruta.'],
+  hdrHint:['O Content-Type é incluído sozinho conforme o tipo do corpo, se você não definir. Valores aceitam {{variável}} e {{$gerador}}.','Content-Type is added automatically from the body type if you do not set it. Values accept {{variable}} and {{$generator}}.','Il Content-Type viene aggiunto da solo in base al tipo di corpo, se non lo imposti. I valori accettano {{variabile}} e {{$generatore}}.','El Content-Type se añade solo según el tipo de cuerpo, si no lo defines. Los valores aceptan {{variable}} y {{$generador}}.'],
+  key:['Chave','Key','Chiave','Clave'],
+  value:['Valor','Value','Valore','Valor'],
+  add:['Adicionar','Add','Aggiungi','Añadir'],
+  remove:['Remover','Remove','Rimuovi','Quitar'],
+  enabled:['Ativo','Enabled','Attivo','Activo'],
+  authType:['Tipo de autorização','Authorization type','Tipo di autorizzazione','Tipo de autorización'],
+  au_none:['Nenhuma','None','Nessuna','Ninguna'],
+  au_bearer:['Bearer token','Bearer token','Bearer token','Bearer token'],
+  au_basic:['Basic (usuário e senha)','Basic (user and password)','Basic (utente e password)','Basic (usuario y contraseña)'],
+  au_apikey:['Chave de API','API key','Chiave API','Clave de API'],
+  token:['Token','Token','Token','Token'],
+  user:['Usuário','Username','Utente','Usuario'],
+  pass:['Senha','Password','Password','Contraseña'],
+  keyName:['Nome da chave','Key name','Nome della chiave','Nombre de la clave'],
+  keyVal:['Valor da chave','Key value','Valore della chiave','Valor de la clave'],
+  addTo:['Enviar em','Add to','Invia in','Enviar en'],
+  in_header:['Cabeçalho','Header','Intestazione','Encabezado'],
+  in_query:['Parâmetro de consulta','Query parameter','Parametro di query','Parámetro de consulta'],
+  authHint:['Os valores aceitam {{variável}}. Na API real, a senha vai pela rede: use só dados de teste.','Values accept {{variable}}. With a real API the password goes over the network: use test data only.','I valori accettano {{variabile}}. Con un’API reale la password va in rete: usa solo dati di test.','Los valores aceptan {{variable}}. Con una API real la contraseña va por la red: usa solo datos de prueba.'],
+  bodyType:['Tipo de corpo','Body type','Tipo di corpo','Tipo de cuerpo'],
+  bo_none:['Sem corpo','No body','Nessun corpo','Sin cuerpo'],
+  bo_json:['JSON (modelo com geradores)','JSON (template with generators)','JSON (modello con generatori)','JSON (modelo con generadores)'],
+  bo_text:['Texto (com geradores)','Text (with generators)','Testo (con generatori)','Texto (con generadores)'],
+  bo_form:['Formulário (x-www-form-urlencoded)','Form (x-www-form-urlencoded)','Modulo (x-www-form-urlencoded)','Formulario (x-www-form-urlencoded)'],
+  noBody:['Esta requisição não envia corpo.','This request sends no body.','Questa richiesta non invia corpo.','Esta solicitud no envía cuerpo.'],
+  tplHint:['Escreva {{$nome}}, {{$int:1,100}}, {{$email}}… para gerar um valor novo a cada envio. “Gerador de dados” abre o catálogo completo.','Write {{$name}}, {{$int:1,100}}, {{$email}}… to generate a new value on every send. “Data generator” opens the full catalog.','Scrivi {{$name}}, {{$int:1,100}}, {{$email}}… per generare un valore nuovo a ogni invio. “Generatore di dati” apre il catalogo completo.','Escribe {{$name}}, {{$int:1,100}}, {{$email}}… para generar un valor nuevo en cada envío. “Generador de datos” abre el catálogo completo.'],
+  insGen:['+ gerador','+ generator','+ generatore','+ generador'],
+  insGenH:['Escolha um gerador para inserir no cursor. No teclado: setas para escolher e Enter para inserir.','Pick a generator to insert at the cursor. With the keyboard: arrows to pick and Enter to insert.','Scegli un generatore da inserire nel cursore. Da tastiera: frecce per scegliere e Invio per inserire.','Elige un generador para insertar en el cursor. Con el teclado: flechas para elegir y Enter para insertar.'],
+  preview:['Prévia','Preview','Anteprima','Vista previa'],
+  openGen:['Abrir no gerador','Open in generator','Apri nel generatore','Abrir en el generador'],
+  mockHint:['Define o que o “servidor” devolve quando alguém chama o método e o caminho da URL desta requisição. Para só chamar a rota de outra requisição, desmarque a opção abaixo. O modelo aceita {{$gerador}}, {{variável}} e {{request.query.x}}, {{request.params.id}}, {{request.body.campo}}, {{request.header.nome}}.','Defines what the “server” returns when someone calls the method and URL path of this request. To just call another request’s route, untick the option below. The template accepts {{$generator}}, {{variable}} and {{request.query.x}}, {{request.params.id}}, {{request.body.field}}, {{request.header.name}}.','Definisce cosa restituisce il “server” quando qualcuno chiama metodo e percorso dell’URL di questa richiesta. Per chiamare soltanto il percorso di un’altra richiesta, deseleziona l’opzione qui sotto. Il modello accetta {{$generatore}}, {{variabile}} e {{request.query.x}}, {{request.params.id}}, {{request.body.campo}}, {{request.header.nome}}.','Define lo que devuelve el “servidor” cuando alguien llama al método y la ruta de la URL de esta solicitud. Para solo llamar a la ruta de otra solicitud, desmarca la opción de abajo. El modelo acepta {{$generador}}, {{variable}} y {{request.query.x}}, {{request.params.id}}, {{request.body.campo}}, {{request.header.nombre}}.'],
+  mockOn:['Esta requisição define uma rota no servidor simulado (método + caminho da URL)','This request defines a route on the mock server (method + URL path)','Questa richiesta definisce un percorso sul server simulato (metodo + percorso dell’URL)','Esta solicitud define una ruta en el servidor simulado (método + ruta de la URL)'],
+  status:['Status','Status','Stato','Estado'],
+  time:['Tempo','Time','Tempo','Tiempo'],
+  delayMin:['Atraso mínimo (ms)','Min delay (ms)','Ritardo minimo (ms)','Retraso mínimo (ms)'],
+  delayMax:['Atraso máximo (ms)','Max delay (ms)','Ritardo massimo (ms)','Retraso máximo (ms)'],
+  errRate:['Falhas simuladas (%)','Simulated failures (%)','Errori simulati (%)','Fallos simulados (%)'],
+  errStatus:['Status da falha','Failure status','Stato dell’errore','Estado del fallo'],
+  respHeaders:['Cabeçalhos da resposta','Response headers','Intestazioni della risposta','Encabezados de la respuesta'],
+  respBody:['Corpo da resposta (modelo)','Response body (template)','Corpo della risposta (modello)','Cuerpo de la respuesta (modelo)'],
+  rulesHint:['As regras são testadas de cima para baixo e vale a primeira que casar. Se nenhuma casar, vale a resposta simulada padrão. As falhas simuladas têm prioridade sobre as regras.','Rules are tested from top to bottom and the first match wins. If none matches, the default mock response applies. Simulated failures take priority over rules.','Le regole sono verificate dall’alto in basso e vale la prima che corrisponde. Se nessuna corrisponde, vale la risposta simulata predefinita. Gli errori simulati hanno la precedenza sulle regole.','Las reglas se prueban de arriba abajo y vale la primera que coincida. Si ninguna coincide, vale la respuesta simulada predeterminada. Los fallos simulados tienen prioridad sobre las reglas.'],
+  noRules:['Sem regras. Use para devolver 400, 401, 404… conforme a chamada.','No rules. Use them to return 400, 401, 404… depending on the call.','Nessuna regola. Usale per restituire 400, 401, 404… in base alla chiamata.','Sin reglas. Úsalas para devolver 400, 401, 404… según la llamada.'],
+  addRule:['Regra','Rule','Regola','Regla'],
+  rIf:['Se','If','Se','Si'],
+  rThen:['Então status','Then status','Allora stato','Entonces estado'],
+  rName:['nome','name','nome','nombre'],
+  rVal:['valor','value','valore','valor'],
+  rs_query:['parâmetro de consulta','query parameter','parametro di query','parámetro de consulta'],
+  rs_header:['cabeçalho','header','intestazione','encabezado'],
+  rs_body:['campo do corpo (JSON)','body field (JSON)','campo del corpo (JSON)','campo del cuerpo (JSON)'],
+  rs_path:['variável de caminho','path variable','variabile di percorso','variable de ruta'],
+  rs_method:['método','method','metodo','método'],
+  op_eq:['é igual a','equals','è uguale a','es igual a'],
+  op_ne:['é diferente de','is not','è diverso da','es distinto de'],
+  op_contains:['contém','contains','contiene','contiene'],
+  op_exists:['existe','exists','esiste','existe'],
+  op_missing:['não existe','is missing','non esiste','no existe'],
+  op_regex:['casa com regex','matches regex','corrisponde a regex','coincide con regex'],
+  op_gt:['é maior que','is greater than','è maggiore di','es mayor que'],
+  op_lt:['é menor que','is less than','è minore di','es menor que'],
+  moveUp:['Subir','Move up','Sposta su','Subir'],
+  moveDown:['Descer','Move down','Sposta giù','Bajar'],
+  resTitle:['Resposta','Response','Risposta','Respuesta'],
+  rt_body:['Corpo','Body','Corpo','Cuerpo'],
+  rt_headers:['Cabeçalhos','Headers','Intestazioni','Encabezados'],
+  rt_sent:['Enviado','Sent','Inviato','Enviado'],
+  noRes:['Clique em Enviar (ou Ctrl+Enter) para ver a resposta.','Click Send (or Ctrl+Enter) to see the response.','Fai clic su Invia (o Ctrl+Invio) per vedere la risposta.','Haz clic en Enviar (o Ctrl+Enter) para ver la respuesta.'],
+  failed:['Falhou','Failed','Non riuscito','Falló'],
+  viaMock:['servidor simulado','mock server','server simulato','servidor simulado'],
+  viaReal:['API real','real API','API reale','API real'],
+  whyFail:['falha simulada','simulated failure','errore simulato','fallo simulado'],
+  whyRule:['regra {n}','rule {n}','regola {n}','regla {n}'],
+  simFail:['Falha simulada pelo servidor de teste.','Failure simulated by the test server.','Errore simulato dal server di test.','Fallo simulado por el servidor de prueba.'],
+  noRoute:['Nenhuma rota simulada para {m} {p}.','No mock route for {m} {p}.','Nessun percorso simulato per {m} {p}.','Ninguna ruta simulada para {m} {p}.'],
+  noRouteHint:['Crie uma requisição com esse método e caminho e deixe a rota ativa na aba Resposta simulada.','Create a request with that method and path and keep the route active in the Mock response tab.','Crea una richiesta con quel metodo e percorso e lascia il percorso attivo nella scheda Risposta simulata.','Crea una solicitud con ese método y ruta y deja la ruta activa en la pestaña Respuesta simulada.'],
+  eUrl:['Informe uma URL que comece com https:// (ou http://localhost). Confira as variáveis do ambiente.','Enter a URL that starts with https:// (or http://localhost). Check the environment variables.','Inserisci un URL che inizi con https:// (o http://localhost). Controlla le variabili dell’ambiente.','Indica una URL que empiece con https:// (o http://localhost). Revisa las variables del entorno.'],
+  eNet:['Não foi possível chamar a API. Causas comuns: servidor fora do ar, CORS não liberado, certificado inválido ou URL http que não seja localhost. Se for CORS ou rede interna, use “Via proxy local”.','Could not call the API. Common causes: server down, CORS not allowed, invalid certificate, or an http URL that is not localhost. If it is CORS or an internal network, use “Via local proxy”.','Impossibile chiamare l’API. Cause comuni: server spento, CORS non consentito, certificato non valido o URL http diverso da localhost. Se è CORS o rete interna, usa “Tramite proxy locale”.','No se pudo llamar a la API. Causas comunes: servidor caído, CORS no permitido, certificado inválido o URL http que no sea localhost. Si es CORS o red interna, usa “Vía proxy local”.'],
+  eTimeout:['A API não respondeu em {s} segundos.','The API did not answer within {s} seconds.','L’API non ha risposto entro {s} secondi.','La API no respondió en {s} segundos.'],
+  wMissing:['variável sem valor: {v}','variable with no value: {v}','variabile senza valore: {v}','variable sin valor: {v}'],
+  wUnknown:['gerador desconhecido: {v}','unknown generator: {v}','generatore sconosciuto: {v}','generador desconocido: {v}'],
+  wJson:['JSON inválido: {e}','Invalid JSON: {e}','JSON non valido: {e}','JSON no válido: {e}'],
+  copy:['Copiar','Copy','Copia','Copiar'],
+  save:['Baixar','Download','Scarica','Descargar'],
+  copied:['Copiado.','Copied.','Copiato.','Copiado.'],
+  copyFail:['Não foi possível copiar.','Could not copy.','Impossibile copiare.','No se pudo copiar.'],
+  close:['Fechar','Close','Chiudi','Cerrar'],
+  cancel:['Cancelar','Cancel','Annulla','Cancelar'],
+  ok:['OK','OK','OK','OK'],
+  del:['Excluir','Delete','Elimina','Eliminar'],
+  genTitle:['Gerador de dados','Data generator','Generatore di dati','Generador de datos'],
+  genIntro:['Escreva um modelo JSON. Textos com {{$gerador}} viram dados; um marcador sozinho mantém o tipo (número, booleano). Chaves como "itens|3-8" repetem a lista; "campo|omit:20" some em 20% dos registros; {{$firstName>nome}} guarda o valor para {{$email:@nome}}; {{$x|null:10}} vira null em 10%. Mesma semente, mesmo resultado.','Write a JSON template. Text with {{$generator}} becomes data; a lone marker keeps its type (number, boolean). Keys such as "items|3-8" repeat the list; "field|omit:20" disappears in 20% of records; {{$firstName>first}} stores the value for {{$email:@first}}; {{$x|null:10}} becomes null 10% of the time. Same seed, same result.','Scrivi un modello JSON. I testi con {{$generatore}} diventano dati; un segnaposto da solo mantiene il tipo (numero, booleano). Chiavi come "elementi|3-8" ripetono la lista; "campo|omit:20" sparisce nel 20% dei record; {{$firstName>nome}} salva il valore per {{$email:@nome}}; {{$x|null:10}} diventa null nel 10%. Stesso seme, stesso risultato.','Escribe un modelo JSON. Los textos con {{$generador}} se vuelven datos; un marcador solo mantiene el tipo (número, booleano). Claves como "items|3-8" repiten la lista; "campo|omit:20" desaparece en el 20% de los registros; {{$firstName>nombre}} guarda el valor para {{$email:@nombre}}; {{$x|null:10}} pasa a null el 10%. Misma semilla, mismo resultado.'],
+  preset:['Exemplo','Example','Esempio','Ejemplo'],
+  pUsers:['Usuários','Users','Utenti','Usuarios'],
+  pProducts:['Produtos','Products','Prodotti','Productos'],
+  pOrders:['Pedidos com itens','Orders with items','Ordini con righe','Pedidos con ítems'],
+  pAddress:['Endereços','Addresses','Indirizzi','Direcciones'],
+  pCompanies:['Empresas','Companies','Aziende','Empresas'],
+  count:['Registros','Records','Record','Registros'],
+  format:['Formato','Format','Formato','Formato'],
+  generate:['Gerar','Generate','Genera','Generar'],
+  template:['Modelo (JSON)','Template (JSON)','Modello (JSON)','Modelo (JSON)'],
+  gDone:['{n} registro(s) gerado(s). Semente: {s}','{n} record(s) generated. Seed: {s}','{n} record generato/i. Seme: {s}','{n} registro(s) generado(s). Semilla: {s}'],
+  truncated:['mostrando só o começo; copie ou baixe para ver tudo','showing only the start; copy or download to see it all','mostra solo l’inizio; copia o scarica per vedere tutto','mostrando solo el comienzo; copia o descarga para verlo todo'],
+  catalog:['Catálogo de geradores','Generator catalog','Catalogo dei generatori','Catálogo de generadores'],
+  catalogHint:['Clique para inserir no modelo. A amostra ao lado usa uma semente fixa.','Click to insert into the template. The sample beside it uses a fixed seed.','Fai clic per inserire nel modello. L’esempio accanto usa un seme fisso.','Haz clic para insertar en el modelo. La muestra al lado usa una semilla fija.'],
+  insertTok:['Inserir no modelo','Insert into the template','Inserisci nel modello','Insertar en el modelo'],
+  g_ids:['Identificadores','Identifiers','Identificatori','Identificadores'],
+  g_nums:['Números e escolhas','Numbers and choices','Numeri e scelte','Números y opciones'],
+  g_time:['Datas e horas','Dates and times','Date e ore','Fechas y horas'],
+  g_people:['Pessoas e empresas','People and companies','Persone e aziende','Personas y empresas'],
+  g_places:['Lugares','Places','Luoghi','Lugares'],
+  g_text:['Texto','Text','Testo','Texto'],
+  g_misc:['Outros','Other','Altri','Otros'],
+  envTitle:['Ambientes e variáveis','Environments and variables','Ambienti e variabili','Entornos y variables'],
+  envEdit:['Ambiente','Environment','Ambiente','Entorno'],
+  envNew:['Novo ambiente','New environment','Nuovo ambiente','Nuevo entorno'],
+  newEnv:['Novo ambiente','New environment','Nuovo ambiente','Nuevo entorno'],
+  envExport:['Exportar (Postman)','Export (Postman)','Esporta (Postman)','Exportar (Postman)'],
+  envName:['Nome do ambiente','Environment name','Nome dell’ambiente','Nombre del entorno'],
+  envVars:['Variáveis','Variables','Variabili','Variables'],
+  envNone:['Crie um ambiente para guardar variáveis como baseUrl e token.','Create an environment to hold variables such as baseUrl and token.','Crea un ambiente per conservare variabili come baseUrl e token.','Crea un entorno para guardar variables como baseUrl y token.'],
+  envHint:['Use {{nome}} em URLs, cabeçalhos, corpo e regras. O valor de uma variável também aceita geradores, como {{$guid}}. O ambiente ativo é escolhido no topo da página.','Use {{name}} in URLs, headers, body and rules. A variable’s value also accepts generators, such as {{$guid}}. The active environment is chosen at the top of the page.','Usa {{nome}} in URL, intestazioni, corpo e regole. Il valore di una variabile accetta anche generatori, come {{$guid}}. L’ambiente attivo si sceglie in cima alla pagina.','Usa {{nombre}} en URL, encabezados, cuerpo y reglas. El valor de una variable también acepta generadores, como {{$guid}}. El entorno activo se elige arriba en la página.'],
+  delEnvQ:['Excluir o ambiente “{n}”?','Delete the environment “{n}”?','Eliminare l’ambiente “{n}”?','¿Eliminar el entorno “{n}”?'],
+  runTitle:['Executar em lote','Run in batch','Esegui in serie','Ejecutar en lote'],
+  runModeIs:['Destino atual:','Current target:','Destinazione attuale:','Destino actual:'],
+  runIntro:['Cada rodada monta a requisição de novo, com dados novos. Com semente preenchida, a rodada N usa “semente#N”, e o resultado se repete.','Each round builds the request again, with new data. With a seed filled in, round N uses “seed#N”, and the result repeats.','Ogni giro ricostruisce la richiesta, con dati nuovi. Con un seme compilato, il giro N usa “seme#N” e il risultato si ripete.','Cada ronda arma la solicitud de nuevo, con datos nuevos. Con semilla rellena, la ronda N usa “semilla#N” y el resultado se repite.'],
+  runScope:['Executar','Run','Esegui','Ejecutar'],
+  runScopeReq:['Só esta requisição','This request only','Solo questa richiesta','Solo esta solicitud'],
+  runScopeCol:['Toda a coleção, em ordem','The whole collection, in order','Tutta la collezione, in ordine','Toda la colección, en orden'],
+  runN:['Rodadas','Rounds','Giri','Rondas'],
+  runGap:['Intervalo (ms)','Interval (ms)','Intervallo (ms)','Intervalo (ms)'],
+  runStopErr:['Parar no primeiro erro','Stop at the first error','Ferma al primo errore','Parar en el primer error'],
+  runGo:['Iniciar','Start','Avvia','Iniciar'],
+  runStop:['Parar','Stop','Ferma','Detener'],
+  runProg:['{n} de {t} · {ok} ok · {bad} com erro','{n} of {t} · {ok} ok · {bad} with errors','{n} di {t} · {ok} ok · {bad} con errori','{n} de {t} · {ok} ok · {bad} con error'],
+  runDone:['Concluído: {n} chamada(s), {ok} ok, {bad} com erro.','Done: {n} call(s), {ok} ok, {bad} with errors.','Completato: {n} chiamata/e, {ok} ok, {bad} con errori.','Terminado: {n} llamada(s), {ok} ok, {bad} con error.'],
+  runSave:['Baixar resultados (JSON)','Download results (JSON)','Scarica risultati (JSON)','Descargar resultados (JSON)'],
+  codeTitle:['Código da requisição','Request code','Codice della richiesta','Código de la solicitud'],
+  codeNote:['O código usa os valores do ambiente e uma amostra dos dados gerados.','The code uses the environment values and a sample of the generated data.','Il codice usa i valori dell’ambiente e un campione dei dati generati.','El código usa los valores del entorno y una muestra de los datos generados.'],
+  exDefault:['Resposta simulada','Mock response','Risposta simulata','Respuesta simulada'],
+  dCol:['Exemplo','Example','Esempio','Ejemplo'],
+  dList:['Listar usuários','List users','Elenca utenti','Listar usuarios'],
+  dOne:['Buscar usuário','Get user','Cerca utente','Buscar usuario'],
+  dCreate:['Criar usuário','Create user','Crea utente','Crear usuario'],
+  dFlaky:['Pedidos (instável)','Orders (flaky)','Ordini (instabile)','Pedidos (inestable)'],
+  dNotFound:['Usuário não encontrado','User not found','Utente non trovato','Usuario no encontrado'],
+  dNoEmail:['O campo email é obrigatório','The email field is required','Il campo email è obbligatorio','El campo email es obligatorio'],
+  dNoAuth:['Informe o token de autorização','Send the authorization token','Invia il token di autorizzazione','Envía el token de autorización']
+};
+
+/* ================= Motor gerador de dados ================= */
+/* gerador pseudoaleatório com semente: mesma semente, mesmo resultado */
+function hashSeed(str){
+  let h = 1779033703 ^ str.length;
+  for(let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h<<13) | (h>>>19); }
+  return ()=>{ h = Math.imul(h ^ (h>>>16), 2246822507); h = Math.imul(h ^ (h>>>13), 3266489909); return (h ^= h>>>16)>>>0; };
+}
+function mulberry32(a){
+  return ()=>{ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a>>>15), 1|a); t = (t + Math.imul(t ^ (t>>>7), 61|t)) ^ t; return ((t ^ (t>>>14))>>>0)/4294967296; };
+}
+function makeRng(seed){
+  const f = mulberry32(hashSeed(String(seed))());
+  return {
+    seed:String(seed), next:f,
+    int(a,b){ if(b<a){ const x = a; a = b; b = x; } return a+Math.floor(f()*(b-a+1)); },
+    pick(arr){ return arr[Math.floor(f()*arr.length)]; },
+    bool(p){ return f()*100 < p; }
+  };
+}
+const newSeed = ()=>Math.random().toString(36).slice(2,10);
+
+/* ---- tabelas de dados (fictícios) ---- */
+const D = {
+  first:['Ana','Beatriz','Camila','Daniela','Eduarda','Fernanda','Gabriela','Helena','Isabela','Juliana','Larissa','Mariana','Natália','Paula','Rafaela','Sofia','Tatiana','Vanessa','Alice','Carolina','Bruno','Carlos','Diego','Eduardo','Felipe','Gustavo','Henrique','Igor','João','Lucas','Marcos','Nicolas','Paulo','Rafael','Rodrigo','Samuel','Thiago','Vinícius','Arthur','Leonardo'],
+  last:['Silva','Santos','Oliveira','Souza','Rodrigues','Ferreira','Alves','Pereira','Lima','Gomes','Costa','Ribeiro','Martins','Carvalho','Almeida','Lopes','Soares','Fernandes','Vieira','Barbosa','Rocha','Dias','Nascimento','Andrade','Moreira','Nunes','Marques','Machado','Mendes','Freitas','Cardoso','Ramos','Teixeira','Araújo','Pinto'],
+  cities:[['São Paulo','SP'],['Rio de Janeiro','RJ'],['Belo Horizonte','MG'],['Porto Alegre','RS'],['Curitiba','PR'],['Salvador','BA'],['Fortaleza','CE'],['Recife','PE'],['Brasília','DF'],['Manaus','AM'],['Belém','PA'],['Goiânia','GO'],['Florianópolis','SC'],['Vitória','ES'],['Campinas','SP'],['Santos','SP'],['Caxias do Sul','RS'],['Pelotas','RS'],['Joinville','SC'],['Londrina','PR'],['Natal','RN'],['São Luís','MA'],['Campo Grande','MS'],['Cuiabá','MT'],['Maceió','AL']],
+  states:['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'],
+  streets:['Rua das Flores','Avenida Brasil','Rua XV de Novembro','Avenida Paulista','Rua Sete de Setembro','Rua da Praia','Avenida Getúlio Vargas','Rua Tiradentes','Rua São José','Avenida Independência','Rua Marechal Deodoro','Rua dos Andradas','Alameda Santos','Rua Coronel Pedro','Travessa do Comércio'],
+  companyA:['Nova','Alfa','Beta','Delta','Prime','Atlântica','Central','Global','Horizonte','Aurora','Vértice','Orbital','Solaris','Trilha','Pioneira'],
+  companyB:['Tecnologia','Sistemas','Logística','Serviços','Consultoria','Alimentos','Comércio','Energia','Construções','Digital','Saúde','Educação'],
+  companyC:['Ltda','S.A.','ME','EIRELI'],
+  jobs:['Analista de Sistemas','Desenvolvedora','Gerente de Projetos','Product Owner','Engenheiro de Dados','Designer de UX','Analista de Qualidade','Arquiteto de Software','Scrum Master','Analista de Negócios','Coordenador de TI','Suporte Técnico','Contador','Advogada','Professor'],
+  lorem:['lorem','ipsum','dolor','sit','amet','consectetur','adipiscing','elit','sed','do','eiusmod','tempor','incididunt','ut','labore','et','dolore','magna','aliqua','enim','ad','minim','veniam','quis','nostrud','exercitation','ullamco','laboris','nisi','aliquip','ex','ea','commodo','consequat','duis','aute','irure','in','reprehenderit','voluptate','velit','esse','cillum','fugiat','nulla','pariatur','excepteur','sint','occaecat','cupidatat','non','proident','sunt','culpa','qui','officia','deserunt','mollit','anim','id','est','laborum'],
+  domains:['example.com','example.org','example.net','mail.test'],
+  ddd:['11','21','31','41','47','48','51','61','71','81','85','62','27'],
+  tlds:['com','org','net','dev']
+};
+const noAcc = s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const slug = s=>noAcc(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const cap = s=>s.charAt(0).toUpperCase()+s.slice(1);
+const pad2 = n=>String(n).padStart(2,'0');
+const NUM = (x,d)=>{ if(x===undefined || x==='') return d; const n = Number(x); return isFinite(n) ? n : d; };
+const digits = (r,n)=>{ let s = ''; for(let i=0;i<n;i++) s += r.int(0,9); return s; };
+const hex = (r,n)=>{ let s = ''; for(let i=0;i<n;i++) s += r.int(0,15).toString(16); return s; };
+
+/* datas: "today", "-30d", "+2w", "-6m", "+1y" ou AAAA-MM-DD (com hora opcional) */
+function parseDateArg(a, base){
+  const s = String(a==null ? '' : a).trim();
+  if(!s || s==='today' || s==='now') return new Date(base.getTime());
+  let m = /^([+-]\d+)([dwmy])$/.exec(s);
+  if(m){
+    const d = new Date(base.getTime()), n = +m[1];
+    if(m[2]==='d') d.setUTCDate(d.getUTCDate()+n);
+    else if(m[2]==='w') d.setUTCDate(d.getUTCDate()+7*n);
+    else if(m[2]==='m') d.setUTCMonth(d.getUTCMonth()+n);
+    else d.setUTCFullYear(d.getUTCFullYear()+n);
+    return d;
+  }
+  m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+  if(m) return new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0), +(m[6]||0)));
+  return null;
+}
+function randDate(c, a){
+  const now = c.now(), to = parseDateArg(a[1], now) || now, from = parseDateArg(a[0], now) || new Date(now.getTime()-365*86400000);
+  const f = from.getTime(), t = to.getTime();
+  return new Date(f + Math.floor(c.rng.next()*(Math.max(t,f)-f+1)));
+}
+function cpf(r, raw){
+  const n = []; for(let i=0;i<9;i++) n.push(r.int(0,9));
+  if(n.every(x=>x===n[0])) n[8] = (n[8]+1)%10;
+  const dv = len=>{ let s = 0; for(let i=0;i<len;i++) s += n[i]*(len+1-i); const m = (s*10)%11; return m===10 ? 0 : m; };
+  n.push(dv(9)); n.push(dv(10));
+  const d = n.join('');
+  return raw ? d : d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
+}
+function cnpj(r, raw){
+  const n = []; for(let i=0;i<8;i++) n.push(r.int(0,9)); n.push(0,0,0,1);
+  const dv = len=>{ const w = len===12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; let s = 0; for(let i=0;i<len;i++) s += n[i]*w[i]; const m = s%11; return m<2 ? 0 : 11-m; };
+  n.push(dv(12)); n.push(dv(13));
+  const d = n.join('');
+  return raw ? d : d.slice(0,2)+'.'+d.slice(2,5)+'.'+d.slice(5,8)+'/'+d.slice(8,12)+'-'+d.slice(12);
+}
+const sentence = (r, a)=>{ const n = r.int(NUM(a&&a[0],6), NUM(a&&a[1],NUM(a&&a[0],6)+6)), w = []; for(let i=0;i<n;i++) w.push(r.pick(D.lorem)); return cap(w.join(' '))+'.'; };
+const paragraph = (r, n)=>{ const k = Math.max(1,NUM(n,4)), s = []; for(let i=0;i<k;i++) s.push(sentence(r)); return s.join(' '); };
+const fullName = r=>r.pick(D.first)+' '+r.pick(D.last)+' '+r.pick(D.last);
+
+/* catálogo: g = grupo, sig = assinatura, def = exemplo inserido, f = função (c, a) */
+const GEN = {
+  guid:{g:'ids', sig:'guid', def:'$guid', f:c=>{ const r = c.rng, h = hex(r,32); return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-'+'89ab'[r.int(0,3)]+h.slice(17,20)+'-'+h.slice(20); }},
+  index:{g:'ids', sig:'index', def:'$index', f:c=>c.idx},
+  index0:{g:'ids', sig:'index0', def:'$index0', f:c=>c.idx-1},
+  seq:{g:'ids', sig:'seq:start,step', def:'$seq:1000,1', f:(c,a,raw)=>{ const k = raw; if(c.seqs[k]===undefined) c.seqs[k] = NUM(a[0],1); else c.seqs[k] += NUM(a[1],1); return c.seqs[k]; }},
+  pattern:{g:'ids', sig:'pattern:AAA-####', def:'$pattern:AA-####', f:(c,a)=>String(a[0]||'####').replace(/[#?A*]/g,ch=>ch==='#' ? c.rng.int(0,9) : ch==='?' ? 'abcdefghijklmnopqrstuvwxyz'[c.rng.int(0,25)] : ch==='A' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[c.rng.int(0,25)] : 'abcdefghijklmnopqrstuvwxyz0123456789'[c.rng.int(0,35)])},
+  int:{g:'nums', sig:'int:min,max', def:'$int:1,100', f:(c,a)=>c.rng.int(Math.round(NUM(a[0],0)), Math.round(NUM(a[1],1000)))},
+  float:{g:'nums', sig:'float:min,max,dec', def:'$float:0,10,2', f:(c,a)=>{ const lo = NUM(a[0],0), hi = NUM(a[1],1), d = Math.max(0,Math.min(10,NUM(a[2],2))); return +(lo+c.rng.next()*(hi-lo)).toFixed(d); }},
+  money:{g:'nums', sig:'money:min,max', def:'$money:10,500', f:(c,a)=>+(NUM(a[0],1)+c.rng.next()*(NUM(a[1],1000)-NUM(a[0],1))).toFixed(2)},
+  bool:{g:'nums', sig:'bool:pctTrue', def:'$bool:50', f:(c,a)=>c.rng.bool(NUM(a[0],50))},
+  pick:{g:'nums', sig:'pick:a*3,b,c', def:'$pick:ativo*5,inativo,pendente', f:(c,a)=>{
+    const o = a.filter(x=>x!==''), w = o.map(x=>{ const m = /^(.*)\*(\d+)$/.exec(x); return m ? [m[1],+m[2]] : [x,1]; });
+    if(!w.length) return ''; let t = 0; w.forEach(x=>t += x[1]); let p = c.rng.next()*t;
+    for(const x of w){ if((p -= x[1])<0) return x[0]; } return w[w.length-1][0];
+  }},
+  date:{g:'time', sig:'date:from,to', def:'$date:-90d,today', f:(c,a)=>randDate(c,a).toISOString().slice(0,10)},
+  datetime:{g:'time', sig:'datetime:from,to', def:'$datetime:-30d,today', f:(c,a)=>randDate(c,a).toISOString().replace(/\.\d+Z$/,'Z')},
+  now:{g:'time', sig:'now', def:'$now', f:c=>c.now().toISOString()},
+  today:{g:'time', sig:'today', def:'$today', f:c=>c.now().toISOString().slice(0,10)},
+  timestamp:{g:'time', sig:'timestamp', def:'$timestamp', f:c=>Math.floor(c.now().getTime()/1000)},
+  name:{g:'people', sig:'name', def:'$name', f:c=>fullName(c.rng)},
+  firstName:{g:'people', sig:'firstName', def:'$firstName', f:c=>c.rng.pick(D.first)},
+  lastName:{g:'people', sig:'lastName', def:'$lastName', f:c=>c.rng.pick(D.last)},
+  email:{g:'people', sig:'email:first,last', def:'$email', f:(c,a)=>{
+    const f = a[0] || c.rng.pick(D.first), l = a[1] || c.rng.pick(D.last);
+    return (noAcc(f).toLowerCase().replace(/[^a-z0-9]/g,'')+'.'+noAcc(l).toLowerCase().replace(/[^a-z0-9]/g,'')+(a[0] ? '' : c.rng.int(1,99))+'@'+c.rng.pick(D.domains));
+  }},
+  username:{g:'people', sig:'username', def:'$username', f:c=>noAcc(c.rng.pick(D.first)).toLowerCase()+'_'+noAcc(c.rng.pick(D.last)).toLowerCase()+c.rng.int(1,999)},
+  password:{g:'people', sig:'password:len', def:'$password:12', f:(c,a)=>{ const ch = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*'; let s = ''; for(let i=0;i<Math.max(4,Math.min(128,NUM(a[0],12)));i++) s += ch[c.rng.int(0,ch.length-1)]; return s; }},
+  phone:{g:'people', sig:'phone', def:'$phone', f:c=>'('+c.rng.pick(D.ddd)+') 9'+digits(c.rng,4)+'-'+digits(c.rng,4)},
+  cpf:{g:'people', sig:'cpf:raw', def:'$cpf', f:(c,a)=>cpf(c.rng, a[0]==='raw')},
+  cnpj:{g:'people', sig:'cnpj:raw', def:'$cnpj', f:(c,a)=>cnpj(c.rng, a[0]==='raw')},
+  jobTitle:{g:'people', sig:'jobTitle', def:'$jobTitle', f:c=>c.rng.pick(D.jobs)},
+  company:{g:'people', sig:'company', def:'$company', f:c=>c.rng.pick(D.companyA)+' '+c.rng.pick(D.companyB)+' '+c.rng.pick(D.companyC)},
+  city:{g:'places', sig:'city', def:'$city', f:c=>c.rng.pick(D.cities)[0]},
+  state:{g:'places', sig:'state', def:'$state', f:c=>c.rng.pick(D.states)},
+  street:{g:'places', sig:'street', def:'$street', f:c=>c.rng.pick(D.streets)},
+  address:{g:'places', sig:'address', def:'$address', f:c=>{ const ci = c.rng.pick(D.cities); return c.rng.pick(D.streets)+', '+c.rng.int(1,2500)+' - '+ci[0]+'/'+ci[1]; }},
+  cep:{g:'places', sig:'cep', def:'$cep', f:c=>digits(c.rng,5)+'-'+digits(c.rng,3)},
+  word:{g:'text', sig:'word', def:'$word', f:c=>c.rng.pick(D.lorem)},
+  words:{g:'text', sig:'words:n', def:'$words:3', f:(c,a)=>{ const w = []; for(let i=0;i<Math.max(1,Math.min(200,NUM(a[0],3)));i++) w.push(c.rng.pick(D.lorem)); return w.join(' '); }},
+  sentence:{g:'text', sig:'sentence:min,max', def:'$sentence', f:(c,a)=>sentence(c.rng,a)},
+  paragraph:{g:'text', sig:'paragraph:n', def:'$paragraph:3', f:(c,a)=>paragraph(c.rng,a[0])},
+  url:{g:'misc', sig:'url', def:'$url', f:c=>'https://www.'+c.rng.pick(D.lorem)+'.example.'+c.rng.pick(D.tlds)+'/'+c.rng.pick(D.lorem)},
+  ip:{g:'misc', sig:'ip', def:'$ip', f:c=>c.rng.int(1,223)+'.'+c.rng.int(0,255)+'.'+c.rng.int(0,255)+'.'+c.rng.int(1,254)},
+  color:{g:'misc', sig:'color', def:'$color', f:c=>'#'+hex(c.rng,6)}
+};
+/* nomes do Postman ($randomInt, $randomFirstName…) e sinônimos */
+const ALIAS = {randomint:'int', randomuuid:'guid', uuid:'guid', fullname:'name', companyname:'company', streetaddress:'address', loremsentence:'sentence', loremparagraph:'paragraph', loremword:'word', loremwords:'words', boolean:'bool', isotimestamp:'now', phonenumber:'phone', userName:'username', zipcode:'cep', zip:'cep', price:'money', amount:'money', hexcolor:'color', ipaddress:'ip'};
+const GENKEYS = {}; Object.keys(GEN).forEach(k=>GENKEYS[k.toLowerCase()] = k);
+function findGen(name){
+  let k = String(name).toLowerCase();
+  if(GENKEYS[k]) return GEN[GENKEYS[k]];
+  if(k.indexOf('random')===0 && k.length>6){ const r = k.slice(6); if(GENKEYS[r]) return GEN[GENKEYS[r]]; if(ALIAS[r]) return GEN[ALIAS[r]]; }
+  if(ALIAS[k]) return GEN[ALIAS[k]];
+  return null;
+}
+
+/* ---- contexto, escopo e modelo ---- */
+function newCtx(o){
+  o = o || {};
+  const c = {rng:makeRng(o.seed!=null && o.seed!=='' ? o.seed : newSeed()), vars:o.vars||Object.create(null), req:o.req||null, seqs:{}, idx:1, depth:0,
+    scope:{vars:{}, parent:null}, missing:new Set(), unknown:new Set(), clock:o.clock||null};
+  c.now = ()=>c.clock ? new Date(c.clock) : new Date();
+  return c;
+}
+function scopeGet(s, k){ for(let x = s; x; x = x.parent){ if(Object.prototype.hasOwnProperty.call(x.vars,k)) return x.vars[k]; } return undefined; }
+function withScope(c, idx, fn){
+  const ss = c.scope, si = c.idx;
+  c.scope = {vars:{}, parent:ss}; c.idx = idx;
+  try{ return fn(); } finally { c.scope = ss; c.idx = si; }
+}
+function dig(o, parts){
+  let cur = o;
+  for(const p of parts){ if(cur===null || cur===undefined || typeof cur!=='object' || !Object.prototype.hasOwnProperty.call(cur,p)) return undefined; cur = cur[p]; }
+  return cur;
+}
+/* request.query.x, request.header.x, request.body.a.b, request.params.id, request.method, request.path */
+function reqGet(req, path){
+  if(!req) return undefined;
+  const p = path.split('.'), h = p[0];
+  if(h==='query') return req.query ? req.query[p.slice(1).join('.')] : undefined;
+  if(h==='header' || h==='headers') return req.headers ? req.headers[p.slice(1).join('.').toLowerCase()] : undefined;
+  if(h==='params') return req.params ? req.params[p.slice(1).join('.')] : undefined;
+  if(h==='body') return p.length===1 ? req.body : dig(req.body, p.slice(1));
+  if(h==='method' || h==='path' || h==='url') return req[h];
+  return undefined;
+}
+function parseTok(body){
+  const mods = body.split('|').map(s=>s.trim());
+  let head = mods.shift(), store = null;
+  const gi = head.indexOf('>'); if(gi>=0){ store = head.slice(gi+1).trim(); head = head.slice(0,gi).trim(); }
+  let name = head, args = []; const ci = head.indexOf(':');
+  if(ci>=0){ name = head.slice(0,ci).trim(); args = head.slice(ci+1).split(',').map(s=>s.trim()); }
+  return {name, args, store, mods};
+}
+function resolveArg(a, c){
+  if(a[0]==='@'){ const v = scopeGet(c.scope, a.slice(1)); return v===undefined ? a : String(v); }
+  if(/^request\./.test(a)){ const v = reqGet(c.req, a.slice(8)); return v===undefined ? '' : String(v); }
+  return a;
+}
+function str(v){ return v===null || v===undefined ? '' : (typeof v==='object' ? JSON.stringify(v) : String(v)); }
+function evalTok(raw, c){
+  const T = parseTok(raw), n = T.name; let v;
+  if(n[0]==='$'){
+    const g = findGen(n.slice(1)); if(!g){ c.unknown.add(n); return {ok:false, miss:null}; }
+    v = g.f(c, T.args.map(a=>resolveArg(a,c)), raw);
+  } else if(n[0]==='@'){
+    v = scopeGet(c.scope, n.slice(1)); if(v===undefined){ c.missing.add(n); return {ok:false, miss:n}; }
+  } else if(/^request\./.test(n)){
+    v = reqGet(c.req, n.slice(8)); if(v===undefined) v = T.args.length ? T.args[0] : '';
+  } else {
+    if(c.vars[n]===undefined){ c.missing.add(n); return {ok:false, miss:n}; }
+    v = c.vars[n];
+    if(typeof v==='string' && v.indexOf('{{')>=0 && c.depth<5){ c.depth++; try{ v = expStr(v, c, true); } finally { c.depth--; } }
+  }
+  for(const m of T.mods){
+    let x;
+    if((x = /^null:(\d+(?:\.\d+)?)%?$/.exec(m))){ if(c.rng.bool(+x[1])) v = null; }
+    else if(v!==null && v!==undefined){
+      if(m==='upper') v = str(v).toUpperCase();
+      else if(m==='lower') v = str(v).toLowerCase();
+      else if(m==='title') v = str(v).toLowerCase().replace(/(^|\s)\S/g,z=>z.toUpperCase());
+      else if(m==='slug') v = slug(str(v));
+      else if(m==='num'){ const k = Number(v); v = isFinite(k) && str(v).trim()!=='' ? k : v; }
+      else if(m==='str') v = str(v);
+    }
+  }
+  if(T.store) c.scope.vars[T.store] = v;
+  return {ok:true, v};
+}
+/* texto com {{ }}: um marcador sozinho mantém o tipo (número, booleano, null) */
+function expStr(s, c, forceStr){
+  const whole = /^\{\{\s*([^{}]+?)\s*\}\}$/.exec(s);
+  if(whole && !forceStr){ const r = evalTok(whole[1], c); return r.ok ? r.v : s; }
+  return s.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m,b)=>{ const r = evalTok(b, c); return r.ok ? str(r.v) : m; });
+}
+const MAXN = 10000;
+function expand(v, c){
+  if(typeof v==='string') return expStr(v, c, false);
+  if(Array.isArray(v)) return v.map(x=>expand(x, c));
+  if(v && typeof v==='object'){
+    const out = {};
+    for(const key of Object.keys(v)){
+      const spec = key.split('|'), name = spec[0]; let count = null, omit = 0, m;
+      for(const sp of spec.slice(1)){
+        const s = sp.trim();
+        if((m = /^omit:(\d+(?:\.\d+)?)%?$/.exec(s))) omit = +m[1];
+        else if((m = /^(\d+)(?:-(\d+))?$/.exec(s))) count = m[2]===undefined ? +m[1] : c.rng.int(+m[1], +m[2]);
+        else if((m = /^\?([\w.-]+)(?:=(\d+))?$/.exec(s))){
+          const q = c.req && c.req.query ? parseInt(c.req.query[m[1]],10) : NaN;
+          count = isFinite(q) ? Math.max(0,q) : (m[2]!==undefined ? +m[2] : 10);
+        }
+      }
+      if(omit && c.rng.bool(omit)) continue;
+      const val = v[key];
+      if(count!==null && Array.isArray(val) && val.length){
+        const n = Math.min(count, MAXN), arr = [];
+        for(let i=0;i<n;i++) arr.push(withScope(c, i+1, ()=>expand(val[i % val.length], c)));
+        out[name] = arr;
+      } else out[name] = expand(val, c);
+    }
+    return out;
+  }
+  return v;
+}
+/* renderiza um modelo (texto): JSON vira valor, outro texto só troca os marcadores. count repete o modelo da raiz */
+function renderTemplate(text, c, count){
+  const src = String(text==null ? '' : text);
+  if(!src.trim()) return {json:false, text:''};
+  let tpl, isJson = false;
+  try{ tpl = JSON.parse(src); isJson = tpl!==null && typeof tpl==='object'; }catch(e){}
+  if(!isJson) return {json:false, text:expStr(src, c, true)};
+  let val;
+  if(count!=null && count>0){
+    const n = Math.min(count, MAXN), item = Array.isArray(tpl) ? tpl : [tpl];
+    val = []; for(let i=0;i<n;i++) val.push(withScope(c, i+1, ()=>expand(item[i % item.length], c)));
+  } else val = expand(tpl, c);
+  return {json:true, value:val, text:JSON.stringify(val, null, 2)};
+}
+/* confere o modelo: JSON inválido e geradores que não existem */
+function checkTemplate(text){
+  const out = {jsonError:null, unknown:[]}, src = String(text||'');
+  if(/^\s*[\[{]/.test(src)){ try{ JSON.parse(src); }catch(e){ out.jsonError = String(e.message||e); } }
+  const seen = new Set(); let m; const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+  while((m = re.exec(src))){ const T = parseTok(m[1]); if(T.name[0]==='$' && !findGen(T.name.slice(1)) && !seen.has(T.name)){ seen.add(T.name); out.unknown.push(T.name); } }
+  return out;
+}
+/* chaves "a|3-8|omit:20" dentro de JSON aparecem como estão: o limite de itens vem do próprio modelo */
+
+/* ---- rotas e regras do servidor simulado ---- */
+function splitUrl(u){
+  const m = /^(?:[a-z][a-z0-9+.-]*:\/\/[^\/?#]*)?([^?#]*)(?:\?([^#]*))?/i.exec(String(u).trim());
+  return {path:(m && m[1]) || '/', query:(m && m[2]) || ''};
+}
+function parseQuery(q){
+  const o = Object.create(null); if(!q) return o;
+  q.split('&').forEach(p=>{ if(!p) return; const i = p.indexOf('='), k = i<0 ? p : p.slice(0,i), v = i<0 ? '' : p.slice(i+1); let kk = k, vv = v; try{ kk = decodeURIComponent(k.replace(/\+/g,' ')); vv = decodeURIComponent(v.replace(/\+/g,' ')); }catch(e){} o[kk] = vv; });
+  return o;
+}
+const segs = p=>p.split('/').filter(Boolean);
+/* casa /users/42 com /users/:id ou /users/{id}; devolve {params, score} ou null */
+function matchPath(pattern, path){
+  const a = segs(pattern), b = segs(path); if(a.length!==b.length) return null;
+  const params = Object.create(null); let score = 0;
+  for(let i=0;i<a.length;i++){
+    const m = /^:(.+)$/.exec(a[i]) || /^\{([^{}]+)\}$/.exec(a[i]);
+    if(m) params[m[1]] = (()=>{ try{ return decodeURIComponent(b[i]); }catch(e){ return b[i]; } })();
+    else if(a[i]===b[i]) score += 2; else return null;
+  }
+  return {params, score:score+1};
+}
+function srcValue(req, src, name){
+  if(src==='query') return req.query[name];
+  if(src==='header') return req.headers[String(name).toLowerCase()];
+  if(src==='path') return req.params[name];
+  if(src==='body') return name ? dig(req.body, String(name).split('.')) : req.body;
+  if(src==='method') return req.method;
+  return undefined;
+}
+/* regra: {src, name, op, val} */
+function ruleHits(rule, req){
+  const v = srcValue(req, rule.src, rule.name), has = v!==undefined && v!==null && v!=='';
+  const s = has ? (typeof v==='object' ? JSON.stringify(v) : String(v)) : '', t = String(rule.val==null ? '' : rule.val);
+  switch(rule.op){
+    case 'exists': return has;
+    case 'missing': return !has;
+    case 'eq': return has && s===t;
+    case 'ne': return !has || s!==t;
+    case 'contains': return has && s.toLowerCase().indexOf(t.toLowerCase())>=0;
+    case 'regex': { try{ return has && new RegExp(t).test(s); }catch(e){ return false; } }
+    case 'gt': return has && Number(s)>Number(t);
+    case 'lt': return has && Number(s)<Number(t);
+  }
+  return false;
+}
+
+/* ================= Utilidades ================= */
+let LG = 'pt';
+const LI = {pt:0,en:1,it:2,es:3};
+function t(k, v){ const a = I18N[k]; let s = a ? (a[LI[LG]] || a[0]) : k; if(v) s = s.replace(/\{(\w+)\}/g,(m,x)=>v[x]!==undefined ? String(v[x]) : m); return s; }
+const $ = (s, r)=>(r||document).querySelector(s);
+const $$ = (s, r)=>Array.from((r||document).querySelectorAll(s));
+const LS = 'mockapi.';
+const lsGet = k=>{ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } };
+const lsSet = (k,v)=>{ try{ if(v===null) localStorage.removeItem(LS+k); else localStorage.setItem(LS+k,v); }catch(e){} };
+const uid = ()=>Math.random().toString(36).slice(2,9);
+const PROP = {value:1, checked:1, disabled:1, hidden:1, selected:1, readOnly:1};
+function el(tag, attrs, kids){
+  const e = document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    const v = attrs[k];
+    if(v===undefined || v===null || v===false) continue;
+    if(k==='text') e.textContent = v;
+    else if(k==='cls') e.className = v;
+    else if(k.slice(0,2)==='on') e.addEventListener(k.slice(2), v);
+    else if(PROP[k]) e[k] = v;
+    else e.setAttribute(k, v===true ? '' : v);
+  }
+  (kids||[]).forEach(c=>{ if(c!==null && c!==undefined && c!==false) e.append(c); });
+  return e;
+}
+let toastT = 0;
+function toast(m){ const e = $('#toast'); e.textContent = m; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>e.classList.remove('show'),3500); }
+function download(name, text, type){
+  const u = URL.createObjectURL(new Blob([text], {type:type||'application/json'}));
+  const a = el('a',{href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+async function copyText(s){
+  try{ await navigator.clipboard.writeText(s); toast(t('copied')); }
+  catch(e){ const ta = el('textarea',{value:s}); document.body.append(ta); ta.select(); try{ document.execCommand('copy'); toast(t('copied')); }catch(x){ toast(t('copyFail')); } ta.remove(); }
+}
+/* confirmação em <dialog>, sem alert/confirm */
+function ask(msg, okLabel){
+  return new Promise(res=>{
+    const d = $('#askDlg'); $('#askMsg').textContent = msg; $('#askOk').textContent = okLabel || t('ok');
+    const done = v=>{ d.close(); $('#askOk').onclick = null; $('#askNo').onclick = null; res(v); };
+    $('#askOk').onclick = ()=>done(true); $('#askNo').onclick = ()=>done(false);
+    d.oncancel = ()=>res(false);
+    d.showModal(); $('#askNo').focus();
+  });
+}
+const sleep = ms=>new Promise(r=>setTimeout(r, ms));
+const clampInt = (x, lo, hi, d)=>{ const n = parseInt(x,10); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+const sv = (x, d)=>x===null || x===undefined ? (d===undefined ? '' : d) : String(x);
+const BAD_KEY = /^(__proto__|constructor|prototype)$/;
+
+/* ================= Modelo ================= */
+const METHODS = ['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'];
+const AUTHS = ['none','bearer','basic','apikey'];
+const BODIES = ['none','json','text','form'];
+const OPS = ['eq','ne','contains','exists','missing','regex','gt','lt'];
+const SRCS = ['query','header','body','path','method'];
+const STATUS_TXT = {200:'OK',201:'Created',202:'Accepted',204:'No Content',301:'Moved Permanently',302:'Found',304:'Not Modified',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',405:'Method Not Allowed',409:'Conflict',415:'Unsupported Media Type',422:'Unprocessable Entity',429:'Too Many Requests',500:'Internal Server Error',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout'};
+const kv = (k, v)=>({k:k, v:v===undefined ? '' : v, on:true});
+const arrOf = (a, f)=>Array.isArray(a) ? a.map(f).filter(Boolean) : [];
+const kvN = x=>x && typeof x==='object' ? {k:sv(x.k!==undefined ? x.k : x.key), v:sv(x.v!==undefined ? x.v : x.value), on:x.on!==false && x.disabled!==true && x.enabled!==false} : null;
+const normRule = x=>x && typeof x==='object' ? {on:x.on!==false, src:SRCS.includes(x.src) ? x.src : 'query', name:sv(x.name), op:OPS.includes(x.op) ? x.op : 'eq', val:sv(x.val), status:clampInt(x.status,100,599,400), body:sv(x.body)} : null;
+function normReq(o){
+  o = o && typeof o==='object' ? o : {};
+  const m = o.mock && typeof o.mock==='object' ? o.mock : {}, a = o.auth && typeof o.auth==='object' ? o.auth : {}, b = o.body && typeof o.body==='object' ? o.body : {};
+  const path = {}; if(o.path && typeof o.path==='object') Object.keys(o.path).forEach(k=>{ if(!BAD_KEY.test(k) && /^[\w.-]+$/.test(k)) path[k] = sv(o.path[k]); });
+  const meth = sv(o.method,'GET').toUpperCase();
+  return {
+    id:sv(o.id) || uid(), name:sv(o.name,'Request').slice(0,120), method:METHODS.includes(meth) ? meth : 'GET', url:sv(o.url), params:arrOf(o.params,kvN), path:path, headers:arrOf(o.headers,kvN),
+    auth:{type:AUTHS.includes(a.type) ? a.type : 'none', token:sv(a.token), user:sv(a.user), pass:sv(a.pass), keyName:sv(a.keyName,'X-API-Key'), keyVal:sv(a.keyVal), in:a.in==='query' ? 'query' : 'header'},
+    body:{mode:BODIES.includes(b.mode) ? b.mode : 'none', raw:sv(b.raw), form:arrOf(b.form,kvN)},
+    mock:{on:m.on!==false, status:clampInt(m.status,100,599,200), headers:arrOf(m.headers,kvN), body:sv(m.body), delayMin:clampInt(m.delayMin,0,60000,0), delayMax:clampInt(m.delayMax,0,60000,0), errRate:clampInt(m.errRate,0,100,0), errStatus:clampInt(m.errStatus,400,599,503), rules:arrOf(m.rules,normRule)}
+  };
+}
+const normCol = o=>({id:sv(o && o.id) || uid(), name:sv(o && o.name,'Collection').slice(0,120), open:!o || o.open!==false, requests:arrOf(o && o.requests, normReq)});
+const normEnv = o=>({id:sv(o && o.id) || uid(), name:sv(o && o.name,'Env').slice(0,120), vars:arrOf(o && o.vars, kvN)});
+function blankReq(name){
+  return normReq({name:name || t('newReq'), url:'{{baseUrl}}/', mock:{headers:[kv('Content-Type','application/json; charset=utf-8')], body:'{\n  "ok": true,\n  "id": "{{$guid}}"\n}'}});
+}
+/* coleção de exemplo, no idioma atual */
+function demoState(){
+  const J = kv('Content-Type','application/json; charset=utf-8');
+  const list = normReq({name:t('dList'), method:'GET', url:'{{baseUrl}}/users?limit=5', headers:[kv('Accept','application/json')],
+    mock:{headers:[J], body:JSON.stringify({
+      'data|?limit=5':[{id:'{{$index}}', name:'{{$firstName>fn}} {{$lastName>ln}}', email:'{{$email:@fn,@ln}}', cpf:'{{$cpf}}', status:'{{$pick:ativo*5,inativo,pendente}}', 'phone|omit:30':'{{$phone}}', city:'{{$city}}', createdAt:'{{$datetime:-90d,today}}'}],
+      page:'{{request.query.page:1|num}}', total:'{{$int:50,500}}'}, null, 2)}});
+  const one = normReq({name:t('dOne'), method:'GET', url:'{{baseUrl}}/users/:id', path:{id:'42'},
+    mock:{headers:[J], body:JSON.stringify({id:'{{request.params.id|num}}', name:'{{$name}}', email:'{{$email}}', company:'{{$company}}', jobTitle:'{{$jobTitle}}', address:'{{$address}}'}, null, 2),
+      rules:[{on:true, src:'path', name:'id', op:'eq', val:'0', status:404, body:JSON.stringify({error:t('dNotFound'), id:'{{request.params.id}}'}, null, 2)}]}});
+  const post = normReq({name:t('dCreate'), method:'POST', url:'{{baseUrl}}/users', headers:[kv('Content-Type','application/json')],
+    auth:{type:'bearer', token:'{{token}}'},
+    body:{mode:'json', raw:JSON.stringify({name:'{{$name>n}}', email:'{{$email}}', cpf:'{{$cpf}}', phone:'{{$phone}}', birthDate:'{{$date:1960-01-01,2005-12-31}}', active:'{{$bool:80}}'}, null, 2)},
+    mock:{status:201, headers:[J, kv('X-Request-Id','{{$guid}}')], body:JSON.stringify({id:'{{$guid}}', name:'{{request.body.name}}', email:'{{request.body.email}}', createdAt:'{{$now}}'}, null, 2),
+      rules:[{on:true, src:'body', name:'email', op:'missing', val:'', status:400, body:JSON.stringify({error:t('dNoEmail')}, null, 2)},
+             {on:true, src:'header', name:'Authorization', op:'missing', val:'', status:401, body:JSON.stringify({error:t('dNoAuth')}, null, 2)}]}});
+  const flaky = normReq({name:t('dFlaky'), method:'GET', url:'{{baseUrl}}/orders',
+    mock:{headers:[J], delayMin:100, delayMax:400, errRate:30, errStatus:503, body:JSON.stringify({'items|2-6':[{number:'{{$pattern:PED-#####}}', total:'{{$money:20,900}}', status:'{{$pick:novo,pago,enviado,entregue}}', date:'{{$date:-30d,today}}'}]}, null, 2)}});
+  const col = normCol({name:t('dCol'), requests:[list, one, post, flaky]});
+  const env = normEnv({name:'Local', vars:[kv('baseUrl','https://api.exemplo.test'), kv('token','demo-token-123')]});
+  return {cols:[col], envs:[env], env:env.id, mode:'mock', proxy:{url:'http://127.0.0.1:8788', target:''}, seed:'', cur:{c:col.id, r:list.id}};
+}
+let S = null;
+function loadState(){
+  let o = null; try{ o = JSON.parse(lsGet('state') || 'null'); }catch(e){}
+  if(!o || !Array.isArray(o.cols)) return demoState();
+  const st = {cols:arrOf(o.cols,normCol), envs:arrOf(o.envs,normEnv), env:sv(o.env), mode:o.mode==='real' || o.mode==='proxy' ? o.mode : 'mock', proxy:{url:sv(o.proxy && o.proxy.url, 'http://127.0.0.1:8788'), target:sv(o.proxy && o.proxy.target)}, seed:sv(o.seed), cur:{c:sv(o.cur && o.cur.c), r:sv(o.cur && o.cur.r)}};
+  if(!st.cols.length) st.cols.push(normCol({name:t('dCol'), requests:[blankReq()]}));
+  return st;
+}
+let saveT = 0;
+function save(){ clearTimeout(saveT); saveT = setTimeout(()=>lsSet('state', JSON.stringify(S)), 250); }
+window.addEventListener('pagehide', ()=>{ try{ lsSet('state', JSON.stringify(S)); }catch(e){} });
+function curCol(){ return S.cols.find(c=>c.id===S.cur.c) || S.cols[0]; }
+function curReq(){
+  const c = curCol(); let r = c && c.requests.find(x=>x.id===S.cur.r);
+  if(!r && c){ r = c.requests[0]; if(r) S.cur = {c:c.id, r:r.id}; }
+  return r || null;
+}
+function findReq(id){ for(const c of S.cols){ const r = c.requests.find(x=>x.id===id); if(r) return {c, r}; } return null; }
+function activeVars(){
+  const e = S.envs.find(x=>x.id===S.env), o = Object.create(null);
+  if(e) e.vars.forEach(v=>{ if(v.on && v.k && !BAD_KEY.test(v.k)) o[v.k] = v.v; });
+  return o;
+}
+
+/* ================= Montar e executar chamadas ================= */
+const pathNames = url=>{ const p = splitUrl(url).path, out = []; segs(p).forEach(s=>{ const m = /^:([\w.-]+)$/.exec(s); if(m && !BAD_KEY.test(m[1]) && out.indexOf(m[1])<0) out.push(m[1]); }); return out; };
+const stripEnvHost = p=>p.replace(/^\{\{[^{}]*\}\}/, '');
+function statusClass(n){ return n>=500 ? 'bad' : n>=400 ? 'warn' : n>=200 && n<400 ? 'ok' : ''; }
+/* resolve variáveis de ambiente e geradores da requisição */
+function buildRequest(R, seed){
+  const ctx = newCtx({seed:seed, vars:activeVars()});
+  const X = s=>expStr(String(s==null ? '' : s), ctx, true);
+  let url = X(R.url);
+  pathNames(R.url).forEach(n=>{ const v = R.path[n]; if(v!==undefined && v!=='') url = url.replace(new RegExp('/:'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=/|\\?|#|$)'), '/'+encodeURIComponent(X(v))); });
+  const qs = R.params.filter(p=>p.on && p.k).map(p=>encodeURIComponent(X(p.k))+'='+encodeURIComponent(X(p.v)));
+  const headers = [];
+  R.headers.forEach(h=>{ if(h.on && h.k) headers.push([X(h.k), X(h.v)]); });
+  const has = n=>headers.some(h=>h[0].toLowerCase()===n);
+  const a = R.auth;
+  if(a.type==='bearer' && !has('authorization')) headers.push(['Authorization','Bearer '+X(a.token)]);
+  else if(a.type==='basic' && !has('authorization')){ const b = new TextEncoder().encode(X(a.user)+':'+X(a.pass)); let s = ''; b.forEach(c=>s += String.fromCharCode(c)); headers.push(['Authorization','Basic '+btoa(s)]); }
+  else if(a.type==='apikey' && a.keyName){ if(a.in==='query') qs.push(encodeURIComponent(X(a.keyName))+'='+encodeURIComponent(X(a.keyVal))); else headers.push([X(a.keyName), X(a.keyVal)]); }
+  if(qs.length) url += (url.indexOf('?')<0 ? '?' : '&')+qs.join('&');
+  let body = '', pretty = '', ct = '';
+  if(R.body.mode==='json'){ const r = renderTemplate(R.body.raw, ctx); body = r.json ? JSON.stringify(r.value) : r.text; pretty = r.text; ct = 'application/json'; }
+  else if(R.body.mode==='text'){ body = pretty = X(R.body.raw); ct = 'text/plain'; }
+  else if(R.body.mode==='form'){ body = R.body.form.filter(p=>p.on && p.k).map(p=>encodeURIComponent(X(p.k))+'='+encodeURIComponent(X(p.v))).join('&'); pretty = body; ct = 'application/x-www-form-urlencoded'; }
+  if(ct && !has('content-type')) headers.push(['Content-Type', ct]);
+  const warn = [];
+  ctx.missing.forEach(m=>warn.push(t('wMissing',{v:m})));
+  ctx.unknown.forEach(m=>warn.push(t('wUnknown',{v:m})));
+  return {method:R.method, url, headers, body, pretty, seed:ctx.rng.seed, warn, name:R.name};
+}
+const headerObj = list=>{ const o = Object.create(null); list.forEach(h=>{ o[String(h[0]).toLowerCase()] = h[1]; }); return o; };
+/* servidor simulado: acha a rota (método + caminho), aplica falhas, regras e gera a resposta */
+async function callMock(rq){
+  const t0 = performance.now(), sp = splitUrl(rq.url), path = stripEnvHost(sp.path) || '/';
+  const hdr = headerObj(rq.headers);
+  let body = null;
+  if(rq.body){
+    if(/json/i.test(hdr['content-type']||'') || /^\s*[\[{]/.test(rq.body)){ try{ body = JSON.parse(rq.body); }catch(e){ body = rq.body; } }
+    else if(/x-www-form-urlencoded/i.test(hdr['content-type']||'')) body = parseQuery(rq.body);
+    else body = rq.body;
+  }
+  const req = {method:rq.method, path, url:rq.url, query:parseQuery(sp.query), headers:hdr, params:Object.create(null), body};
+  let best = null; const vars = activeVars(), order = S.cols.slice().sort((a,b)=>(b.id===S.cur.c)-(a.id===S.cur.c));
+  order.forEach(c=>c.requests.forEach(r=>{
+    if(!r.mock.on || r.method!==rq.method) return;
+    const pat = stripEnvHost(splitUrl(expStr(r.url, newCtx({vars}), true)).path) || '/', m = matchPath(pat, path);
+    if(m && (!best || m.score>best.m.score)) best = {r, m};
+  }));
+  const rseed = rq.seed+'|resp', ctx = newCtx({seed:rseed, vars, req});
+  let status = 404, hlist = [['Content-Type','application/json; charset=utf-8']], text = '', routed = '', delay = 0, why = '';
+  if(!best){
+    text = JSON.stringify({error:t('noRoute',{m:rq.method, p:path}), hint:t('noRouteHint')}, null, 2);
+  } else {
+    const E = best.r, m = E.mock; req.params = best.m.params; routed = E.name;
+    delay = m.delayMax>=m.delayMin ? ctx.rng.int(m.delayMin, m.delayMax) : m.delayMin;
+    let tplText = m.body, hs = m.headers;
+    status = m.status;
+    if(m.errRate>0 && ctx.rng.bool(m.errRate)){ status = m.errStatus; tplText = JSON.stringify({error:t('simFail'), status:m.errStatus}); why = t('whyFail'); }
+    else { const rule = m.rules.find(x=>x.on && ruleHits(x, req)); if(rule){ status = rule.status; tplText = rule.body; why = t('whyRule',{n:m.rules.indexOf(rule)+1}); } }
+    hlist = []; hs.forEach(h=>{ if(h.on && h.k) hlist.push([expStr(h.k, ctx, true), expStr(h.v, ctx, true)]); });
+    const r = renderTemplate(tplText, ctx); text = r.text;
+    if(r.json && !hlist.some(h=>h[0].toLowerCase()==='content-type')) hlist.unshift(['Content-Type','application/json; charset=utf-8']);
+    ctx.missing.forEach(x=>rq.warn.push(t('wMissing',{v:x}))); ctx.unknown.forEach(x=>rq.warn.push(t('wUnknown',{v:x})));
+  }
+  if(delay>0) await sleep(delay);
+  return {status, statusText:STATUS_TXT[status] || '', headers:hlist, text, ms:Math.round(performance.now()-t0), size:new TextEncoder().encode(text).length, mock:true, via:'mock', routed, why};
+}
+/* envia de verdade (fetch). Direto, ou pelo proxy local quando "via" é 'proxy' */
+async function fetchCall(rq, url, via){
+  const t0 = performance.now(), ac = new AbortController(), secs = via==='proxy' ? 65 : 30, to = setTimeout(()=>ac.abort(), secs*1000);
+  const hd = new Headers(); rq.headers.forEach(h=>{ try{ hd.append(h[0], h[1]); }catch(e){} });
+  try{
+    const res = await fetch(url, {method:rq.method, headers:hd, body:(rq.method==='GET' || rq.method==='HEAD' || !rq.body) ? undefined : rq.body, signal:ac.signal, cache:'no-store'});
+    const text = rq.method==='HEAD' ? '' : await res.text(), hl = []; res.headers.forEach((v,k)=>hl.push([k,v]));
+    return {status:res.status, statusText:res.statusText || STATUS_TXT[res.status] || '', headers:hl, text, ms:Math.round(performance.now()-t0), size:new TextEncoder().encode(text).length, mock:false, via:via, routed:'', why:''};
+  } catch(e){
+    throw new Error(e && e.name==='AbortError' ? t('eTimeout',{s:secs}) : t(via==='proxy' ? 'eNetProxy' : 'eNet', {u:via==='proxy' ? proxyBase() : ''}));
+  } finally { clearTimeout(to); }
+}
+async function callReal(rq){
+  if(!/^https?:\/\//i.test(rq.url)) throw new Error(t('eUrl'));
+  return fetchCall(rq, rq.url, 'real');
+}
+/* proxy local: o app troca o endereço de destino pelo do proxy e o proxy repassa ao destino configurado nele */
+const trimSlash = s=>String(s||'').trim().replace(/\/+$/,'');
+function proxyBase(){ const b = trimSlash(S.proxy.url); return /^https?:\/\/[^/]+/i.test(b) ? b : ''; }
+function proxyTarget(){ const c = newCtx({vars:activeVars()}); return trimSlash(expStr(S.proxy.target || '', c, true)); }
+function proxyRest(url){
+  const tgt = proxyTarget();
+  if(/^\//.test(url)) return url;
+  let u; try{ u = new URL(url); }catch(e){ throw new Error(t('eUrl')); }
+  if(u.protocol!=='http:' && u.protocol!=='https:') throw new Error(t('eUrl'));
+  if(tgt){
+    if(url.toLowerCase().indexOf(tgt.toLowerCase())===0){ const r = url.slice(tgt.length); return r ? (/^[/?]/.test(r) ? (r[0]==='?' ? '/'+r : r) : '/'+r) : '/'; }
+    let o = null; try{ o = new URL(tgt).origin; }catch(e){}
+    if(o && o.toLowerCase()!==u.origin.toLowerCase()) throw new Error(t('eProxyHost',{h:u.origin, t:o}));
+  }
+  return u.pathname+u.search;
+}
+async function callProxy(rq){
+  const base = proxyBase(); if(!base) throw new Error(t('eProxyNeed'));
+  return fetchCall(rq, base+proxyRest(rq.url), 'proxy');
+}
+const doCall = (rq, mode)=>mode==='real' ? callReal(rq) : mode==='proxy' ? callProxy(rq) : callMock(rq);
+function prettyBody(res){
+  const ct = (res.headers.find(h=>h[0].toLowerCase()==='content-type') || ['',''])[1];
+  if(/json/i.test(ct) || /^\s*[\[{]/.test(res.text)){ try{ return JSON.stringify(JSON.parse(res.text), null, 2); }catch(e){} }
+  return res.text;
+}
+
+/* ================= Postman: importar e exportar ================= */
+const PM_SCHEMA = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json';
+function pmBodyOf(b){
+  if(b.mode==='json') return {mode:'raw', raw:b.raw, options:{raw:{language:'json'}}};
+  if(b.mode==='text') return {mode:'raw', raw:b.raw, options:{raw:{language:'text'}}};
+  if(b.mode==='form') return {mode:'urlencoded', urlencoded:b.form.map(p=>({key:p.k, value:p.v, disabled:!p.on||undefined}))};
+  return undefined;
+}
+function pmAuthOf(a){
+  if(a.type==='bearer') return {type:'bearer', bearer:[{key:'token', value:a.token, type:'string'}]};
+  if(a.type==='basic') return {type:'basic', basic:[{key:'username', value:a.user, type:'string'},{key:'password', value:a.pass, type:'string'}]};
+  if(a.type==='apikey') return {type:'apikey', apikey:[{key:'key', value:a.keyName, type:'string'},{key:'value', value:a.keyVal, type:'string'},{key:'in', value:a.in==='query' ? 'query' : 'header', type:'string'}]};
+  return undefined;
+}
+function exportCollection(col){
+  return {info:{_postman_id:col.id, name:col.name, schema:PM_SCHEMA}, item:col.requests.map(r=>{
+    let raw = r.url; const q = r.params.filter(p=>p.k).map(p=>encodeURIComponent(p.k)+'='+encodeURIComponent(p.v));
+    if(q.length) raw += (raw.indexOf('?')<0 ? '?' : '&')+q.join('&');
+    const req = {method:r.method, header:r.headers.map(h=>({key:h.k, value:h.v, disabled:!h.on||undefined})), url:{raw:raw, query:r.params.map(p=>({key:p.k, value:p.v, disabled:!p.on||undefined})), variable:Object.keys(r.path).map(k=>({key:k, value:r.path[k]}))}, body:pmBodyOf(r.body), auth:pmAuthOf(r.auth)};
+    const ex = {name:t('exDefault'), originalRequest:req, status:STATUS_TXT[r.mock.status] || '', code:r.mock.status, _postman_previewlanguage:'json', header:r.mock.headers.filter(h=>h.on).map(h=>({key:h.k, value:h.v})), body:r.mock.body};
+    return {name:r.name, request:req, response:[ex], 'x-mockapi':{path:r.path, mock:r.mock, auth:r.auth, body:r.body, params:r.params, headers:r.headers, url:r.url, method:r.method}};
+  }), variable:[]};
+}
+const pmKV = (a, key, val)=>{ const x = Array.isArray(a) ? a.find(z=>z && z.key===key) : null; return x ? sv(x.value) : ''; };
+function pmRequest(it, prefix){
+  const rq = it.request && typeof it.request==='object' ? it.request : {};
+  const url = rq.url, raw = typeof url==='string' ? url : sv(url && url.raw);
+  const o = {name:(prefix ? prefix+' / ' : '')+sv(it.name,'Request'), method:sv(rq.method,'GET').toUpperCase(), url:raw,
+    headers:arrOf(rq.header, kvN), params:[], path:{}, body:{mode:'none', raw:'', form:[]}, auth:{type:'none'}};
+  if(url && typeof url==='object' && Array.isArray(url.variable)) url.variable.forEach(v=>{ if(v && v.key && !BAD_KEY.test(v.key)) o.path[v.key] = sv(v.value); });
+  const b = rq.body;
+  if(b && typeof b==='object'){
+    if(b.mode==='raw'){ const lang = b.options && b.options.raw && b.options.raw.language; o.body = {mode:(lang==='json' || /^\s*[\[{]/.test(sv(b.raw))) ? 'json' : 'text', raw:sv(b.raw), form:[]}; }
+    else if(b.mode==='urlencoded' || b.mode==='formdata') o.body = {mode:'form', raw:'', form:arrOf(b[b.mode], kvN)};
+  }
+  const a = rq.auth;
+  if(a && typeof a==='object'){
+    if(a.type==='bearer') o.auth = {type:'bearer', token:pmKV(a.bearer,'token')};
+    else if(a.type==='basic') o.auth = {type:'basic', user:pmKV(a.basic,'username'), pass:pmKV(a.basic,'password')};
+    else if(a.type==='apikey') o.auth = {type:'apikey', keyName:pmKV(a.apikey,'key'), keyVal:pmKV(a.apikey,'value'), in:pmKV(a.apikey,'in')==='query' ? 'query' : 'header'};
+  }
+  const own = it['x-mockapi'];
+  if(own && typeof own==='object'){ ['path','mock','auth','body','params','headers'].forEach(k=>{ if(own[k]!==undefined) o[k] = own[k]; }); }
+  else {
+    const ex = Array.isArray(it.response) ? it.response.find(x=>x && typeof x==='object') : null;
+    o.mock = {status:ex ? clampInt(ex.code,100,599,200) : 200, headers:ex ? arrOf(ex.header, kvN) : [], body:ex ? sv(ex.body) : '{\n  "ok": true\n}'};
+  }
+  return normReq(o);
+}
+function pmItems(items, prefix, out){
+  (Array.isArray(items) ? items : []).forEach(it=>{
+    if(!it || typeof it!=='object') return;
+    if(Array.isArray(it.item)) pmItems(it.item, (prefix ? prefix+' / ' : '')+sv(it.name), out);
+    else out.push(pmRequest(it, prefix));
+  });
+  return out;
+}
+/* devolve {cols, envs} do arquivo importado, ou null se não for reconhecido */
+function importJson(o){
+  if(!o || typeof o!=='object') return null;
+  if(o.app==='mockapi' && Array.isArray(o.cols)) return {cols:arrOf(o.cols, c=>{ const n = normCol(c); n.id = uid(); n.requests.forEach(r=>{ r.id = uid(); }); return n; }), envs:arrOf(o.envs, e=>{ const n = normEnv(e); n.id = uid(); return n; })};
+  if(o.info && Array.isArray(o.item)){
+    const col = normCol({name:sv(o.info.name,'Collection'), requests:pmItems(o.item,'',[])}); col.id = uid();
+    const envs = []; const vs = arrOf(o.variable, kvN).filter(v=>v.k);
+    if(vs.length) envs.push(normEnv({name:col.name+' (variables)', vars:vs}));
+    return {cols:[col], envs};
+  }
+  if(Array.isArray(o.values) && o.name!==undefined) return {cols:[], envs:[normEnv({name:o.name, vars:arrOf(o.values, kvN)})]};
+  return null;
+}
+
+const PROXY_PY = String.raw`#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# __DOC1__
+# __DOC2__
+# __DOC3__
+# __DOC4__
+import sys, ssl, json, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+M = __MSG__
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+INSEGURO = '--insecure' in sys.argv[1:] or '--inseguro' in sys.argv[1:]
+ALVO = (ARGS[0] if ARGS else __ALVO__).rstrip('/')
+PORTA = int(ARGS[1]) if len(ARGS) > 1 else __PORTA__
+P = urlsplit(ALVO)
+if not ALVO or P.scheme not in ('http', 'https') or not P.hostname:
+    sys.exit(M['usage'])
+try:
+    sys.stdout.reconfigure(errors='replace')
+    sys.stderr.reconfigure(errors='replace')
+except Exception:
+    pass
+CTX = None
+if INSEGURO and P.scheme == 'https':
+    CTX = ssl.create_default_context()
+    CTX.check_hostname = False
+    CTX.verify_mode = ssl.CERT_NONE
+MAX_CORPO = 32 * 1024 * 1024
+NAO_IDA = {'host', 'origin', 'referer', 'connection', 'content-length', 'accept-encoding', 'keep-alive',
+           'proxy-connection', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'expect'}
+NAO_VOLTA = {'connection', 'keep-alive', 'transfer-encoding', 'content-length', 'content-encoding', 'upgrade',
+             'te', 'trailer', 'proxy-authenticate'}
+
+def origem_ok(o):
+    if o is None or o == 'null':          # app aberto como arquivo local
+        return True
+    u = urlsplit(o)
+    return o == 'https://giovanipm.github.io' or (u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost'))
+
+def host_ok(h):                            # evita DNS rebinding: so aceita 127.0.0.1 ou localhost
+    return (h or '').split(':')[0].lower() in ('127.0.0.1', 'localhost')
+
+class Repasse(BaseHTTPRequestHandler):
+    def _cors(self):
+        o = self.headers.get('Origin')
+        self.send_header('Access-Control-Allow-Origin', o if o else '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', self.headers.get('Access-Control-Request-Headers') or '*')
+        self.send_header('Access-Control-Expose-Headers', '*')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Max-Age', '600')
+        self.send_header('Vary', 'Origin')
+
+    def _texto(self, codigo, texto, tipo='text/plain; charset=utf-8'):
+        corpo = texto.encode('utf-8')
+        self.send_response(codigo)
+        self._cors()
+        self.send_header('Content-Type', tipo)
+        self.send_header('Content-Length', str(len(corpo)))
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(corpo)
+
+    def _repassar(self):
+        if not host_ok(self.headers.get('Host')):
+            return self._texto(403, M['bad_host'])
+        if not origem_ok(self.headers.get('Origin')):
+            return self._texto(403, M['bad_origin'])
+        if self.command == 'OPTIONS':
+            self.send_response(204)
+            self._cors()
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if self.path == '/__mockproxy':
+            return self._texto(200, json.dumps({'mockproxy': 1, 'target': ALVO, 'insecure': bool(CTX)}), 'application/json')
+        if not self.path.startswith('/'):
+            return self._texto(400, M['bad_path'])
+        n = int(self.headers.get('Content-Length') or 0)
+        if n > MAX_CORPO:
+            return self._texto(413, M['too_big'])
+        corpo = self.rfile.read(n) if n else None
+        if corpo is None and self.command in ('POST', 'PUT', 'PATCH'):
+            corpo = b''
+        cab = {k: v for k, v in self.headers.items() if k.lower() not in NAO_IDA}
+        cab['Accept-Encoding'] = 'identity'
+        req = urllib.request.Request(ALVO + self.path, data=corpo, headers=cab, method=self.command)
+        try:
+            with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
+                codigo, dados, hs = r.status, r.read(), list(r.headers.items())
+        except urllib.error.HTTPError as e:
+            codigo, dados, hs = e.code, e.read(), list(e.headers.items())
+        except Exception as e:
+            return self._texto(502, M['upstream_fail'] % e)
+        self.send_response(codigo)
+        for k, v in hs:
+            kl = k.lower()
+            if kl not in NAO_VOLTA and not kl.startswith('access-control-'):
+                self.send_header(k, v)
+        self._cors()
+        self.send_header('Content-Length', str(len(dados)))
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(dados)
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _repassar
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write('%s %s\n' % (self.command, self.path))
+        sys.stderr.flush()
+
+if __name__ == '__main__':
+    srv = ThreadingHTTPServer(('127.0.0.1', PORTA), Repasse)
+    print(M['banner'] % (PORTA, ALVO), flush=True)
+    if CTX:
+        print(M['insecure'], flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+`;
+
+/* ================= Interface: componentes ================= */
+const GROUPS = ['ids','nums','time','people','places','text','misc'];
+const sampleCtx = ()=>newCtx({seed:S.seed || newSeed(), vars:activeVars(), req:{method:'GET', path:'/', url:'/', query:Object.create(null), headers:Object.create(null), params:Object.create(null), body:null}});
+function ibtn(txt, label, fn, extra){ return el('button',{type:'button', cls:'btn ico'+(extra ? ' '+extra : ''), 'aria-label':label, title:label, text:txt, onclick:fn}); }
+
+/* editor de pares chave/valor (parâmetros, cabeçalhos, formulário, variáveis) */
+function kvEditor(list, o){
+  o = o || {};
+  const box = el('div',{cls:'kv'});
+  const change = ()=>{ save(); if(o.onChange) o.onChange(); };
+  const draw = focusLast=>{
+    box.textContent = '';
+    list.forEach((p,i)=>{
+      const on = el('input',{type:'checkbox', checked:p.on, 'aria-label':t('enabled'), onchange:()=>{ p.on = on.checked; change(); }});
+      const k = el('input',{type:'text', cls:'kvk', value:p.k, placeholder:o.keyPh || t('key'), 'aria-label':t('key'), spellcheck:'false', autocomplete:'off', oninput:()=>{ p.k = k.value; change(); }});
+      const v = el('input',{type:'text', cls:'kvv', value:p.v, placeholder:o.valPh || t('value'), 'aria-label':t('value'), spellcheck:'false', autocomplete:'off', oninput:()=>{ p.v = v.value; change(); }});
+      box.append(el('div',{cls:'kvrow'},[on, k, v, ibtn('✕', t('remove'), ()=>{ list.splice(i,1); draw(); change(); })]));
+    });
+    box.append(el('button',{type:'button', cls:'btn', text:'+ '+t('add'), onclick:()=>{ list.push(kv('','')); draw(true); change(); }}));
+    if(focusLast){ const ks = $$('.kvk', box); if(ks.length) ks[ks.length-1].focus(); }
+  };
+  draw();
+  return box;
+}
+/* seletor "+ gerador": insere {{$…}} no cursor. Mouse insere ao escolher; no teclado, Enter insere */
+function genSelect(ta, done){
+  const s = el('select',{cls:'in gsel', 'aria-label':t('insGen'), title:t('insGenH')});
+  s.append(el('option',{value:'', text:t('insGen')}));
+  GROUPS.forEach(g=>{
+    const og = el('optgroup',{label:t('g_'+g)});
+    Object.keys(GEN).filter(k=>GEN[k].g===g).forEach(k=>og.append(el('option',{value:GEN[k].def, text:GEN[k].sig})));
+    s.append(og);
+  });
+  const doIns = ()=>{
+    if(!s.value) return;
+    const tok = '{{'+s.value+'}}', a = ta.selectionStart==null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd==null ? a : ta.selectionEnd;
+    ta.value = ta.value.slice(0,a)+tok+ta.value.slice(b); s.value = ''; s._kb = false;
+    ta.focus(); ta.setSelectionRange(a+tok.length, a+tok.length); ta.dispatchEvent(new Event('input',{bubbles:true})); if(done) done();
+  };
+  s.onkeydown = e=>{ if(e.key==='Enter'){ if(s.value){ e.preventDefault(); doIns(); } return; } if(e.key!=='Tab' && e.key!=='Escape' && e.key!=='Shift') s._kb = true; };
+  s.onchange = ()=>{ if(!s._kb) doIns(); };
+  s.onblur = ()=>{ s._kb = false; s.value = ''; };
+  return s;
+}
+/* editor de modelo (JSON com marcadores): textarea, inserir gerador, conferência e prévia */
+function tplEditor(o){
+  const ta = el('textarea',{cls:'code', rows:o.rows || 10, spellcheck:'false', value:o.value, 'aria-label':o.label});
+  const warn = el('p',{cls:'msg', 'aria-live':'polite'});
+  const pre = el('pre',{cls:'out', hidden:true, tabindex:'0', 'aria-label':t('preview')});
+  const check = ()=>{
+    const c = checkTemplate(ta.value), parts = [];
+    if(c.jsonError) parts.push(t('wJson',{e:c.jsonError}));
+    c.unknown.forEach(u=>parts.push(t('wUnknown',{v:u})));
+    warn.textContent = parts.join(' · '); warn.className = 'msg'+(parts.length ? ' bad' : '');
+    if(!pre.hidden) show();
+  };
+  const show = ()=>{ pre.hidden = false; pre.textContent = renderTemplate(ta.value, sampleCtx()).text; };
+  ta.addEventListener('input', ()=>{ o.onInput(ta.value); check(); save(); });
+  const bar = el('div',{cls:'tplbar'},[
+    genSelect(ta),
+    el('button',{type:'button', cls:'btn', text:t('preview'), onclick:show}),
+    el('button',{type:'button', cls:'btn', text:t('openGen'), onclick:()=>openGen(ta.value)})
+  ]);
+  const box = el('div',{cls:'tpl'},[bar, ta, warn, pre]);
+  check();
+  return box;
+}
+const field = (label, ctl, cls)=>el('label',{cls:'f'+(cls ? ' '+cls : '')},[el('span',{text:label}), ctl]);
+function numInput(get, set, lo, hi, label){
+  const i = el('input',{type:'number', cls:'in', min:lo, max:hi, value:get(), 'aria-label':label, oninput:()=>{ set(clampInt(i.value, lo, hi, lo)); save(); }});
+  return i;
+}
+function selectOf(values, labelOf, cur, onChange){
+  const s = el('select',{cls:'in', onchange:()=>onChange(s.value)});
+  values.forEach(v=>s.append(el('option',{value:v, text:labelOf(v), selected:v===cur})));
+  s.value = cur; return s;
+}
+
+/* ================= Painéis do pedido ================= */
+let TAB = 'params';
+const TABS = ['params','headers','auth','body','mock','rules'];
+function renderTabs(){
+  const box = $('#rtabs'); box.textContent = '';
+  const R = curReq();
+  TABS.forEach(k=>{
+    let n = '';
+    if(R){
+      if(k==='params') n = R.params.filter(p=>p.on && p.k).length + pathNames(R.url).length;
+      else if(k==='headers') n = R.headers.filter(p=>p.on && p.k).length;
+      else if(k==='rules') n = R.mock.rules.length;
+      else if(k==='auth') n = R.auth.type!=='none' ? '•' : '';
+      else if(k==='body') n = R.body.mode!=='none' ? '•' : '';
+    }
+    const b = el('button',{type:'button', role:'tab', id:'tab-'+k, 'aria-controls':'panel', 'aria-selected':String(k===TAB), tabindex:k===TAB ? '0' : '-1', text:t('t_'+k)+(n ? ' ('+n+')' : ''),
+      onclick:()=>{ TAB = k; renderTabs(); renderPanel(); $('#tab-'+k).focus(); },
+      onkeydown:e=>{
+        const i = TABS.indexOf(k); let j = null;
+        if(e.key==='ArrowRight') j = (i+1)%TABS.length; else if(e.key==='ArrowLeft') j = (i+TABS.length-1)%TABS.length; else if(e.key==='Home') j = 0; else if(e.key==='End') j = TABS.length-1;
+        if(j!==null){ e.preventDefault(); TAB = TABS[j]; renderTabs(); renderPanel(); $('#tab-'+TAB).focus(); }
+      }});
+    box.append(b);
+  });
+  $('#panel').setAttribute('aria-labelledby', 'tab-'+TAB);
+}
+function renderPanel(){
+  const R = curReq(), p = $('#panel'); p.textContent = '';
+  if(!R) return;
+  const f = {params:pParams, headers:pHeaders, auth:pAuth, body:pBody, mock:pMock, rules:pRules}[TAB];
+  p.append(f(R));
+}
+function pParams(R){
+  const wrap = el('div');
+  wrap.append(el('h3',{text:t('qParams')}), kvEditor(R.params,{onChange:renderTabs}));
+  const names = pathNames(R.url);
+  wrap.append(el('h3',{text:t('pathVars')}));
+  if(!names.length) wrap.append(el('p',{cls:'note', text:t('pathHint')}));
+  names.forEach(n=>{
+    const i = el('input',{type:'text', cls:'in', value:R.path[n] || '', 'aria-label':':'+n, spellcheck:'false', placeholder:t('value'), oninput:()=>{ R.path[n] = i.value; save(); }});
+    wrap.append(el('div',{cls:'kvrow pv'},[el('code',{text:':'+n}), i]));
+  });
+  return wrap;
+}
+function pHeaders(R){ return el('div',{},[kvEditor(R.headers,{onChange:renderTabs}), el('p',{cls:'note', text:t('hdrHint')})]); }
+function pAuth(R){
+  const a = R.auth, wrap = el('div'), fields = el('div',{cls:'grid2'});
+  const inp = (k, label, type)=>field(label, el('input',{type:type || 'text', cls:'in', value:a[k], spellcheck:'false', autocomplete:'off', oninput:e=>{ a[k] = e.target.value; save(); }}));
+  const draw = ()=>{
+    fields.textContent = '';
+    if(a.type==='bearer') fields.append(inp('token', t('token')));
+    else if(a.type==='basic') fields.append(inp('user', t('user')), inp('pass', t('pass'), 'password'));
+    else if(a.type==='apikey') fields.append(inp('keyName', t('keyName')), inp('keyVal', t('keyVal')), field(t('addTo'), selectOf(['header','query'], v=>t('in_'+v), a.in, v=>{ a.in = v; save(); })));
+  };
+  wrap.append(field(t('authType'), selectOf(AUTHS, v=>t('au_'+v), a.type, v=>{ a.type = v; save(); draw(); renderTabs(); })), fields, el('p',{cls:'note', text:t('authHint')}));
+  draw(); return wrap;
+}
+function pBody(R){
+  const b = R.body, wrap = el('div'), area = el('div');
+  const draw = ()=>{
+    area.textContent = '';
+    if(b.mode==='json' || b.mode==='text') area.append(tplEditor({value:b.raw, rows:12, label:t('t_body'), onInput:v=>{ b.raw = v; }}), el('p',{cls:'note', text:t('tplHint')}));
+    else if(b.mode==='form') area.append(kvEditor(b.form), el('p',{cls:'note', text:t('tplHint')}));
+    else area.append(el('p',{cls:'note', text:t('noBody')}));
+  };
+  wrap.append(field(t('bodyType'), selectOf(BODIES, v=>t('bo_'+v), b.mode, v=>{ b.mode = v; save(); draw(); renderTabs(); })), area);
+  draw(); return wrap;
+}
+function pMock(R){
+  const m = R.mock, wrap = el('div');
+  wrap.append(el('p',{cls:'note', text:t('mockHint')}));
+  const on = el('input',{type:'checkbox', checked:m.on, onchange:()=>{ m.on = on.checked; save(); }});
+  wrap.append(el('label',{cls:'chk'},[on, el('span',{text:t('mockOn')})]));
+  const g = el('div',{cls:'grid4'},[
+    field(t('status'), numInput(()=>m.status, v=>{ m.status = v; }, 100, 599, t('status'))),
+    field(t('delayMin'), numInput(()=>m.delayMin, v=>{ m.delayMin = v; }, 0, 60000, t('delayMin'))),
+    field(t('delayMax'), numInput(()=>m.delayMax, v=>{ m.delayMax = v; }, 0, 60000, t('delayMax'))),
+    field(t('errRate'), numInput(()=>m.errRate, v=>{ m.errRate = v; }, 0, 100, t('errRate'))),
+    field(t('errStatus'), numInput(()=>m.errStatus, v=>{ m.errStatus = v; }, 400, 599, t('errStatus')))
+  ]);
+  wrap.append(g, el('h3',{text:t('respHeaders')}), kvEditor(m.headers), el('h3',{text:t('respBody')}), tplEditor({value:m.body, rows:14, label:t('respBody'), onInput:v=>{ m.body = v; }}));
+  return wrap;
+}
+function pRules(R){
+  const m = R.mock, wrap = el('div'), list = el('div',{cls:'rules'});
+  const draw = ()=>{
+    list.textContent = '';
+    m.rules.forEach((r,i)=>{
+      const on = el('input',{type:'checkbox', checked:r.on, 'aria-label':t('enabled'), onchange:()=>{ r.on = on.checked; save(); }});
+      const nameIn = el('input',{type:'text', cls:'in', value:r.name, spellcheck:'false', 'aria-label':t('rName'), placeholder:t('rName'), oninput:e=>{ r.name = e.target.value; save(); }});
+      const valIn = el('input',{type:'text', cls:'in', value:r.val, spellcheck:'false', 'aria-label':t('rVal'), placeholder:t('rVal'), oninput:e=>{ r.val = e.target.value; save(); }});
+      const sync = ()=>{ nameIn.hidden = r.src==='method'; valIn.hidden = r.op==='exists' || r.op==='missing'; };
+      const head = el('div',{cls:'rulehead'},[
+        on, el('b',{text:t('rIf')+' '+(i+1)}),
+        selectOf(SRCS, v=>t('rs_'+v), r.src, v=>{ r.src = v; sync(); save(); }), nameIn,
+        selectOf(OPS, v=>t('op_'+v), r.op, v=>{ r.op = v; sync(); save(); }), valIn,
+        ibtn('↑', t('moveUp'), ()=>{ if(i>0){ m.rules.splice(i-1,0,m.rules.splice(i,1)[0]); save(); draw(); renderTabs(); } }),
+        ibtn('↓', t('moveDown'), ()=>{ if(i<m.rules.length-1){ m.rules.splice(i+1,0,m.rules.splice(i,1)[0]); save(); draw(); renderTabs(); } }),
+        ibtn('✕', t('remove'), ()=>{ m.rules.splice(i,1); save(); draw(); renderTabs(); })
+      ]);
+      sync();
+      list.append(el('div',{cls:'rule'},[head, el('div',{cls:'rulebody'},[field(t('rThen'), numInput(()=>r.status, v=>{ r.status = v; }, 100, 599, t('status')), 'st'), el('div',{cls:'grow'},[el('span',{cls:'lbl', text:t('respBody')}), tplEditor({value:r.body, rows:6, label:t('respBody'), onInput:v=>{ r.body = v; }})])])]));
+    });
+    if(!m.rules.length) list.append(el('p',{cls:'note', text:t('noRules')}));
+  };
+  draw();
+  wrap.append(el('p',{cls:'note', text:t('rulesHint')}), list, el('button',{type:'button', cls:'btn', text:'+ '+t('addRule'), onclick:()=>{ m.rules.push(normRule({status:400, body:'{\n  "error": "..."\n}'})); save(); draw(); renderTabs(); }}));
+  return wrap;
+}
+
+/* ================= Barra lateral ================= */
+function selectReq(cid, rid){ S.cur = {c:cid, r:rid}; save(); renderTree(); renderReq(); clearResponse(); }
+function renderTree(){
+  const box = $('#tree'); box.textContent = '';
+  S.cols.forEach(c=>{
+    const head = el('div',{cls:'colh'},[
+      el('button',{type:'button', cls:'tg', 'aria-expanded':String(c.open), 'aria-label':t('toggleCol'), text:c.open ? '▾' : '▸', onclick:()=>{ c.open = !c.open; save(); renderTree(); }}),
+      el('input',{type:'text', cls:'cname', value:c.name, 'aria-label':t('colName'), oninput:e=>{ c.name = e.target.value; save(); }}),
+      ibtn('＋', t('addReq'), ()=>{ const r = blankReq(); c.requests.push(r); c.open = true; selectReq(c.id, r.id); }),
+      ibtn('⬇', t('exportCol'), ()=>download(slug(c.name || 'collection')+'.postman_collection.json', JSON.stringify(exportCollection(c), null, 2))),
+      ibtn('🗑', t('delCol'), async ()=>{
+        if(!(await ask(t('delColQ',{n:c.name}), t('del')))) return;
+        S.cols = S.cols.filter(x=>x!==c); if(!S.cols.length) S.cols.push(normCol({name:t('dCol'), requests:[]}));
+        if(!S.cols.some(x=>x.id===S.cur.c)) S.cur = {c:S.cols[0].id, r:''};
+        save(); renderTree(); renderReq(); clearResponse();
+      })
+    ]);
+    box.append(head);
+    if(c.open){
+      const ul = el('ul',{cls:'reqs'});
+      c.requests.forEach(r=>{
+        const act = c.id===S.cur.c && r.id===S.cur.r;
+        ul.append(el('li',{},[el('button',{type:'button', cls:'rq'+(act ? ' on' : ''), 'aria-current':act ? 'true' : null, onclick:()=>selectReq(c.id, r.id)},[el('span',{cls:'mth m-'+r.method, text:r.method}), el('span',{cls:'rn', text:r.name || '—'})])]));
+      });
+      if(!c.requests.length) ul.append(el('li',{cls:'note', text:t('noReqs')}));
+      box.append(ul);
+    }
+  });
+}
+
+/* ================= Pedido atual ================= */
+function renderReq(){
+  const R = curReq();
+  $('#reqBody').hidden = !R; $('#empty').hidden = !!R;
+  if(!R){ $('#resCard').hidden = true; return; }
+  $('#resCard').hidden = false;
+  $('#rName').value = R.name; $('#rMethod').value = R.method; $('#rUrl').value = R.url;
+  $('#seed').value = S.seed; renderMode();
+  renderTabs(); renderPanel(); renderWarn();
+}
+function renderWarn(){
+  const R = curReq(); if(!R) return;
+  const c = newCtx({vars:activeVars()}); expStr(R.url, c, true);
+  const w = []; c.missing.forEach(m=>w.push(t('wMissing',{v:m})));
+  const e = $('#urlWarn'); e.textContent = w.join(' · '); e.hidden = !w.length;
+}
+
+/* ================= Resposta ================= */
+let RES = null, RTAB = 'body';
+function clearResponse(){ RES = null; renderResponse(); }
+function renderResponse(){
+  const box = $('#resOut'), meta = $('#resMeta'); box.textContent = ''; meta.textContent = '';
+  $$('#resTabs button').forEach(b=>{ b.setAttribute('aria-selected', String(b.dataset.k===RTAB)); b.tabIndex = b.dataset.k===RTAB ? 0 : -1; });
+  if(!RES){ box.append(el('p',{cls:'note', text:t('noRes')})); $('#bCopyRes').disabled = true; $('#bSaveRes').disabled = true; return; }
+  const {res, rq, err} = RES;
+  $('#bCopyRes').disabled = !res; $('#bSaveRes').disabled = !res;
+  if(err){ meta.append(el('span',{cls:'st bad', text:t('failed')}), ' ', err); }
+  else {
+    meta.append(el('span',{cls:'st '+statusClass(res.status), text:res.status+' '+res.statusText}), el('span',{text:res.ms+' ms'}), el('span',{text:fmtSize(res.size)}),
+      el('span',{text:t(res.via==='proxy' ? 'viaProxy' : res.mock ? 'viaMock' : 'viaReal')+(res.routed ? ' → '+res.routed : '')}), el('span',{text:t('seedUsed')+': '+rq.seed}));
+    if(res.why) meta.append(el('span',{cls:'st warn', text:res.why}));
+  }
+  if(RTAB==='body') box.append(el('pre',{cls:'out', tabindex:'0', text:res ? prettyBody(res) : ''}));
+  else if(RTAB==='headers'){
+    if(res) { const tb = el('table',{},[el('thead',{},[el('tr',{},[el('th',{text:t('key')}), el('th',{text:t('value')})])]), el('tbody',{}, res.headers.map(h=>el('tr',{},[el('td',{text:h[0]}), el('td',{text:h[1]})])))]); box.append(el('div',{cls:'tw'},[tb])); }
+  } else {
+    box.append(el('pre',{cls:'out', tabindex:'0', text:rq.method+' '+rq.url+'\n'+rq.headers.map(h=>h[0]+': '+h[1]).join('\n')+(rq.pretty ? '\n\n'+rq.pretty : '')}));
+  }
+  if(rq.warn.length) box.append(el('p',{cls:'msg bad', text:rq.warn.join(' · ')}));
+}
+const fmtSize = n=>n<1024 ? n+' B' : (n/1024).toFixed(1)+' KB';
+
+/* ================= Enviar ================= */
+let busy = false;
+async function doSend(){
+  const R = curReq(); if(!R || busy) return;
+  busy = true; const b = $('#bSend'); b.disabled = true; b.textContent = t('sending');
+  const rq = buildRequest(R, S.seed || newSeed());
+  try{ RES = {res:await doCall(rq, S.mode), rq}; }
+  catch(e){ RES = {res:null, rq, err:String(e && e.message || e)}; }
+  busy = false; b.disabled = false; b.textContent = t('send');
+  RTAB = 'body'; renderResponse();
+}
+
+/* ================= Gerador de dados (janela) ================= */
+const PRESETS = {
+  users:{k:'pUsers', n:5, t:{'id':'{{$index}}','name':'{{$firstName>fn}} {{$lastName>ln}}','email':'{{$email:@fn,@ln}}','cpf':'{{$cpf}}','phone|omit:20':'{{$phone}}','birthDate':'{{$date:1950-01-01,2005-12-31}}','active':'{{$bool:85}}'}},
+  products:{k:'pProducts', n:8, t:{'sku':'{{$pattern:AAA-####}}','name':'{{$words:2|title}}','price':'{{$money:5,900}}','stock':'{{$int:0,500}}','category':'{{$pick:alimentos,bebidas,limpeza,higiene,papelaria}}','createdAt':'{{$datetime:-365d,today}}'}},
+  orders:{k:'pOrders', n:5, t:{'id':'{{$guid}}','number':'{{$seq:1000,1}}','customer':{'name':'{{$name}}','cpf':'{{$cpf}}'},'items|1-4':[{'sku':'{{$pattern:AAA-####}}','qty':'{{$int:1,5}}','price':'{{$money:5,300}}'}],'status':'{{$pick:novo*3,pago*3,enviado,entregue,cancelado}}','date':'{{$datetime:-60d,today}}'}},
+  address:{k:'pAddress', n:5, t:{'street':'{{$street}}','number':'{{$int:1,2500}}','city':'{{$city}}','state':'{{$state}}','zip':'{{$cep}}'}},
+  companies:{k:'pCompanies', n:5, t:{'name':'{{$company}}','cnpj':'{{$cnpj}}','email':'{{$email}}','phone':'{{$phone}}','site':'{{$url}}','address':'{{$address}}'}}
+};
+let GOUT = null;
+const csvCell = v=>{ const s = v===null || v===undefined ? '' : (typeof v==='object' ? JSON.stringify(v) : String(v)); return /[",\n\r;]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+function toCsv(val){
+  const rows = Array.isArray(val) ? val : [val], cols = [];
+  rows.forEach(r=>{ if(r && typeof r==='object' && !Array.isArray(r)) Object.keys(r).forEach(k=>{ if(cols.indexOf(k)<0) cols.push(k); }); });
+  if(!cols.length) return rows.map(csvCell).join('\n');
+  return [cols.map(csvCell).join(',')].concat(rows.map(r=>cols.map(k=>csvCell(r && typeof r==='object' ? r[k] : '')).join(','))).join('\n');
+}
+function runGen(){
+  const tpl = $('#gTpl').value, n = clampInt($('#gCount').value, 1, 10000, 5), fmt = $('#gFmt').value;
+  const c = newCtx({seed:$('#gSeed').value.trim() || newSeed(), vars:activeVars()});
+  const r = renderTemplate(tpl, c, n);
+  let text = r.text, ext = 'txt';
+  if(r.json){
+    if(fmt==='ndjson'){ text = (Array.isArray(r.value) ? r.value : [r.value]).map(x=>JSON.stringify(x)).join('\n'); ext = 'ndjson'; }
+    else if(fmt==='csv'){ text = toCsv(r.value); ext = 'csv'; }
+    else ext = 'json';
+  }
+  GOUT = {text, ext, seed:c.rng.seed};
+  const shown = text.length>60000 ? text.slice(0,60000)+'\n… ('+t('truncated')+')' : text;
+  $('#gOut').textContent = shown;
+  const w = []; const ch = checkTemplate(tpl); if(ch.jsonError) w.push(t('wJson',{e:ch.jsonError})); ch.unknown.forEach(u=>w.push(t('wUnknown',{v:u}))); c.missing.forEach(m=>w.push(t('wMissing',{v:m})));
+  $('#gMsg').textContent = w.length ? w.join(' · ') : t('gDone',{n:Array.isArray(r.value) ? r.value.length : 1, s:c.rng.seed}); $('#gMsg').className = 'msg'+(w.length ? ' bad' : ' ok');
+  $('#gCopy').disabled = false; $('#gSave').disabled = false;
+}
+function openGen(text){
+  if(text!==undefined) $('#gTpl').value = text;
+  else if(!$('#gTpl').value) { $('#gPreset').value = 'users'; loadPreset('users'); }
+  buildCatalog(); $('#genDlg').showModal(); $('#gTpl').focus();
+}
+function loadPreset(k){ const p = PRESETS[k]; if(!p) return; $('#gTpl').value = JSON.stringify(p.t, null, 2); $('#gCount').value = p.n; runGen(); }
+function buildCatalog(){
+  const box = $('#gCat'); box.textContent = '';
+  const c = newCtx({seed:'catalogo', vars:activeVars()});
+  GROUPS.forEach(g=>{
+    box.append(el('h4',{text:t('g_'+g)}));
+    const ul = el('ul',{cls:'cat'});
+    Object.keys(GEN).filter(k=>GEN[k].g===g).forEach(k=>{
+      let sample = ''; try{ const v = expStr('{{'+GEN[k].def+'}}', c, false); sample = v===null || v===undefined ? '' : (typeof v==='object' ? JSON.stringify(v) : String(v)); }catch(e){}
+      ul.append(el('li',{},[el('button',{type:'button', cls:'catb', title:t('insertTok'), onclick:()=>{
+        const ta = $('#gTpl'), tok = '{{'+GEN[k].def+'}}', a = ta.selectionStart==null ? ta.value.length : ta.selectionStart, b2 = ta.selectionEnd==null ? a : ta.selectionEnd;
+        ta.value = ta.value.slice(0,a)+tok+ta.value.slice(b2); ta.focus(); ta.setSelectionRange(a+tok.length, a+tok.length);
+      }},[el('code',{text:GEN[k].sig}), el('span',{cls:'smp', text:sample.length>40 ? sample.slice(0,40)+'…' : sample})])]));
+    });
+    box.append(ul);
+  });
+}
+
+/* ================= Ambientes ================= */
+let envEdit = '';
+function renderEnvSel(){
+  const s = $('#envSel'); s.textContent = '';
+  s.append(el('option',{value:'', text:t('noEnv')}));
+  S.envs.forEach(e=>s.append(el('option',{value:e.id, text:e.name || '—'})));
+  s.value = S.envs.some(e=>e.id===S.env) ? S.env : ''; S.env = s.value;
+}
+function renderEnvDlg(){
+  const sel = $('#envEditSel'); sel.textContent = '';
+  S.envs.forEach(e=>sel.append(el('option',{value:e.id, text:e.name || '—'})));
+  if(!S.envs.some(e=>e.id===envEdit)) envEdit = S.envs.length ? S.envs[0].id : '';
+  sel.value = envEdit;
+  const e = S.envs.find(x=>x.id===envEdit), box = $('#envBody'); box.textContent = '';
+  $('#bEnvDel').disabled = !e; $('#bEnvExp').disabled = !e;
+  if(!e){ box.append(el('p',{cls:'note', text:t('envNone')})); return; }
+  box.append(field(t('envName'), el('input',{type:'text', cls:'in', value:e.name, oninput:ev=>{ e.name = ev.target.value; save(); renderEnvSel(); const o = $('#envEditSel option[value="'+e.id+'"]'); if(o) o.textContent = e.name || '—'; }})), el('h3',{text:t('envVars')}), kvEditor(e.vars,{onChange:renderWarn}), el('p',{cls:'note', text:t('envHint')}));
+}
+
+/* ================= Executar em lote ================= */
+let runStop = false, running = false, RUNRES = [];
+async function runBatch(){
+  if(running) return;
+  const R = curReq(), col = curCol(); if(!R) return;
+  const items = $('#runScope').value==='col' ? col.requests.filter(r=>r.mock.on || S.mode==='real') : [R];
+  const N = clampInt($('#runN').value, 1, 1000, 5), gap = clampInt($('#runGap').value, 0, 60000, 0), stopErr = $('#runStopErr').checked;
+  running = true; runStop = false; RUNRES = []; $('#runBody').textContent = ''; $('#bRunGo').hidden = true; $('#bRunStop').hidden = false; $('#bRunSave').disabled = true;
+  let ok = 0, bad = 0, n = 0; const total = N*items.length;
+  outer: for(let i=1;i<=N;i++){
+    for(const r of items){
+      if(runStop) break outer;
+      const seed = S.seed ? S.seed+'#'+i : newSeed(), rq = buildRequest(r, seed);
+      let row;
+      try{
+        const res = await doCall(rq, S.mode);
+        const good = res.status<400; if(good) ok++; else bad++;
+        row = {i, name:r.name, method:rq.method, url:rq.url, seed:rq.seed, status:res.status, ms:res.ms, sent:rq.pretty, body:res.text.slice(0,20000)};
+      } catch(e){ bad++; row = {i, name:r.name, method:rq.method, url:rq.url, seed:rq.seed, status:0, ms:0, error:String(e.message||e), sent:rq.pretty, body:''}; }
+      RUNRES.push(row); n++;
+      $('#runBody').append(el('tr',{},[el('td',{text:String(i)}), el('td',{text:r.name}), el('td',{},[el('span',{cls:'st '+(row.status ? statusClass(row.status) : 'bad'), text:row.status ? String(row.status) : t('failed')})]), el('td',{text:row.ms+' ms'}), el('td',{cls:'mono', text:row.seed})]));
+      $('#runProg').style.width = Math.round(100*n/total)+'%'; $('#runSum').textContent = t('runProg',{n:n, t:total, ok:ok, bad:bad});
+      if(stopErr && (row.status===0 || row.status>=400)) break outer;
+      if(gap>0) await sleep(gap);
+    }
+  }
+  running = false; $('#bRunGo').hidden = false; $('#bRunStop').hidden = true; $('#bRunSave').disabled = !RUNRES.length;
+  $('#runSum').textContent = t('runDone',{n:n, ok:ok, bad:bad});
+}
+
+/* ================= Código ================= */
+const shq = s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
+function codeFor(kind){
+  const R = curReq(); if(!R) return '';
+  const q = buildRequest(R, S.seed || 'codigo');
+  if(kind==='curl'){
+    let s = 'curl -X '+q.method+' '+shq(q.url);
+    q.headers.forEach(h=>{ s += ' \\\n  -H '+shq(h[0]+': '+h[1]); });
+    if(q.body) s += ' \\\n  --data-raw '+shq(q.body);
+    return s;
+  }
+  if(kind==='fetch'){
+    const o = {method:q.method}; if(q.headers.length){ o.headers = {}; q.headers.forEach(h=>{ o.headers[h[0]] = h[1]; }); }
+    let s = 'const res = await fetch('+JSON.stringify(q.url)+', '+JSON.stringify(o, null, 2).replace(/\n}$/, q.body ? ',\n  body: '+JSON.stringify(q.body)+'\n}' : '\n}')+');\nconsole.log(res.status, await res.text());';
+    return s;
+  }
+  const hd = {}; q.headers.forEach(h=>{ hd[h[0]] = h[1]; });
+  return 'import requests\n\nres = requests.request(\n    '+JSON.stringify(q.method)+',\n    '+JSON.stringify(q.url)+',\n    headers='+JSON.stringify(hd)+(q.body ? ',\n    data='+JSON.stringify(q.body) : '')+',\n)\nprint(res.status_code, res.text)';
+}
+function showCode(){ $('#codeOut').textContent = codeFor($('#codeFmt').value); }
+
+/* ================= Importar e exportar ================= */
+async function importFiles(files){
+  let nc = 0, nr = 0, ne = 0, first = null;
+  for(const f of files){
+    try{
+      if(f.size>20*1024*1024) throw new Error('size');
+      const r = importJson(JSON.parse(await f.text()));
+      if(!r) throw new Error('fmt');
+      r.cols.forEach(c=>{ S.cols.push(c); nc++; nr += c.requests.length; if(!first && c.requests.length) first = {c:c.id, r:c.requests[0].id}; });
+      r.envs.forEach(e=>{ S.envs.push(e); ne++; });
+    } catch(e){ toast(t('impBad',{f:f.name})); }
+  }
+  if(nc || ne){
+    if(first) S.cur = first;
+    save(); renderEnvSel(); renderTree(); renderReq(); clearResponse(); toast(t('impOk',{c:nc, r:nr, e:ne}));
+  }
+}
+
+
+/* ================= Proxy local ================= */
+function renderMode(){
+  const r = $('#mode-'+S.mode); if(r) r.checked = true;
+  $('#modeNote').textContent = t(S.mode==='real' ? 'modeRealNote' : S.mode==='proxy' ? 'modeProxyNote' : 'modeMockNote');
+  $('#proxyBox').hidden = S.mode!=='proxy';
+  $('#proxyUrl').value = S.proxy.url; $('#proxyTarget').value = S.proxy.target;
+}
+const PROXY_MSG = {
+  pt:{usage:'Informe a URL de destino, por exemplo: python proxy-mock.py https://api.exemplo.com 8788', bad_host:'Host nao permitido.', bad_origin:'Origem nao permitida.', bad_path:'Caminho invalido.', too_big:'Corpo grande demais (limite 32 MB).', upstream_fail:'Falha ao falar com o destino: %s', banner:'Proxy em http://127.0.0.1:%d -> %s (Ctrl+C encerra)', insecure:'ATENCAO: a verificacao do certificado esta desligada (--insecure).'},
+  en:{usage:'Give the target URL, for example: python proxy-mock.py https://api.example.com 8788', bad_host:'Host not allowed.', bad_origin:'Origin not allowed.', bad_path:'Invalid path.', too_big:'Body too large (32 MB limit).', upstream_fail:'Failed to reach the target: %s', banner:'Proxy at http://127.0.0.1:%d -> %s (Ctrl+C stops)', insecure:'WARNING: certificate verification is off (--insecure).'},
+  it:{usage:'Indica l\u2019URL di destinazione, ad esempio: python proxy-mock.py https://api.esempio.com 8788', bad_host:'Host non consentito.', bad_origin:'Origine non consentita.', bad_path:'Percorso non valido.', too_big:'Corpo troppo grande (limite 32 MB).', upstream_fail:'Impossibile raggiungere la destinazione: %s', banner:'Proxy su http://127.0.0.1:%d -> %s (Ctrl+C termina)', insecure:'ATTENZIONE: la verifica del certificato \u00e8 disattivata (--insecure).'},
+  es:{usage:'Indica la URL de destino, por ejemplo: python proxy-mock.py https://api.ejemplo.com 8788', bad_host:'Host no permitido.', bad_origin:'Origen no permitido.', bad_path:'Ruta no v\u00e1lida.', too_big:'Cuerpo demasiado grande (l\u00edmite 32 MB).', upstream_fail:'No se pudo hablar con el destino: %s', banner:'Proxy en http://127.0.0.1:%d -> %s (Ctrl+C termina)', insecure:'ATENCI\u00d3N: la verificaci\u00f3n del certificado est\u00e1 desactivada (--insecure).'}
+};
+const PROXY_DOC = {
+  pt:['Proxy local do app Mock API.','Recebe as chamadas do app em http://127.0.0.1:PORTA e repassa ao destino abaixo.','Escuta so em 127.0.0.1, so repassa ao destino informado e so aceita este app como origem. Nao guarda nada.','Uso: python proxy-mock.py [URL_DESTINO] [PORTA] [--insecure]. Python 3, sem bibliotecas extras. Ctrl+C encerra.'],
+  en:['Local proxy for the Mock API app.','Receives the app calls at http://127.0.0.1:PORT and forwards them to the target below.','Listens only on 127.0.0.1, forwards only to the given target and accepts only this app as origin. Stores nothing.','Usage: python proxy-mock.py [TARGET_URL] [PORT] [--insecure]. Python 3, no extra libraries. Ctrl+C stops.'],
+  it:['Proxy locale dell\u2019app Mock API.','Riceve le chiamate dell\u2019app su http://127.0.0.1:PORTA e le inoltra alla destinazione qui sotto.','Ascolta solo su 127.0.0.1, inoltra solo alla destinazione indicata e accetta solo questa app come origine. Non conserva nulla.','Uso: python proxy-mock.py [URL_DESTINAZIONE] [PORTA] [--insecure]. Python 3, senza librerie extra. Ctrl+C termina.'],
+  es:['Proxy local de la app Mock API.','Recibe las llamadas de la app en http://127.0.0.1:PUERTO y las reenv\u00eda al destino de abajo.','Escucha solo en 127.0.0.1, solo reenv\u00eda al destino indicado y solo acepta esta app como origen. No guarda nada.','Uso: python proxy-mock.py [URL_DESTINO] [PUERTO] [--insecure]. Python 3, sin bibliotecas extra. Ctrl+C termina.']
+};
+const pyStr = o=>JSON.stringify(o).replace(/[\u0080-\uffff]/g, c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+function proxyScript(){
+  let port = 8788; try{ const u = new URL(trimSlash(S.proxy.url)); if(u.port) port = +u.port; }catch(e){}
+  let alvo = proxyTarget();
+  if(!alvo){ const R = curReq(); if(R){ try{ alvo = new URL(buildRequest(R, 'x').url).origin; }catch(e){} } }
+  const d = PROXY_DOC[LG];
+  return PROXY_PY.replace('__DOC1__', ()=>d[0]).replace('__DOC2__', ()=>d[1]).replace('__DOC3__', ()=>d[2]).replace('__DOC4__', ()=>d[3])
+    .replace('__MSG__', ()=>pyStr(PROXY_MSG[LG])).replace('__ALVO__', ()=>pyStr(alvo)).replace('__PORTA__', ()=>String(port));
+}
+async function testProxy(){
+  const msg = $('#proxyMsg'), say = (m, good)=>{ msg.textContent = m; msg.className = 'msg '+(good ? 'ok' : 'bad'); };
+  const base = proxyBase(); if(!base){ say(t('eProxyNeed'), false); return; }
+  const ac = new AbortController(), to = setTimeout(()=>ac.abort(), 5000);
+  try{
+    const r = await fetch(base+'/__mockproxy', {cache:'no-store', signal:ac.signal}), j = await r.json();
+    if(!j || !j.mockproxy) throw new Error('x');
+    const tg = proxyTarget(), same = !tg || trimSlash(j.target).toLowerCase()===tg.toLowerCase();
+    say(same ? t('proxyOk',{t:j.target}) : t('proxyDiff',{t:j.target, w:tg}), same);
+  } catch(e){ say(t('eNetProxy',{u:base}), false); }
+  finally { clearTimeout(to); }
+}
+
+/* ================= Idioma e tema ================= */
+function applyLang(lg){
+  LG = LI[lg]!==undefined ? lg : 'pt'; lsSet('lang', LG);
+  document.documentElement.lang = LG==='pt' ? 'pt-BR' : LG; $('#lang').value = LG;
+  $$('[data-i]').forEach(e=>{ e.textContent = t(e.dataset.i); });
+  $$('[data-ph]').forEach(e=>{ e.placeholder = t(e.dataset.ph); });
+  $$('[data-al]').forEach(e=>{ e.setAttribute('aria-label', t(e.dataset.al)); e.title = t(e.dataset.al); });
+  document.title = t('appTitle');
+  const want = LG==='pt' ? '' : '#'+LG; if(location.hash!==want) history.replaceState(null,'',location.pathname+location.search+want);
+  applyTheme(document.documentElement.dataset.theme);
+  $('#bSend').textContent = busy ? t('sending') : t('send');
+  const opts = $$('#gPreset option'); opts.forEach(o=>{ o.textContent = t(PRESETS[o.value].k); });
+  renderMode();
+  renderEnvSel(); renderTree(); renderReq(); renderResponse();
+  if($('#envDlg').open) renderEnvDlg();
+  if($('#genDlg').open) buildCatalog();
+}
+function applyTheme(th){
+  document.documentElement.dataset.theme = th; lsSet('theme', th);
+  const b = $('#theme'); b.textContent = th==='dark' ? t('themeLight') : t('themeDark'); b.setAttribute('aria-pressed', th==='dark' ? 'true' : 'false');
+}
+
+/* ================= Eventos ================= */
+function bind(){
+  $('#lang').onchange = ()=>applyLang($('#lang').value);
+  $('#theme').onclick = ()=>applyTheme(document.documentElement.dataset.theme==='dark' ? 'light' : 'dark');
+  $('#envSel').onchange = ()=>{ S.env = $('#envSel').value; save(); renderWarn(); };
+  $('#rName').oninput = e=>{ const R = curReq(); if(R){ R.name = e.target.value; save(); renderTree(); } };
+  $('#rMethod').onchange = e=>{ const R = curReq(); if(R){ R.method = e.target.value; save(); renderTree(); } };
+  $('#rUrl').oninput = e=>{ const R = curReq(); if(R){ R.url = e.target.value; save(); renderWarn(); renderTabs(); if(TAB==='params') renderPanel(); } };
+  $('#rUrl').onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); doSend(); } };
+  $$('input[name=mode]').forEach(r=>r.onchange = ()=>{ S.mode = r.value; save(); renderMode(); $('#proxyMsg').textContent = ''; });
+  $('#proxyUrl').oninput = e=>{ S.proxy.url = e.target.value.trim(); save(); };
+  $('#proxyTarget').oninput = e=>{ S.proxy.target = e.target.value.trim(); save(); };
+  $('#bProxyDl').onclick = ()=>{ download('proxy-mock.py', proxyScript(), 'text/x-python'); toast(t('proxyDled')); };
+  $('#bProxyTest').onclick = testProxy;
+  $('#seed').oninput = e=>{ S.seed = e.target.value.trim(); save(); };
+  $('#bSend').onclick = doSend;
+  document.addEventListener('keydown', e=>{ if((e.ctrlKey || e.metaKey) && e.key==='Enter' && !$('dialog[open]')){ e.preventDefault(); doSend(); } });
+  $('#bNewCol').onclick = ()=>{ const c = normCol({name:t('newCol'), requests:[blankReq()]}); S.cols.push(c); S.cur = {c:c.id, r:c.requests[0].id}; save(); renderTree(); renderReq(); clearResponse(); const ins = $$('.cname'); if(ins.length){ const i = ins[ins.length-1]; i.focus(); i.select(); } };
+  $('#bEmptyAdd').onclick = ()=>{ const c = curCol(), r = blankReq(); c.requests.push(r); selectReq(c.id, r.id); };
+  $('#bDup').onclick = ()=>{ const f = findReq(S.cur.r); if(!f) return; const n = normReq(JSON.parse(JSON.stringify(f.r))); n.id = uid(); n.name = f.r.name+' '+t('copySuffix'); f.c.requests.splice(f.c.requests.indexOf(f.r)+1, 0, n); selectReq(f.c.id, n.id); };
+  $('#bDel').onclick = async ()=>{
+    const f = findReq(S.cur.r); if(!f) return;
+    if(!(await ask(t('delReqQ',{n:f.r.name}), t('del')))) return;
+    const i = f.c.requests.indexOf(f.r); f.c.requests.splice(i,1);
+    const nx = f.c.requests[Math.min(i, f.c.requests.length-1)]; S.cur = {c:f.c.id, r:nx ? nx.id : ''};
+    save(); renderTree(); renderReq(); clearResponse();
+  };
+  $$('#resTabs button').forEach(b=>{
+    b.onclick = ()=>{ RTAB = b.dataset.k; renderResponse(); };
+    b.onkeydown = e=>{ const ks = ['body','headers','sent'], i = ks.indexOf(b.dataset.k); let j = null; if(e.key==='ArrowRight') j = (i+1)%3; else if(e.key==='ArrowLeft') j = (i+2)%3; if(j!==null){ e.preventDefault(); RTAB = ks[j]; renderResponse(); $('#resTabs [data-k="'+RTAB+'"]').focus(); } };
+  });
+  $('#bCopyRes').onclick = ()=>{ if(RES && RES.res) copyText(prettyBody(RES.res)); };
+  $('#bSaveRes').onclick = ()=>{ if(RES && RES.res){ const j = /^\s*[\[{]/.test(RES.res.text); download('response.'+(j ? 'json' : 'txt'), prettyBody(RES.res), j ? 'application/json' : 'text/plain'); } };
+  $$('[data-close]').forEach(b=>b.onclick = ()=>b.closest('dialog').close());
+  /* gerador */
+  $('#bGen').onclick = ()=>openGen();
+  $('#gPreset').onchange = ()=>loadPreset($('#gPreset').value);
+  $('#gRun').onclick = runGen;
+  ['#gFmt'].forEach(q=>$(q).onchange = runGen);
+  $('#gCopy').onclick = ()=>{ if(GOUT) copyText(GOUT.text); };
+  $('#gSave').onclick = ()=>{ if(GOUT) download('data.'+GOUT.ext, GOUT.text, 'text/plain'); };
+  /* ambientes */
+  $('#bEnv').onclick = ()=>{ renderEnvDlg(); $('#envDlg').showModal(); };
+  $('#envEditSel').onchange = ()=>{ envEdit = $('#envEditSel').value; renderEnvDlg(); };
+  $('#bEnvNew').onclick = ()=>{ const e = normEnv({name:t('newEnv'), vars:[kv('baseUrl','')]}); S.envs.push(e); envEdit = e.id; if(!S.env) S.env = e.id; save(); renderEnvSel(); renderEnvDlg(); renderWarn(); };
+  $('#bEnvDel').onclick = async ()=>{ const e = S.envs.find(x=>x.id===envEdit); if(!e || !(await ask(t('delEnvQ',{n:e.name}), t('del')))) return; S.envs = S.envs.filter(x=>x!==e); if(S.env===e.id) S.env = ''; save(); renderEnvSel(); renderEnvDlg(); renderWarn(); };
+  $('#bEnvExp').onclick = ()=>{ const e = S.envs.find(x=>x.id===envEdit); if(e) download(slug(e.name || 'env')+'.postman_environment.json', JSON.stringify({id:e.id, name:e.name, values:e.vars.map(v=>({key:v.k, value:v.v, type:'default', enabled:v.on})), _postman_variable_scope:'environment'}, null, 2)); };
+  /* lote */
+  $('#bRun').onclick = ()=>{ $('#runMode').textContent = t(S.mode==='real' ? 'modeReal' : S.mode==='proxy' ? 'modeProxy' : 'modeMock'); $('#runDlg').showModal(); };
+  $('#bRunGo').onclick = runBatch;
+  $('#bRunStop').onclick = ()=>{ runStop = true; };
+  $('#bRunSave').onclick = ()=>download('run-results.json', JSON.stringify({when:new Date().toISOString(), mode:S.mode, results:RUNRES}, null, 2));
+  /* código */
+  $('#bCode').onclick = ()=>{ showCode(); $('#codeDlg').showModal(); };
+  $('#codeFmt').onchange = showCode;
+  $('#bCodeCopy').onclick = ()=>copyText($('#codeOut').textContent);
+  /* importar e exportar */
+  $('#bImport').onclick = ()=>$('#fImport').click();
+  $('#fImport').onchange = async e=>{ const fs = Array.from(e.target.files); e.target.value = ''; if(fs.length) await importFiles(fs); };
+  $('#bExportAll').onclick = ()=>download('mockapi-workspace.json', JSON.stringify({app:'mockapi', v:1, cols:S.cols, envs:S.envs}, null, 2));
+  window.addEventListener('dragover', e=>{ if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', async e=>{ if(e.dataTransfer && e.dataTransfer.files.length){ e.preventDefault(); await importFiles(Array.from(e.dataTransfer.files)); } });
+}
+(function init(){
+  const th = lsGet('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = th;
+  const h = location.hash.slice(1), lg = LI[h]!==undefined ? h : (lsGet('lang') || (navigator.language || 'pt').slice(0,2).toLowerCase());
+  LG = LI[lg]!==undefined ? lg : 'pt';
+  S = loadState();
+  METHODS.forEach(m=>$('#rMethod').append(el('option',{value:m, text:m})));
+  Object.keys(PRESETS).forEach(k=>$('#gPreset').append(el('option',{value:k, text:k})));
+  bind();
+  applyLang(LG);
+})();
+</script>
+</body>
+</html>

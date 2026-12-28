@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mock API: tutorial · Giovani Perotto Mesquita</title>
+<meta name="description" content="Tutorial do Mock API, app em um único arquivo HTML que simula uma API para testes: rotas no estilo do Postman, gerador de dados fictícios com regras, falhas e atraso simulados, execução em lote, importação de coleções do Postman e proxy local em Python para chamar APIs reais.">
+<meta name="author" content="Giovani Perotto Mesquita">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta alegre: roxo e magenta vibrantes, amarelo-girassol, verde-água e coral */
+    --bg: #FFF7EC;
+    --surface: #FFFFFF;
+    --ink: #2B1B3D;
+    --text: #3E3350;
+    --muted: #756986;
+    --line: #F1E2CF;
+    --accent: #0E8074;
+    --accent-soft: #E2F6F2;
+    --accent-strong: #5B2A86;
+    --navy: #5B2A86;
+    --navy-deep: #C2185B;
+    --on-navy: #FFFFFF;
+    --on-navy-muted: #FCE4F0;
+    --gold: #FFB703;
+    --gold-ink: #B35300;
+    --gold-soft: #FFF1C9;
+    --coral: #FF6B6B;
+    --sky: #3A86FF;
+    --mint: #2A9D8F;
+    --pink: #EF476F;
+    --sans: "Hanken Grotesk", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1A1328; --surface: #241A36; --ink: #F7F0FF; --text: #E2D8F0; --muted: #A898C0;
+      --line: #3A2D52; --accent: #5FD3C4; --accent-soft: #1D3A38; --accent-strong: #C9A7F5;
+      --navy: #3D1A5C; --navy-deep: #7A1240; --gold: #FFC94D; --gold-ink: #FFC94D; --gold-soft: #3A2E12;
+      --coral: #FF8A8A; --sky: #6FA8FF; --mint: #4CC3B3; --pink: #FF6F91;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* navegação */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
+    border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 1rem; }
+  .brand { font-family: var(--serif); font-weight: 600; color: var(--accent-strong); text-decoration: none; font-size: 1.05rem; }
+  .nav ul { list-style: none; display: flex; gap: 1.4rem; margin: 0; padding: 0; }
+  .nav ul a { color: var(--muted); text-decoration: none; font-size: 0.93rem; font-weight: 500; }
+  .nav ul a:hover, .nav ul a[aria-current="page"] { color: var(--ink); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang { position: relative; }
+  .lang button { font: inherit; cursor: pointer; }
+  .lang .flag { width: 18px; height: 12px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .lang-current { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem 0.3rem 0.55rem; }
+  .lang-current:hover { border-color: var(--muted); }
+  .lang-now { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .lang .chev { width: 12px; height: 12px; color: var(--muted); transition: transform .15s ease; }
+  .lang-current[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .lang-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10.5rem; padding: 0.3rem; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .lang-list[hidden] { display: none; }
+  .lang-list [role="option"] { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; }
+  .lang-list [role="option"]:hover, .lang-list [role="option"]:focus-visible { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .lang-list [role="option"][aria-selected="true"] { color: var(--accent-strong); font-weight: 600; }
+  .lang-list [role="option"][aria-selected="true"]::after { content: "✓"; margin-left: auto; }
+  @media (max-width: 480px) { .lang-now { font-size: 0; gap: 0; } }
+  [hidden] { display: none !important; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: linear-gradient(90deg, var(--coral), var(--gold), var(--mint)); }
+
+  /* abertura */
+  .hero-band {
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(255,255,255,.07), transparent 60%),
+      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 100%);
+    border-top: 4px solid var(--gold); color: var(--on-navy);
+  }
+  .hero { padding: 3.5rem 0 3.5rem; max-width: 820px; }
+  .crumb { margin: 0 0 1.4rem; font-size: 0.92rem; }
+  .crumb a { color: var(--on-navy-muted); text-decoration: none; }
+  .crumb a:hover { color: var(--gold); }
+  .eyebrow { color: var(--gold); font-weight: 600; font-size: 1rem; margin: 0 0 0.7rem; }
+  h1 { font-family: var(--serif); font-weight: 600; color: var(--on-navy); font-size: clamp(2.3rem, 5.5vw, 3.8rem); line-height: 1.05; letter-spacing: -0.025em; margin: 0; }
+  .dek { font-family: var(--serif); font-style: italic; font-size: clamp(1.1rem, 2.2vw, 1.35rem); color: var(--on-navy-muted); margin: 1.1rem 0 1.6rem; max-width: 58ch; }
+  .byline { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.92rem; color: var(--on-navy-muted); }
+  .byline strong { color: var(--on-navy); font-weight: 600; }
+  .byline .credit { margin-left: auto; font-style: italic; }
+
+  /* layout do artigo */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem; padding: 3rem 0 4rem; align-items: start; }
+  .toc { position: sticky; top: 82px; font-size: 0.92rem; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .toc h2 { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0 0 0.7rem; border: 0; padding: 0; }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; border-left: 2px solid var(--line); }
+  .toc li { counter-increment: toc; }
+  .toc a { display: block; padding: 0.3rem 0 0.3rem 1rem; margin-left: -2px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; line-height: 1.35; }
+  .toc a::before { content: counter(toc) ". "; color: var(--gold-ink); font-weight: 600; }
+  .toc a:hover { color: var(--ink); }
+  .toc a[aria-current="true"] { color: var(--accent-strong); border-left-color: var(--gold); font-weight: 600; }
+
+  article { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: var(--radius); padding: 3rem clamp(1.25rem, 4vw, 3.5rem); min-width: 0; }
+  article section + section { margin-top: 3.2rem; }
+  article h2 { font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: clamp(1.5rem, 2.8vw, 1.9rem); letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 1.1rem; padding-left: 0.9rem; border-left: 3px solid var(--gold); }
+  article h3 { font-family: var(--sans); font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: 2rem 0 0.8rem; }
+  article p, article li { font-family: var(--serif); font-size: 1.12rem; line-height: 1.7; color: var(--text); }
+  article p { margin: 0 0 1.1rem; max-width: 68ch; }
+  article ul, article ol { margin: 0 0 1.1rem; padding-left: 1.4rem; max-width: 68ch; }
+  article li { margin-bottom: 0.3rem; }
+  article strong { color: var(--ink); }
+  sup a { font-family: var(--sans); font-size: 0.72rem; font-weight: 700; text-decoration: none; padding: 0 0.15em; }
+
+  figure { margin: 2rem 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #FFF7EC; }
+  figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--muted); text-align: center; font-family: var(--sans); line-height: 1.5; }
+
+  blockquote { margin: 1.5rem 0; padding: 1.2rem 1.5rem; background: var(--accent-soft); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; }
+  blockquote p { font-size: 1.05rem; margin: 0 0 0.8rem; }
+  blockquote p:last-child { margin-bottom: 0; }
+  blockquote.pull p { font-size: clamp(1.15rem, 2.3vw, 1.35rem); font-style: italic; line-height: 1.45; color: var(--ink); }
+  blockquote cite { font-family: var(--sans); font-size: 0.88rem; font-style: normal; color: var(--muted); }
+
+  /* tabelas */
+  .table-wrap { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  thead th { background: var(--gold-soft); color: var(--ink); font-weight: 600; }
+  tbody th { color: var(--ink); font-weight: 600; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  td code, th code { font-size: 0.9em; }
+
+  /* mitos */
+  .myths { list-style: none; padding: 0; margin: 1.5rem 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .myths li { margin: 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: 10px; }
+  .myths li:nth-child(4n+2) { border-top-color: var(--sky); }
+  .myths li:nth-child(4n+3) { border-top-color: var(--mint); }
+  .myths li:nth-child(4n+4) { border-top-color: var(--gold); }
+  .myths h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .myths p { margin: 0; font-size: 1rem; line-height: 1.6; }
+
+  /* para fixar */
+  .recap { margin: 1.8rem 0 0; padding: 1.1rem 1.4rem; background: var(--gold-soft); border-left: 4px solid var(--mint); border-radius: 0 10px 10px 0; }
+  .recap h3 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: .05em; text-transform: uppercase; color: var(--gold-ink); }
+  .recap ul { margin: 0; padding-left: 1.2rem; }
+  .recap li { font-family: var(--sans); font-size: 0.98rem; line-height: 1.55; margin-bottom: 0.25rem; }
+
+  /* revisão rápida */
+  .quiz { display: grid; gap: 0.7rem; margin: 1.5rem 0; }
+  .quiz details { border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; }
+  .quiz details:nth-child(3n+2) { border-left-color: var(--pink); }
+  .quiz details:nth-child(3n+3) { border-left-color: var(--mint); }
+  .quiz summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); line-height: 1.45; }
+  .quiz details[open] summary { margin-bottom: 0.5rem; }
+  .quiz p { margin: 0; font-size: 1.02rem; }
+
+  .refs { font-family: var(--sans); padding-left: 1.4rem; margin: 0; }
+  .refs li { font-family: var(--sans); font-size: 0.92rem; line-height: 1.55; margin-bottom: 0.7rem; word-break: break-word; }
+  .refs li:target { background: var(--gold-soft); border-radius: 6px; }
+
+  .back { display: inline-block; margin-top: 1rem; font-family: var(--sans); font-size: 0.85rem; text-decoration: none; }
+
+  footer { background: var(--navy-deep); color: var(--on-navy-muted); border-top: 3px solid var(--gold); padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px)); font-size: 0.88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  footer a { color: var(--on-navy); text-decoration: none; }
+  footer a:hover { color: var(--gold); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+  }
+  @media (max-width: 760px) {
+    .myths { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .nav ul { display: none; }
+    .hero { padding: 2.5rem 0; }
+    .wrap { padding: 0 1rem; }
+    article p, article li { font-size: 1.05rem; }
+    th, td { padding: 0.6rem 0.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    .nav, .toc, footer, .back, .crumb { display: none !important; }
+    body { background: #fff; }
+    .hero-band { background: none; color: #111; border: 0; }
+    .hero-band h1 { color: #5B2A86; }
+    .dek, .byline, .byline strong { color: #333; }
+    .layout { display: block; padding: 0; }
+    article { border: 0; padding: 0; }
+    .table-wrap { overflow: visible; }
+    figure, blockquote, .myths li, .recap, .quiz details, tr { break-inside: avoid; }
+  }
+
+  /* blocos de código (Gherkin) */
+  pre.code { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: #2B1B3D; color: #F7F0FF; border-radius: 10px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.92rem; line-height: 1.6; tab-size: 2; }
+  pre.code code { font-family: inherit; white-space: pre; }
+  pre.code .k { color: #FFB703; font-weight: 700; }
+  pre.code .s { color: #5FD3C4; font-weight: 700; }
+  pre.code .c { color: #A898C0; }
+  pre.code .p { color: #C9A7F5; }
+  article code { font-family: Consolas, "Courier New", monospace; font-size: 0.92em; }
+  article :not(pre) > code { background: var(--accent-soft); color: var(--ink); padding: 0.05em 0.35em; border-radius: 4px; }
+
+  /* fórmulas */
+  pre.formula { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.95rem; line-height: 1.5; }
+
+  /* glossário */
+  dl.glossary { margin: 1.2rem 0; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  dl.glossary dt, dl.glossary dd { margin: 0; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 0.95rem; line-height: 1.5; }
+  dl.glossary dt { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--gold-soft) 60%, var(--surface)); }
+  dl.glossary dd { color: var(--text); }
+  dl.glossary dt:nth-last-of-type(1), dl.glossary dd:last-of-type { border-bottom: 0; }
+  @media (max-width: 720px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dt { border-bottom: 0; padding-bottom: 0.2rem; } }
+
+  /* figuras geradas pelo PlantUML e código recolhível */
+  figure.puml img { width: auto; max-width: 100%; margin: 0 auto; background: #FFFFFF; padding: 12px; }
+  details.codebox { margin: 1rem 0 1.5rem; border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 1rem; }
+  details.codebox summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); }
+  details.codebox pre.code { max-height: 480px; overflow: auto; }
+
+  /* nota de atenção */
+  aside.note { margin: 1.2rem 0 1.5rem; padding: 0.8rem 1.1rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; }
+  aside.note p { margin: 0; }
+
+  /* link para o simulador e teclas */
+  .launch { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-weight: 600; font-size: 1rem; background: var(--accent-strong); color: var(--surface); text-decoration: none; padding: 0.65rem 1.2rem; border-radius: 10px; }
+  .launch:hover { background: var(--navy-deep); color: #FFFFFF; }
+  kbd { font-family: var(--sans); font-size: 0.85em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; white-space: nowrap; }
+  .promptbox { position: relative; margin: 1rem 0 1.6rem; }
+  .promptbox pre.code { margin: 0; padding-top: 2.6rem; max-height: 420px; overflow: auto; }
+  .promptbox pre.code code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .promptbox .copy { position: absolute; top: 8px; right: 14px; z-index: 1; font: 600 0.8rem var(--sans); color: #2B1B3D; background: #FFB703; border: 0; border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  /* figura larga rola de lado em telas pequenas (CLAUDE.md, seção 6) */
+  @media (max-width: 720px) { figure { overflow-x: auto; } figure img { width: 680px; max-width: none; } figure figcaption { position: sticky; left: 0; max-width: calc(100vw - 3rem); } }
+  /* endereços longos em código quebram linha em vez de alargar a página */
+  article p code, article li code, article td code { overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .table-wrap table.wide { min-width: 640px; } }
+  .syntax td:first-child { min-width: 14rem; } .syntax td:first-child code { overflow-wrap: normal; word-break: keep-all; }
+  @media (max-width: 720px) { .syntax td:first-child { min-width: 11rem; } }
+</style>
+</head>
+<body id="top">
+
+<nav class="nav" aria-label="Navegação do site">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-home>Giovani Perotto Mesquita</a>
+    <div class="nav-right">
+      <ul>
+        <li><a href="index.html" data-home>Início</a></li>
+        <li><a href="about.html" data-about>Sobre</a></li>
+        <li><a href="resume.html" data-resume>Currículo</a></li>
+        <li><a href="projects.html" data-projects aria-current="page">Projetos</a></li>
+        <li><a href="contact.html" data-contact>Contato</a></li>
+      </ul>
+      <div class="lang">
+        <button type="button" class="lang-current" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" data-label="Idioma / Language / Lingua" aria-label="Idioma / Language / Lingua: Português"><span class="lang-now"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg>PT</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="lang-list" id="lang-list" role="listbox" aria-label="Idioma / Language / Lingua" hidden>
+          <button type="button" role="option" id="tab-pt" aria-controls="pt" aria-selected="true" lang="pt-BR" data-code="PT"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg><span>Português</span></button>
+          <button type="button" role="option" id="tab-en" aria-controls="en" aria-selected="false" lang="en" tabindex="-1" data-code="EN"><svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><rect width="19" height="10" fill="#B22234"/><rect y="0.769" width="19" height="0.769" fill="#fff"/><rect y="2.308" width="19" height="0.769" fill="#fff"/><rect y="3.846" width="19" height="0.769" fill="#fff"/><rect y="5.385" width="19" height="0.769" fill="#fff"/><rect y="6.923" width="19" height="0.769" fill="#fff"/><rect y="8.462" width="19" height="0.769" fill="#fff"/><rect width="7.6" height="5.385" fill="#3C3B6E"/></svg><span>English</span></button>
+          <button type="button" role="option" id="tab-it" aria-controls="it" aria-selected="false" lang="it" tabindex="-1" data-code="IT"><svg class="flag" viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg><span>Italiano</span></button>
+          <button type="button" role="option" id="tab-es" aria-controls="es" aria-selected="false" lang="es" tabindex="-1" data-code="ES"><svg class="flag" viewBox="0 0 750 500" aria-hidden="true"><rect width="750" height="500" fill="#AA151B"/><rect y="125" width="750" height="250" fill="#F1BF00"/></svg><span>Español</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</nav>
+
+
+<!-- ===================== PT ===================== -->
+<div id="pt" role="tabpanel" aria-labelledby="tab-pt" lang="pt-BR">
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projetos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Mock API: tutorial</h1>
+      <p class="dek">Como montar um servidor de mentirinha para testar sistemas: cadastrar rotas no estilo do Postman, gerar dados fictícios com regras e, se precisar, chamar uma API de verdade, tudo em um único arquivo HTML.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado em <time datetime="2026-12-28">28/12/2026</time></span>
+        <span class="credit">Revisado e formatado usando Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-pt">
+    <h2 id="toc-pt">Índice</h2>
+    <ol>
+      <li><a href="#intro-pt">O que é o Mock API</a></li>
+      <li><a href="#conceitos-pt">Glossário em linguagem simples</a></li>
+      <li><a href="#tela-pt">A tela, em partes</a></li>
+      <li><a href="#passos-pt">Roteiro 1: chamar o servidor simulado</a></li>
+      <li><a href="#rota-pt">Roteiro 2: criar a sua própria rota</a></li>
+      <li><a href="#gerador-pt">O gerador de dados</a></li>
+      <li><a href="#regras-pt">Regras, falhas e atraso</a></li>
+      <li><a href="#entrada-pt">Corpo, parâmetros, autorização e ambientes</a></li>
+      <li><a href="#real-pt">API real e proxy local</a></li>
+      <li><a href="#lote-pt">Executar em lote</a></li>
+      <li><a href="#postman-pt">Importar, exportar e gerar código</a></li>
+      <li><a href="#seguranca-pt">Segurança e privacidade</a></li>
+      <li><a href="#erros-pt">Erros comuns</a></li>
+      <li><a href="#revisao-pt">Revisão rápida</a></li>
+      <li><a href="#referencias-pt">Referências</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-pt" aria-labelledby="h-intro-pt">
+<h2 id="h-intro-pt">O que é o Mock API</h2>
+<p>O Mock API é um “servidor de mentirinha” que roda dentro do navegador. Você cadastra requisições como faria no Postman (método, endereço, cabeçalhos, corpo) e diz o que cada rota deve devolver. Quando você envia uma requisição, o app responde com dados gerados na hora, sem que exista servidor nenhum. Isso serve para testar uma tela, um integrador ou um relatório antes de a API de verdade ficar pronta. <sup><a href="#ref-1-pt">[1]</a></sup></p>
+<p><a class="launch" href="mock-api.html">Abrir o Mock API <span aria-hidden="true">→</span></a></p>
+<p>É um único arquivo HTML, que abre no navegador, sem instalação. As respostas vêm de um gerador de dados com regras: você escreve um modelo em JSON e o app preenche cada marcador, como <code>{{$name}}</code> ou <code>{{$int:1,100}}</code>, com um valor novo. <sup><a href="#ref-2-pt">[2]</a></sup></p>
+<h3>O que você precisa saber antes de começar</h3>
+<ul>
+<li><strong>Há três destinos para o envio.</strong> “Servidor simulado” (padrão: tudo acontece no navegador), “API real” (a chamada vai pela rede) e “Via proxy local” (a chamada passa por um programa Python no seu computador).</li>
+<li><strong>No servidor simulado nada sai do navegador.</strong> Não existe conta, nem servidor, nem envio de dados.</li>
+<li><strong>A mesma semente dá o mesmo resultado.</strong> Isso permite repetir um teste com exatamente os mesmos dados.</li>
+<li><strong>Os dados gerados são fictícios.</strong> Os nomes, e-mails, CPFs e CNPJs saem de listas internas e de fórmulas, e não pertencem a pessoas reais. Mesmo assim, não use um CPF gerado onde um CPF verdadeiro for exigido.</li>
+<li><strong>Os dados do app ficam só no seu navegador</strong> (armazenamento local da página). Exporte um backup se quiser guardá-los.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="conceitos-pt" aria-labelledby="h-conceitos-pt">
+<h2 id="h-conceitos-pt">Glossário em linguagem simples</h2>
+<dl class="glossary">
+<dt>Mock</dt><dd>Uma imitação de um serviço, que responde como o original mas com dados preparados. O Postman, por exemplo, chama de mock server um servidor sempre disponível que devolve exemplos salvos, escolhidos conforme a requisição recebida. <sup><a href="#ref-1-pt">[1]</a></sup></dd>
+<dt>API e rota</dt><dd>API é o conjunto de endereços que um sistema oferece a outros programas. Cada endereço com um método (GET, POST…) é uma rota, como <code>GET /users</code>.</dd>
+<dt>Método</dt><dd>O verbo da requisição: GET lê, POST cria, PUT e PATCH alteram, DELETE apaga.</dd>
+<dt>Status</dt><dd>O número que resume o resultado: 2xx deu certo, 4xx o pedido tem um problema, 5xx o servidor falhou. 200 é “OK”, 201 “Created”, 400 “Bad Request”, 401 “Unauthorized”, 404 “Not Found”, 500 “Internal Server Error”. <sup><a href="#ref-3-pt">[3]</a></sup></dd>
+<dt>Cabeçalho</dt><dd>Uma informação extra que viaja com o pedido ou com a resposta, como o tipo do conteúdo (<code>Content-Type</code>) ou a credencial (<code>Authorization</code>).</dd>
+<dt>Corpo e JSON</dt><dd>O corpo é o conteúdo principal da mensagem. JSON é o formato de texto mais usado para ele, com objetos (<code>{…}</code>), listas (<code>[…]</code>), textos, números, <code>true</code>, <code>false</code> e <code>null</code>. <sup><a href="#ref-4-pt">[4]</a></sup></dd>
+<dt>Parâmetro de consulta</dt><dd>O que vem depois do <code>?</code> no endereço: <code>/users?limit=5&amp;page=2</code>.</dd>
+<dt>Variável de caminho</dt><dd>Um pedaço variável do endereço, escrito com dois pontos: em <code>/users/:id</code>, a chamada <code>/users/42</code> faz <code>id</code> valer 42.</dd>
+<dt>Modelo</dt><dd>O JSON que descreve a resposta, com marcadores no lugar dos valores. O app troca cada marcador por um dado gerado.</dd>
+<dt>Gerador</dt><dd>Um marcador que começa com <code>$</code>, como <code>{{$email}}</code>. O Postman tem marcadores parecidos, como <code>{{$guid}}</code> e <code>{{$randomInt}}</code>, e o app aceita esses nomes. <sup><a href="#ref-2-pt">[2]</a></sup></dd>
+<dt>Semente</dt><dd>Um texto que inicia o sorteio. Com a mesma semente, o app sorteia a mesma sequência de valores.</dd>
+<dt>Ambiente</dt><dd>Um conjunto de variáveis, como <code>baseUrl</code> e <code>token</code>, usadas com <code>{{nome}}</code> em endereços, cabeçalhos e corpos.</dd>
+<dt>Coleção</dt><dd>Um grupo de requisições salvas. O formato de troca é o das coleções do Postman, versão 2.1. <sup><a href="#ref-5-pt">[5]</a></sup></dd>
+<dt>CORS</dt><dd>A regra do navegador que impede uma página de ler a resposta de outro site, a não ser que esse site autorize. <sup><a href="#ref-6-pt">[6]</a></sup></dd>
+<dt>Proxy local</dt><dd>Um programa no seu computador que repassa as chamadas do app a uma API e devolve a resposta com a autorização de CORS que o navegador exige.</dd>
+</dl>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="tela-pt" aria-labelledby="h-tela-pt">
+<h2 id="h-tela-pt">A tela, em partes</h2>
+<figure>
+<img src="rc_images/MockApi-tela.png" alt="Tela do Mock API. À esquerda, o painel Coleções com a coleção Exemplo e quatro requisições: Listar usuários, Buscar usuário, Criar usuário e Pedidos (instável), além dos botões Gerador de dados, Importar e Exportar tudo. À direita, no alto, a requisição Listar usuários, método GET, endereço {{baseUrl}}/users?limit=5, o destino Servidor simulado marcado, a semente demo e os botões Enviar, Executar em lote e Código; abaixo, as abas Parâmetros, Cabeçalhos, Autorização, Corpo, Resposta simulada e Regras. Embaixo, a resposta 200 OK em 1 ms, com 1,3 KB, mostrando uma lista JSON de usuários fictícios com id, nome, e-mail, CPF, status, telefone e cidade." width="1280" height="1097" loading="lazy">
+<figcaption>O Mock API logo depois de enviar “Listar usuários” ao servidor simulado.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Parte</th><th>Para que serve</th></tr></thead>
+<tbody>
+<tr><td><strong>Coleções</strong> (esquerda)</td><td>Lista as coleções e as requisições. Os botões criam coleções, duplicam, baixam e excluem. Em baixo ficam o <strong>Gerador de dados</strong>, o <strong>Importar</strong> e o <strong>Exportar tudo</strong>.</td></tr>
+<tr><td><strong>Método e endereço</strong></td><td>O método (GET, POST…) e a URL da requisição. Aceita <code>{{variáveis}}</code> e variáveis de caminho como <code>:id</code>.</td></tr>
+<tr><td><strong>Para onde enviar</strong></td><td>Servidor simulado, API real ou proxy local. Veja as seções a seguir.</td></tr>
+<tr><td><strong>Semente</strong></td><td>Fixa o sorteio. Em branco, cada envio gera dados novos.</td></tr>
+<tr><td><strong>Abas da requisição</strong></td><td>Parâmetros, Cabeçalhos, Autorização, Corpo, <strong>Resposta simulada</strong> (o que a rota devolve) e <strong>Regras</strong> (respostas especiais conforme a chamada).</td></tr>
+<tr><td><strong>Resposta</strong></td><td>Corpo, cabeçalhos e o que foi enviado. Mostra status, tempo, tamanho e a origem da resposta. Tem os botões Copiar e Baixar.</td></tr>
+<tr><td><strong>Ambiente ativo</strong> (topo)</td><td>Escolhe o conjunto de variáveis e abre a janela Ambientes.</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="passos-pt" aria-labelledby="h-passos-pt">
+<h2 id="h-passos-pt">Roteiro 1: chamar o servidor simulado</h2>
+<p>Na primeira abertura, o app já traz uma coleção de exemplo e um ambiente chamado <strong>Local</strong>, com <code>baseUrl</code> e <code>token</code> fictícios. Use-os para ver tudo funcionando.</p>
+<ol>
+<li>Abra o app. Na coleção <strong>Exemplo</strong>, clique em <strong>Listar usuários</strong>. Confira que o destino marcado é <strong>Servidor simulado (neste app)</strong>.</li>
+<li>Clique em <strong>Enviar</strong>. A resposta aparece embaixo: <strong>200 OK</strong>, com uma lista de cinco usuários fictícios.</li>
+<li>Na aba <strong>Parâmetros</strong>, ou direto na URL, troque <code>limit=5</code> por <code>limit=2</code> e envie de novo. Agora a lista tem dois usuários, porque o modelo da rota usa o parâmetro para decidir o tamanho.</li>
+<li>Preencha a <strong>Semente</strong> com <code>demo</code> e envie duas vezes: os dados são idênticos. Troque a semente por <code>outra</code>: os dados mudam. Apague a semente: a cada envio, dados novos.</li>
+<li>Clique em <strong>Buscar usuário</strong> e envie. A URL tem <code>/users/:id</code>, e a tabela de variáveis de caminho traz <code>id = 42</code>: a resposta devolve o <code>id</code> 42. Troque o valor para <code>0</code> e envie: uma regra devolve 404.</li>
+<li>Clique em <strong>Criar usuário</strong> e envie. A resposta é 201, com o nome e o e-mail que a requisição mandou no corpo. Agora, na aba <strong>Corpo</strong>, apague a linha do e-mail e envie de novo: o resultado é 400, por causa de uma regra. A seção “Regras, falhas e atraso” explica como ela funciona.</li>
+</ol>
+<p>Repare no texto sob o botão Enviar: “A resposta é gerada aqui, a partir da aba Resposta simulada da requisição que casa com o método e o caminho. Nada sai do navegador.”</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="rota-pt" aria-labelledby="h-rota-pt">
+<h2 id="h-rota-pt">Roteiro 2: criar a sua própria rota</h2>
+<p>No servidor simulado, <strong>a própria requisição define a rota</strong>: o método e o caminho da URL dela são o que o “servidor” responde. Para criar a rota <code>GET /clientes</code>:</p>
+<ol>
+<li>Na coleção, clique em <strong>+</strong> para criar uma requisição e dê o nome <strong>Listar clientes</strong>.</li>
+<li>Escolha o método <strong>GET</strong> e escreva a URL <code>{{baseUrl}}/clientes?limit=3</code>.</li>
+<li>Abra a aba <strong>Resposta simulada</strong>. Deixe marcado que a requisição define uma rota e confira o <strong>Status</strong> 200.</li>
+<li>No campo <strong>Corpo da resposta (modelo)</strong>, escreva:
+<pre class="code">{
+  "data|?limit=5": [
+    {
+      "id": "{{$index}}",
+      "name": "{{$name}}",
+      "email": "{{$email}}",
+      "status": "{{$pick:ativo*5,inativo,pendente}}",
+      "phone|omit:30": "{{$phone}}",
+      "createdAt": "{{$datetime:-90d,today}}"
+    }
+  ],
+  "page": "{{request.query.page:1|num}}"
+}</pre></li>
+<li>Clique em <strong>Prévia</strong> para ver um exemplo do resultado sem enviar nada. O botão <strong>Abrir no gerador</strong> leva o modelo para o gerador, onde dá para ajustar a quantidade.</li>
+<li>Clique em <strong>Enviar</strong>. A resposta traz três clientes, porque <code>limit=3</code> está na URL.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-resposta.png" alt="Aba Resposta simulada da requisição Listar usuários. No alto, a opção marcada “Esta requisição define uma rota no servidor simulado (método + caminho da URL)”, o status 200, os atrasos mínimo e máximo em milissegundos, as falhas simuladas em porcentagem e o status da falha. Abaixo, o editor dos cabeçalhos da resposta e o campo Corpo da resposta (modelo), com um JSON cheio de marcadores entre chaves duplas, e os botões Prévia e Abrir no gerador." width="942" height="1000" loading="lazy">
+<figcaption>A aba Resposta simulada: status, atraso, falhas simuladas, cabeçalhos e o modelo do corpo.</figcaption>
+</figure>
+<p>Para uma requisição que só <em>chama</em> a rota de outra, sem definir uma nova, desmarque a opção de rota na aba Resposta simulada. A chamada procura, entre todas as requisições da coleção, a que casa com o método e o caminho; quando há mais de uma, vale a mais específica, e um caminho fixo como <code>/users/me</code> ganha de <code>/users/:id</code>.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="gerador-pt" aria-labelledby="h-gerador-pt">
+<h2 id="h-gerador-pt">O gerador de dados</h2>
+<p>O gerador transforma um modelo em dados. Ele está em dois lugares: na aba Resposta simulada (e nas regras), para as respostas, e na janela <strong>Gerador de dados</strong>, para gerar uma lista de registros e copiá-la ou baixá-la. Nessa janela há modelos prontos (usuários, produtos, pedidos com itens, endereços e empresas), o campo <strong>Registros</strong> e o <strong>Formato</strong> de saída.</p>
+<figure>
+<img src="rc_images/MockApi-gerador.png" alt="Janela Gerador de dados com o exemplo Pedidos com itens. À esquerda, os campos Exemplo, Registros (3), Semente (demo) e Formato (JSON), o botão Gerar, o campo Modelo (JSON) com marcadores como {{$guid}}, {{$name}} e {{$pattern}}, e abaixo o resultado: pedidos em JSON, cada um com seus itens. À direita, o Catálogo de geradores, em grupos (Identificadores, Números e escolhas, Datas e horas, Pessoas e empresas…), com uma amostra de valor ao lado de cada gerador." width="980" height="874" loading="lazy">
+<figcaption>A janela Gerador de dados, com o modelo de pedidos e três registros gerados.</figcaption>
+</figure>
+<h3>A sintaxe</h3>
+<div class="table-wrap"><table class="syntax">
+<thead><tr><th>Escreva</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>{{$email}}</code></td><td>Um gerador. O texto entre chaves duplas, começando com <code>$</code>, vira um valor.</td></tr>
+<tr><td><code>{{$int:1,100}}</code></td><td>Um gerador com argumentos, depois dos dois pontos e separados por vírgula: um inteiro de 1 a 100.</td></tr>
+<tr><td><code>"id": "{{$index}}"</code></td><td>Quando o marcador é o valor inteiro, o tipo se mantém: sai o número <code>1</code>, não o texto <code>"1"</code>. Dentro de um texto maior, sai sempre texto.</td></tr>
+<tr><td><code>"itens|3-8": [ {…} ]</code></td><td>A chave com <code>|3-8</code> repete o modelo da lista de 3 a 8 vezes. Um número só (<code>|5</code>) fixa a quantidade.</td></tr>
+<tr><td><code>"data|?limit=5": [ {…} ]</code></td><td>A quantidade vem do parâmetro <code>limit</code> da chamada; sem ele, vale 5.</td></tr>
+<tr><td><code>"campo|omit:20": …</code></td><td>O campo some em 20% dos registros.</td></tr>
+<tr><td><code>{{$word|null:30}}</code></td><td>O valor vira <code>null</code> em 30% dos casos.</td></tr>
+<tr><td><code>{{$firstName>n}}</code></td><td>Gera um valor e guarda com o nome <code>n</code>. Vale dentro do registro atual.</td></tr>
+<tr><td><code>{{$email:@n,silva}}</code></td><td>O <code>@n</code> usa o valor guardado antes. Assim, o e-mail combina com o nome sorteado.</td></tr>
+<tr><td><code>{{$name|upper}}</code></td><td>Modificadores depois de <code>|</code>: <code>upper</code>, <code>lower</code>, <code>title</code>, <code>slug</code>, <code>num</code> (vira número) e <code>str</code> (vira texto).</td></tr>
+<tr><td><code>{{token}}</code></td><td>Uma variável do ambiente ativo.</td></tr>
+<tr><td><code>{{request.query.page}}</code></td><td>Dados da chamada recebida: <code>request.query.x</code>, <code>request.params.id</code>, <code>request.header.x</code>, <code>request.body.campo</code>, <code>request.method</code> e <code>request.path</code>. Com valor padrão: <code>{{request.query.page:1|num}}</code>.</td></tr>
+</tbody></table></div>
+<h3>O catálogo</h3>
+<p>O botão <strong>Catálogo de geradores</strong> lista todos, com uma amostra e a opção de inserir no modelo. São 38, em sete grupos:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Grupo</th><th>Geradores</th></tr></thead>
+<tbody>
+<tr><td><strong>Identificadores</strong></td><td><code>guid</code>, <code>index</code> e <code>index0</code> (posição do registro, de 1 ou de 0), <code>seq:início,passo</code>, <code>pattern:AAA-####</code> (<code>#</code> dígito, <code>A</code> letra maiúscula, <code>?</code> letra minúscula, <code>*</code> letra ou dígito)</td></tr>
+<tr><td><strong>Números e escolhas</strong></td><td><code>int:min,max</code>, <code>float:min,max,casas</code>, <code>money:min,max</code>, <code>bool:%verdadeiro</code>, <code>pick:a*3,b,c</code> (sorteia com pesos: <code>a</code> sai três vezes mais)</td></tr>
+<tr><td><strong>Datas e horas</strong></td><td><code>date:de,até</code>, <code>datetime:de,até</code>, <code>now</code>, <code>today</code>, <code>timestamp</code>. Os limites aceitam <code>today</code>, <code>-30d</code>, <code>+2w</code>, <code>-6m</code>, <code>+1y</code> ou <code>2026-01-31</code></td></tr>
+<tr><td><strong>Pessoas e empresas</strong></td><td><code>name</code>, <code>firstName</code>, <code>lastName</code>, <code>email</code>, <code>username</code>, <code>password:tamanho</code>, <code>phone</code>, <code>cpf</code>, <code>cnpj</code> (com <code>raw</code> saem só dígitos), <code>jobTitle</code>, <code>company</code></td></tr>
+<tr><td><strong>Lugares</strong></td><td><code>city</code>, <code>state</code>, <code>street</code>, <code>address</code>, <code>cep</code></td></tr>
+<tr><td><strong>Texto</strong></td><td><code>word</code>, <code>words:n</code>, <code>sentence:min,max</code>, <code>paragraph:n</code></td></tr>
+<tr><td><strong>Outros</strong></td><td><code>url</code>, <code>ip</code>, <code>color</code></td></tr>
+</tbody></table></div>
+<p>Os nomes do Postman também funcionam: <code>{{$randomInt}}</code>, <code>{{$randomFirstName}}</code>, <code>{{$randomUUID}}</code>, <code>{{$timestamp}}</code> e outros são traduzidos para o gerador equivalente. Sem argumentos, o <code>$randomInt</code> sorteia de 0 a 1000, como no Postman; o app aceita ainda <code>{{$randomInt:1,6}}</code> para escolher a faixa. <sup><a href="#ref-2-pt">[2]</a></sup></p>
+<p>O CPF e o CNPJ saem com dígitos verificadores corretos, para passar em validações de formulário, mas são números sorteados. Os nomes, cidades e endereços vêm de listas brasileiras embutidas no app.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="regras-pt" aria-labelledby="h-regras-pt">
+<h2 id="h-regras-pt">Regras, falhas e atraso</h2>
+<p>Uma API de verdade nem sempre responde 200. Para testar como o seu sistema reage, o servidor simulado sabe errar, demorar e responder de outro jeito conforme a chamada.</p>
+<figure>
+<img src="rc_images/MockApi-regras.png" alt="Aba Regras da requisição Criar usuário. Texto explicativo: as regras são testadas de cima para baixo e vale a primeira que casar; se nenhuma casar, vale a resposta simulada padrão; as falhas simuladas têm prioridade sobre as regras. A Regra 1 diz: se campo do corpo (JSON) email não existe, então status 400 com o corpo {“error”: “O campo email é obrigatório”}. A Regra 2 diz: se cabeçalho Authorization não existe, então status 401 com o corpo {“error”: “Envie o token de autorização”}. Cada regra tem setas para subir e descer, o botão de excluir, Prévia e Abrir no gerador." width="942" height="1015" loading="lazy">
+<figcaption>A aba Regras de “Criar usuário”: dois testes, 400 sem e-mail e 401 sem o cabeçalho Authorization.</figcaption>
+</figure>
+<h3>Regras</h3>
+<p>Cada regra tem uma condição e uma resposta. A condição olha para <strong>uma parte da chamada</strong> (parâmetro de consulta, cabeçalho, campo do corpo em JSON, variável de caminho ou método), um <strong>nome</strong> e um <strong>teste</strong>: é igual a, é diferente de, contém, existe, não existe, casa com regex, é maior que ou é menor que. A resposta é um status e um modelo de corpo, que aceita os mesmos marcadores do corpo padrão.</p>
+<p>A ordem de decisão é esta:</p>
+<ol>
+<li>Primeiro, as <strong>falhas simuladas</strong>, se o sorteio cair nelas.</li>
+<li>Depois, as <strong>regras</strong>, de cima para baixo. Vale a primeira que casar; as setas ao lado de cada regra mudam a ordem.</li>
+<li>Por fim, a <strong>resposta simulada padrão</strong>.</li>
+</ol>
+<h3>Falhas simuladas e atraso</h3>
+<p>Na aba Resposta simulada, <strong>Falhas simuladas (%)</strong> faz uma parte das chamadas responder com o <strong>Status da falha</strong> escolhido, como 503. Isso permite testar tentativas repetidas e mensagens de erro. Os <strong>atrasos mínimo e máximo</strong> (em milissegundos) fazem a resposta demorar um tempo sorteado entre os dois, para ver como a tela se comporta com uma rede lenta. <sup><a href="#ref-3-pt">[3]</a></sup></p>
+<p>Como a semente também comanda esses sorteios, uma série de chamadas com a mesma semente falha nas mesmas rodadas. É o que torna possível repetir um teste de falhas. A seção “Executar em lote” mostra isso.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="entrada-pt" aria-labelledby="h-entrada-pt">
+<h2 id="h-entrada-pt">Corpo, parâmetros, autorização e ambientes</h2>
+<ul>
+<li><strong>Parâmetros.</strong> A tabela de parâmetros de consulta edita a parte depois do <code>?</code> da URL, e o contrário também vale. Variáveis de caminho (<code>:id</code>) aparecem em uma tabela própria.</li>
+<li><strong>Cabeçalhos.</strong> Pares nome e valor, cada um com caixa para ligar ou desligar. Os valores aceitam <code>{{variáveis}}</code> e geradores.</li>
+<li><strong>Autorização.</strong> Escolha o tipo (por exemplo, Bearer token) e preencha os valores, que também aceitam <code>{{variáveis}}</code>. O app monta o cabeçalho <code>Authorization</code> por você. Numa API real, a credencial vai pela rede: use só dados de teste.</li>
+<li><strong>Corpo.</strong> O conteúdo enviado em POST, PUT e PATCH. Os geradores funcionam aqui também, e cada envio produz um corpo novo. Isso é útil para disparar a mesma chamada com dados diferentes.</li>
+<li><strong>Ambientes.</strong> A janela <strong>Ambientes</strong> guarda variáveis por ambiente (Local, Homologação…). Troque o ambiente ativo no topo e as URLs e cabeçalhos acompanham. O valor de uma variável também aceita geradores, como <code>{{$guid}}</code>. Variável que não existe no ambiente ativo gera um aviso, e o marcador é mantido como está.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="real-pt" aria-labelledby="h-real-pt">
+<h2 id="h-real-pt">API real e proxy local</h2>
+<p>Além do servidor simulado, o app serve de cliente para APIs de verdade, com os dados gerados no corpo, nos cabeçalhos e nos parâmetros. São os outros dois destinos:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Destino</th><th>O que acontece</th><th>Quando usar</th></tr></thead>
+<tbody>
+<tr><td><strong>Servidor simulado</strong></td><td>A resposta é gerada no navegador. Nada sai dele.</td><td>Desenvolver e testar sem depender da API.</td></tr>
+<tr><td><strong>API real (rede)</strong></td><td>O navegador chama a URL direto. Só endereços <code>https</code> e <code>localhost</code> são permitidos.</td><td>APIs que liberam o CORS para páginas de outros sites.</td></tr>
+<tr><td><strong>Via proxy local</strong></td><td>A chamada passa por <code>proxy-mock.py</code>, no seu computador, que repassa à API.</td><td>APIs que não liberam o CORS, ou que ficam na rede interna.</td></tr>
+</tbody></table></div>
+<h3>Por que existe o proxy</h3>
+<p>O navegador só entrega à página a resposta de outro site se esse site disser, nos cabeçalhos da resposta, que aceita aquela origem. Antes de certas chamadas, como um POST com JSON, o navegador ainda faz um pedido prévio com o método OPTIONS para perguntar isso. <sup><a href="#ref-6-pt">[6]</a></sup> Muitas APIs não respondem a essa pergunta como a página precisa, e nada que o app faça muda isso, porque a regra é do navegador. O proxy resolve do outro lado: roda no seu computador, recebe a chamada do app, fala com a API (programas Python não têm essa regra) e devolve a resposta com os cabeçalhos de CORS que o navegador pede.</p>
+<h3>Como usar o proxy</h3>
+<ol>
+<li>No destino da requisição, escolha <strong>Via proxy local</strong>.</li>
+<li>Em <strong>Destino do proxy (API)</strong>, escreva o endereço da API, como <code>https://api.exemplo.com</code> ou <code>{{baseUrl}}</code>. Deixando vazio, vale o endereço da própria requisição.</li>
+<li>Clique em <strong>Baixar proxy (Python)</strong>. O arquivo <code>proxy-mock.py</code> já vem com o destino e a porta (padrão 8788), no idioma da tela.</li>
+<li>Abra um terminal na pasta do download e rode o proxy, deixando a janela aberta:
+<pre class="code">python proxy-mock.py</pre></li>
+<li>Clique em <strong>Testar conexão</strong>. O app confirma “Proxy ativo, encaminhando para…” e avisa se o destino do proxy for diferente do campo da tela.</li>
+<li>Envie a requisição. A resposta aparece como qualquer outra, com a origem indicada.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-proxy.png" alt="Mock API com o destino “Via proxy local” marcado. Abaixo das opções de destino aparecem o campo Endereço do proxy (http://127.0.0.1:8788), o campo Destino do proxy (API) com https://api.exemplo.test, os botões Baixar proxy (Python) e Testar conexão e o quadro de ajuda aberto, com o título “Por que um proxy local?”, a explicação sobre o CORS e as instruções de uso." width="942" height="636" loading="lazy">
+<figcaption>O modo “Via proxy local”, com o endereço, o destino e a ajuda aberta.</figcaption>
+</figure>
+<p>O proxy usa só a biblioteca padrão do Python 3, sem instalar nada. Ele usa o servidor HTTP embutido, que a documentação do Python avisa não ser indicado para produção: aqui ele só atende o seu computador, enquanto a janela estiver aberta. <sup><a href="#ref-7-pt">[7]</a></sup> Redirecionamentos da API são seguidos pelo proxy, e uma falha ao falar com a API volta como erro 502. <sup><a href="#ref-8-pt">[8]</a></sup> Para um ambiente de teste com certificado não confiável, rode <code>python proxy-mock.py --insecure</code>.</p>
+<p><strong>Rede privada.</strong> O Chrome definiu um cabeçalho para que uma página pública possa chamar endereços da rede local: o pedido leva <code>Access-Control-Request-Private-Network: true</code> e a resposta deve trazer <code>Access-Control-Allow-Private-Network: true</code>, o que o proxy faz. <sup><a href="#ref-9-pt">[9]</a></sup> Se o navegador pedir permissão para acessar a rede local, permita para este site.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="lote-pt" aria-labelledby="h-lote-pt">
+<h2 id="h-lote-pt">Executar em lote</h2>
+<p>O botão <strong>Executar em lote</strong> repete uma requisição, ou a coleção inteira em ordem, várias vezes. Serve para ver um volume de respostas, medir tempo e conferir como a sua tela lida com falhas.</p>
+<ol>
+<li>Clique em <strong>Pedidos (instável)</strong>, na coleção de exemplo, e depois em <strong>Executar em lote</strong>.</li>
+<li>Em <strong>Executar</strong>, deixe “Só esta requisição”. Escolha as <strong>Rodadas</strong> (10), o <strong>Intervalo</strong> entre elas em milissegundos e, se quiser, marque <strong>Parar no primeiro erro</strong>.</li>
+<li>Clique em <strong>Iniciar</strong>. A tabela mostra, rodada a rodada, o status, o tempo e a semente usada.</li>
+<li>Com uma <strong>semente</strong> preenchida, a rodada N usa a semente <code>semente#N</code> (por exemplo, <code>demo#1</code>, <code>demo#2</code>…). Rodar de novo com a mesma semente repete exatamente a mesma sequência de sucessos e falhas.</li>
+<li>Use <strong>Baixar resultados (JSON)</strong> para guardar o resultado.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-lote.png" alt="Janela Executar em lote, concluída: 10 chamadas, 6 ok e 4 com erros. Os campos mostram Executar “Só esta requisição”, 10 rodadas, intervalo 0, a caixa Parar no primeiro erro desmarcada e o botão Iniciar. A tabela lista as rodadas de 1 a 10 da requisição Pedidos (instável), com status 503 (em vermelho) nas rodadas 1, 5, 9 e 10 e 200 (em verde) nas outras, o tempo em milissegundos e as sementes demo#1 a demo#10." width="980" height="720" loading="lazy">
+<figcaption>Dez rodadas de “Pedidos (instável)” com a semente demo: quatro respostas 503, sempre nas mesmas rodadas.</figcaption>
+</figure>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="postman-pt" aria-labelledby="h-postman-pt">
+<h2 id="h-postman-pt">Importar, exportar e gerar código</h2>
+<ul>
+<li><strong>Importar.</strong> O botão aceita coleções e ambientes do Postman (v2.1) e backups deste app. Dá para arrastar o arquivo para a página. O app informa quantas coleções, requisições e ambientes entraram, ou avisa que não reconheceu o arquivo.</li>
+<li><strong>Exportar.</strong> O botão de cada coleção a baixa no formato do Postman v2.1; <strong>Exportar tudo</strong> gera um backup com coleções e ambientes. Um item do Postman tem uma requisição e pode ter várias respostas de exemplo; o app guarda a resposta simulada como um desses exemplos e coloca os demais ajustes num campo próprio, <code>x-mockapi</code>. <sup><a href="#ref-5-pt">[5]</a></sup></li>
+<li><strong>Código.</strong> O botão <strong>Código</strong> mostra a requisição atual pronta para copiar em três formatos: cURL, JavaScript (<code>fetch</code>) e Python (<code>requests</code>). O código usa os valores do ambiente e uma amostra dos dados gerados.</li>
+</ul>
+<p>Os arquivos de ambiente do Postman levam as variáveis, mas, por serem de outra ferramenta, convém conferir no app se tudo entrou como esperado, em especial valores secretos, que nunca devem ser colocados num arquivo compartilhado.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="seguranca-pt" aria-labelledby="h-seguranca-pt">
+<h2 id="h-seguranca-pt">Segurança e privacidade</h2>
+<ul>
+<li><strong>No servidor simulado, nenhum dado sai do navegador.</strong> Coleções, ambientes e semente ficam no armazenamento local da página, neste navegador e neste computador.</li>
+<li><strong>Só “API real” e “proxy local” usam a rede.</strong> E só para o endereço que você escreveu. O app não envia nada a outro lugar.</li>
+<li><strong>A política de segurança da página limita as conexões</strong> a <code>https:</code>, <code>http://localhost</code> e <code>http://127.0.0.1</code>. Uma API só com <code>http</code> em outra máquina não é aceita no modo direto.</li>
+<li><strong>O proxy só escuta em 127.0.0.1</strong> (só o seu computador o alcança) e só repassa ao destino que foi gravado no próprio arquivo. Ele só aceita chamadas vindas deste site ou de localhost e confere o nome do servidor na chamada, para que outro site não o use. A chamada de uma página https a <code>http://127.0.0.1</code> é aceita porque esses endereços contam como origens seguras. <sup><a href="#ref-10-pt">[10]</a></sup></li>
+<li><strong>Credenciais de teste.</strong> Tokens e senhas digitados ficam guardados no navegador junto com a coleção. Use só dados de teste, nunca uma credencial de produção, e não exporte nem compartilhe coleções que tenham segredos.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="erros-pt" aria-labelledby="h-erros-pt">
+<h2 id="h-erros-pt">Erros comuns</h2>
+<ul class="myths">
+<li><h3>“Nenhuma rota simulada para GET /…”</h3><p>Nenhuma requisição define uma rota com aquele método e caminho. O app sugere criar uma e deixar a rota ativa. Confira se a opção de rota está marcada na aba Resposta simulada da requisição certa e se o método bate: <code>GET /users</code> não responde a um POST.</p></li>
+<li><h3>O marcador apareceu como texto, com as chaves</h3><p>O gerador não existe (confira a grafia no Catálogo) ou a variável não existe no ambiente ativo. O app avisa os dois casos e mantém o texto original.</p></li>
+<li><h3>O JSON do modelo está inválido</h3><p>Falta uma vírgula, uma aspa ou uma chave. A aba avisa o erro. Lembre-se de que os marcadores precisam estar entre aspas, como <code>"{{$int:1,9}}"</code>; a saída mantém o tipo, e o valor sai como número.</p></li>
+<li><h3>Os dados mudam a cada envio</h3><p>É o esperado quando a semente está em branco. Preencha a semente para repetir o resultado.</p></li>
+<li><h3>“Não foi possível chamar a API”</h3><p>As causas comuns, segundo o próprio aviso do app: servidor fora do ar, CORS não liberado, certificado inválido ou URL <code>http</code> que não seja localhost. Se for CORS ou rede interna, use o proxy local. <sup><a href="#ref-6-pt">[6]</a></sup></p></li>
+<li><h3>O proxy não conecta</h3><p>Ele não está rodando, a porta é outra ou a janela foi fechada. Rode <code>python proxy-mock.py</code> de novo e clique em Testar conexão. Se o destino do proxy não for o do campo da tela, reinicie-o com o destino certo.</p></li>
+<li><h3>A regra não casou</h3><p>As regras valem de cima para baixo, e as falhas simuladas vêm antes de todas. Confira também a grafia do nome (cabeçalhos não diferenciam maiúsculas e minúsculas) e se o teste é “existe” ou “é igual a”.</p></li>
+<li><h3>Perdi as coleções</h3><p>Os dados ficam no armazenamento local do navegador: limpar os dados do site, usar outro navegador ou outro perfil mostra um app vazio. Exporte um backup de vez em quando.</p></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="revisao-pt" aria-labelledby="h-revisao-pt">
+<h2 id="h-revisao-pt">Revisão rápida</h2>
+<div class="recap">
+<h3>Para lembrar</h3>
+<ul>
+<li>No servidor simulado, <strong>a URL e o método da requisição são a rota</strong>, e a aba Resposta simulada é o que ela devolve.</li>
+<li>Marcadores como <code>{{$name}}</code> viram dados; um marcador sozinho mantém o tipo; <code>|3-8</code> repete, <code>|omit:20</code> omite e <code>|null:10</code> anula.</li>
+<li><strong>Mesma semente, mesmo resultado</strong>, inclusive nas falhas simuladas e nas rodadas do lote (<code>semente#N</code>).</li>
+<li>Ordem de decisão: falhas simuladas, regras de cima para baixo, resposta padrão.</li>
+<li>Para APIs reais que bloqueiam o navegador (CORS), use o <strong>proxy local</strong>.</li>
+<li>Coleções e ambientes são trocados no formato do Postman v2.1.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>Quero que <code>GET /users/42</code> devolva um usuário com <code>id</code> 42. O que faço?</summary><p>Crie uma requisição com a URL <code>{{baseUrl}}/users/:id</code> e, na Resposta simulada, use <code>"id": "{{request.params.id|num}}"</code>. A chamada <code>/users/42</code> casa com a rota e <code>id</code> vale 42.</p></details>
+<details><summary>Como faço a minha lista ter de 3 a 8 itens, e alguns campos faltarem?</summary><p>Use <code>"itens|3-8": [ … ]</code> para a quantidade e <code>"campo|omit:20"</code> para o campo faltar em 20% dos registros.</p></details>
+<details><summary>Como repito uma falha 503 que apareceu num teste?</summary><p>Preencha a semente. Com ela, o sorteio das falhas se repete; no lote, a rodada N usa <code>semente#N</code>, e a mesma semente reproduz as mesmas rodadas com erro.</p></details>
+<details><summary>A API de verdade não deixa o navegador ler a resposta. E agora?</summary><p>É o CORS. Escolha “Via proxy local”, baixe o <code>proxy-mock.py</code>, rode-o e deixe a janela aberta.</p></details>
+</div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="referencias-pt" aria-labelledby="h-referencias-pt">
+<h2 id="h-referencias-pt">Referências</h2>
+<ol class="refs">
+<li id="ref-1-pt">Postman, <strong>Set up mock servers</strong>, Postman Docs, acesso em 28/12/2026, <a href="https://learning.postman.com/docs/design-apis/mock-apis/set-up-mock-servers/" rel="noopener">learning.postman.com</a>. Descreve o mock server como um substituto sempre disponível da API, que devolve exemplos salvos conforme a requisição recebida.</li>
+<li id="ref-2-pt">Postman, <strong>Dynamic variables</strong>, Postman Docs, acesso em 28/12/2026, <a href="https://learning.postman.com/docs/tests-and-scripts/write-scripts/variables-list/" rel="noopener">learning.postman.com</a>. Lista as variáveis dinâmicas, como <code>{{$guid}}</code>, <code>{{$randomInt}}</code> (de 0 a 1000), <code>{{$randomFirstName}}</code> e <code>{{$timestamp}}</code>. O app aceita esses nomes e acrescenta a sintaxe própria de argumentos, repetição e regras.</li>
+<li id="ref-3-pt">IETF, <strong>RFC 9110: HTTP Semantics</strong>, junho de 2022, acesso em 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes" rel="noopener">rfc-editor.org</a>. Define as classes de status (1xx a 5xx) e os nomes dos códigos citados aqui, como 200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 404 Not Found, 500, 502 Bad Gateway e 503 Service Unavailable.</li>
+<li id="ref-4-pt">IETF, <strong>RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format</strong>, acesso em 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener">rfc-editor.org</a>. Define os tipos de valor do JSON: objeto, lista, número, texto, <code>true</code>, <code>false</code> e <code>null</code>.</li>
+<li id="ref-5-pt">Postman, <strong>Collection Format v2.1.0</strong>, documentação do esquema, acesso em 28/12/2026, <a href="https://schema.postman.com/json/collection/v2.1.0/docs/index.html" rel="noopener">schema.postman.com</a>. Descreve o formato das coleções, em que cada item tem uma requisição e pode ter várias respostas de exemplo.</li>
+<li id="ref-6-pt">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, acesso em 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explica por que o navegador só entrega a resposta de outro site quando ele permite, o pedido prévio (<em>preflight</em>, com o método OPTIONS) e o cabeçalho <code>Access-Control-Expose-Headers</code>, que amplia os cabeçalhos que a página pode ler.</li>
+<li id="ref-7-pt">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentação do Python 3, acesso em 28/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Avisa que o módulo não é recomendado para produção. <code>ThreadingHTTPServer</code>, que o proxy usa, existe desde o Python 3.7.</li>
+<li id="ref-8-pt">Python Software Foundation, <strong>urllib.request — Extensible library for opening URLs</strong>, documentação do Python 3, acesso em 28/12/2026, <a href="https://docs.python.org/3/library/urllib.request.html" rel="noopener">docs.python.org</a>. Informa que a biblioteca segue redirecionamentos por padrão, base do comportamento do proxy.</li>
+<li id="ref-9-pt">Chrome for Developers, <strong>Private Network Access: introducing preflights</strong>, acesso em 28/12/2026, <a href="https://developer.chrome.com/blog/private-network-access-preflight/" rel="noopener">developer.chrome.com</a>. Descreve o cabeçalho de pedido <code>Access-Control-Request-Private-Network: true</code> e o de resposta <code>Access-Control-Allow-Private-Network: true</code>, que o proxy envia. O artigo não diz em que versões o Chrome já aplica a regra, por isso o tutorial não afirma isso.</li>
+<li id="ref-10-pt">MDN Web Docs, <strong>Secure contexts</strong>, acesso em 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" rel="noopener">developer.mozilla.org</a>. Explica que <code>localhost</code> e os endereços 127.0.0.0/8 são tratados como potencialmente confiáveis. A página de <strong>Mixed content</strong>, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content" rel="noopener">developer.mozilla.org</a>, acrescenta que endereços de loopback são tratados como origens seguras, razão pela qual uma página https pode chamar o proxy em <code>http://127.0.0.1</code>.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+
+<!-- ===================== EN ===================== -->
+<div id="en" role="tabpanel" aria-labelledby="tab-en" lang="en" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projects</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Mock API: tutorial</h1>
+      <p class="dek">How to set up a pretend server to test systems: register routes in the Postman style, generate fictional data with rules and, if you need to, call a real API, all in a single HTML file.</p>
+      <div class="byline">
+        <span>By <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Published on <time datetime="2026-12-28">28 December 2026</time></span>
+        <span class="credit">Reviewed and formatted using Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-en">
+    <h2 id="toc-en">Contents</h2>
+    <ol>
+      <li><a href="#intro-en">What Mock API is</a></li>
+      <li><a href="#conceitos-en">Glossary in plain language</a></li>
+      <li><a href="#tela-en">The screen, in parts</a></li>
+      <li><a href="#passos-en">Walkthrough 1: call the mock server</a></li>
+      <li><a href="#rota-en">Walkthrough 2: create your own route</a></li>
+      <li><a href="#gerador-en">The data generator</a></li>
+      <li><a href="#regras-en">Rules, failures and delay</a></li>
+      <li><a href="#entrada-en">Body, parameters, authorization and environments</a></li>
+      <li><a href="#real-en">Real API and local proxy</a></li>
+      <li><a href="#lote-en">Run in batch</a></li>
+      <li><a href="#postman-en">Import, export and generate code</a></li>
+      <li><a href="#seguranca-en">Security and privacy</a></li>
+      <li><a href="#erros-en">Common mistakes</a></li>
+      <li><a href="#revisao-en">Quick review</a></li>
+      <li><a href="#referencias-en">References</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-en" aria-labelledby="h-intro-en">
+<h2 id="h-intro-en">What Mock API is</h2>
+<p>Mock API is a “pretend server” that runs inside the browser. You register requests as you would in Postman (method, address, headers, body) and say what each route should return. When you send a request, the app answers with data generated on the spot, with no server involved. It is useful for testing a screen, an integration or a report before the real API is ready. <sup><a href="#ref-1-en">[1]</a></sup></p>
+<p><a class="launch" href="mock-api.html#en">Open Mock API <span aria-hidden="true">→</span></a></p>
+<p>It is a single HTML file that opens in the browser, with nothing to install. The answers come from a data generator with rules: you write a template in JSON and the app fills each placeholder, such as <code>{{$name}}</code> or <code>{{$int:1,100}}</code>, with a new value. <sup><a href="#ref-2-en">[2]</a></sup></p>
+<h3>What to know before you start</h3>
+<ul>
+<li><strong>There are three destinations for sending.</strong> “Mock server” (the default: everything happens in the browser), “Real API” (the call goes over the network) and “Via local proxy” (the call goes through a Python program on your computer).</li>
+<li><strong>With the mock server, nothing leaves the browser.</strong> There is no account, no server and no data upload.</li>
+<li><strong>The same seed gives the same result.</strong> This lets you repeat a test with exactly the same data.</li>
+<li><strong>The generated data is fictional.</strong> Names, e-mails, CPF and CNPJ numbers come from built-in lists and formulas, and do not belong to real people. Even so, do not use a generated CPF where a genuine one is required.</li>
+<li><strong>The app’s data stays only in your browser</strong> (the page’s local storage). Export a backup if you want to keep it.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="conceitos-en" aria-labelledby="h-conceitos-en">
+<h2 id="h-conceitos-en">Glossary in plain language</h2>
+<dl class="glossary">
+<dt>Mock</dt><dd>An imitation of a service, which answers like the original but with prepared data. Postman, for instance, calls a mock server an always-available server that returns saved examples, picked according to the request received. <sup><a href="#ref-1-en">[1]</a></sup></dd>
+<dt>API and route</dt><dd>An API is the set of addresses a system offers to other programs. Each address with a method (GET, POST…) is a route, such as <code>GET /users</code>.</dd>
+<dt>Method</dt><dd>The verb of the request: GET reads, POST creates, PUT and PATCH change, DELETE removes.</dd>
+<dt>Status</dt><dd>The number that sums up the result: 2xx worked, 4xx the request has a problem, 5xx the server failed. 200 is “OK”, 201 “Created”, 400 “Bad Request”, 401 “Unauthorized”, 404 “Not Found”, 500 “Internal Server Error”. <sup><a href="#ref-3-en">[3]</a></sup></dd>
+<dt>Header</dt><dd>An extra piece of information that travels with the request or the response, such as the content type (<code>Content-Type</code>) or the credential (<code>Authorization</code>).</dd>
+<dt>Body and JSON</dt><dd>The body is the main content of the message. JSON is the text format most used for it, with objects (<code>{…}</code>), lists (<code>[…]</code>), strings, numbers, <code>true</code>, <code>false</code> and <code>null</code>. <sup><a href="#ref-4-en">[4]</a></sup></dd>
+<dt>Query parameter</dt><dd>What comes after the <code>?</code> in the address: <code>/users?limit=5&amp;page=2</code>.</dd>
+<dt>Path variable</dt><dd>A variable part of the address, written with a colon: in <code>/users/:id</code>, the call <code>/users/42</code> makes <code>id</code> equal 42.</dd>
+<dt>Template</dt><dd>The JSON that describes the response, with placeholders in place of values. The app replaces each placeholder with generated data.</dd>
+<dt>Generator</dt><dd>A placeholder that starts with <code>$</code>, such as <code>{{$email}}</code>. Postman has similar placeholders, such as <code>{{$guid}}</code> and <code>{{$randomInt}}</code>, and the app accepts those names. <sup><a href="#ref-2-en">[2]</a></sup></dd>
+<dt>Seed</dt><dd>A text that starts the draw. With the same seed, the app draws the same sequence of values.</dd>
+<dt>Environment</dt><dd>A set of variables, such as <code>baseUrl</code> and <code>token</code>, used with <code>{{name}}</code> in addresses, headers and bodies.</dd>
+<dt>Collection</dt><dd>A group of saved requests. The exchange format is that of Postman collections, version 2.1. <sup><a href="#ref-5-en">[5]</a></sup></dd>
+<dt>CORS</dt><dd>The browser rule that stops a page from reading another site’s response unless that site allows it. <sup><a href="#ref-6-en">[6]</a></sup></dd>
+<dt>Local proxy</dt><dd>A program on your computer that forwards the app’s calls to an API and returns the response with the CORS permission the browser demands.</dd>
+</dl>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="tela-en" aria-labelledby="h-tela-en">
+<h2 id="h-tela-en">The screen, in parts</h2>
+<figure>
+<img src="rc_images/MockApi-tela-en.png" alt="Mock API screen. On the left, the Collections panel with the Example collection and four requests: List users, Get user, Create user and Orders (flaky), plus the Data generator, Import and Export all buttons. On the right, at the top, the List users request, GET method, address {{baseUrl}}/users?limit=5, the Mock server destination selected, the seed demo and the Send, Run in batch and Code buttons; below, the Params, Headers, Auth, Body, Mock response and Rules tabs. At the bottom, the 200 OK response in 1 ms, 1.3 KB, showing a JSON list of fictional users with id, name, e-mail, CPF, status, phone and city." width="1280" height="1097" loading="lazy">
+<figcaption>Mock API right after sending “List users” to the mock server.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Part</th><th>What it is for</th></tr></thead>
+<tbody>
+<tr><td><strong>Collections</strong> (left)</td><td>Lists the collections and requests. The buttons create collections, duplicate, download and delete. At the bottom are <strong>Data generator</strong>, <strong>Import</strong> and <strong>Export all</strong>.</td></tr>
+<tr><td><strong>Method and address</strong></td><td>The method (GET, POST…) and the URL of the request. It accepts <code>{{variables}}</code> and path variables such as <code>:id</code>.</td></tr>
+<tr><td><strong>Where to send</strong></td><td>Mock server, real API or local proxy. See the next sections.</td></tr>
+<tr><td><strong>Seed</strong></td><td>Fixes the draw. When empty, every send generates new data.</td></tr>
+<tr><td><strong>Request tabs</strong></td><td>Params, Headers, Auth, Body, <strong>Mock response</strong> (what the route returns) and <strong>Rules</strong> (special responses depending on the call).</td></tr>
+<tr><td><strong>Response</strong></td><td>Body, headers and what was sent. Shows status, time, size and where the response came from. It has Copy and Download buttons.</td></tr>
+<tr><td><strong>Active environment</strong> (top)</td><td>Picks the set of variables and opens the Environments window.</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="passos-en" aria-labelledby="h-passos-en">
+<h2 id="h-passos-en">Walkthrough 1: call the mock server</h2>
+<p>On first launch, the app already brings a sample collection and an environment called <strong>Local</strong>, with fictional <code>baseUrl</code> and <code>token</code>. Use them to see everything working.</p>
+<ol>
+<li>Open the app. In the <strong>Example</strong> collection, click <strong>List users</strong>. Check that the selected destination is <strong>Mock server (in this app)</strong>.</li>
+<li>Click <strong>Send</strong>. The response appears below: <strong>200 OK</strong>, with a list of five fictional users.</li>
+<li>In the <strong>Params</strong> tab, or straight in the URL, change <code>limit=5</code> to <code>limit=2</code> and send again. Now the list has two users, because the route’s template uses the parameter to decide the size.</li>
+<li>Fill the <strong>Seed</strong> with <code>demo</code> and send twice: the data is identical. Change the seed to <code>other</code>: the data changes. Clear the seed: new data on every send.</li>
+<li>Click <strong>Get user</strong> and send. The URL has <code>/users/:id</code>, and the path variables table holds <code>id = 42</code>: the response returns <code>id</code> 42. Change the value to <code>0</code> and send: a rule returns 404.</li>
+<li>Click <strong>Create user</strong> and send. The response is 201, with the name and e-mail the request sent in its body. Now, in the <strong>Body</strong> tab, delete the e-mail line and send again: the result is 400, because of a rule. The section “Rules, failures and delay” explains how it works.</li>
+</ol>
+<p>Note the text under the Send button: “The response is generated here, from the Mock response tab of the request that matches the method and path. Nothing leaves the browser.”</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="rota-en" aria-labelledby="h-rota-en">
+<h2 id="h-rota-en">Walkthrough 2: create your own route</h2>
+<p>In the mock server, <strong>the request itself defines the route</strong>: its method and URL path are what the “server” answers. To create the route <code>GET /customers</code>:</p>
+<ol>
+<li>In the collection, click <strong>+</strong> to create a request and name it <strong>List customers</strong>.</li>
+<li>Choose the <strong>GET</strong> method and write the URL <code>{{baseUrl}}/customers?limit=3</code>.</li>
+<li>Open the <strong>Mock response</strong> tab. Leave the option that the request defines a route ticked and check that the <strong>Status</strong> is 200.</li>
+<li>In the <strong>Response body (template)</strong> field, write:
+<pre class="code">{
+  "data|?limit=5": [
+    {
+      "id": "{{$index}}",
+      "name": "{{$name}}",
+      "email": "{{$email}}",
+      "status": "{{$pick:ativo*5,inativo,pendente}}",
+      "phone|omit:30": "{{$phone}}",
+      "createdAt": "{{$datetime:-90d,today}}"
+    }
+  ],
+  "page": "{{request.query.page:1|num}}"
+}</pre></li>
+<li>Click <strong>Preview</strong> to see a sample of the result without sending anything. The <strong>Open in generator</strong> button takes the template to the generator, where you can adjust the quantity.</li>
+<li>Click <strong>Send</strong>. The response has three customers, because <code>limit=3</code> is in the URL.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-resposta-en.png" alt="Mock response tab of the List users request. At the top, the ticked option “This request defines a route on the mock server (method + URL path)”, the 200 status, the minimum and maximum delays in milliseconds, the simulated failures in percent and the failure status. Below, the response headers editor and the Response body (template) field, with a JSON full of placeholders in double braces, and the Preview and Open in generator buttons." width="942" height="981" loading="lazy">
+<figcaption>The Mock response tab: status, delay, simulated failures, headers and the body template.</figcaption>
+</figure>
+<p>For a request that only <em>calls</em> another’s route, without defining a new one, untick the route option in the Mock response tab. The call looks, among all the requests in the collection, for the one that matches the method and path; when there is more than one, the most specific wins, and a fixed path such as <code>/users/me</code> beats <code>/users/:id</code>.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="gerador-en" aria-labelledby="h-gerador-en">
+<h2 id="h-gerador-en">The data generator</h2>
+<p>The generator turns a template into data. It is in two places: in the Mock response tab (and in the rules), for the responses, and in the <strong>Data generator</strong> window, to generate a list of records and copy or download it. That window has ready-made templates (users, products, orders with items, addresses and companies), the <strong>Records</strong> field and the output <strong>Format</strong>.</p>
+<figure>
+<img src="rc_images/MockApi-gerador-en.png" alt="Data generator window with the Orders with items example. On the left, the Example, Records (3), Seed (demo) and Format (JSON) fields, the Generate button, the Template (JSON) field with placeholders such as {{$guid}}, {{$name}} and {{$pattern}}, and below it the result: orders in JSON, each with its items. On the right, the Generator catalog, in groups (Identifiers, Numbers and choices, Dates and times, People and companies…), with a sample value beside each generator." width="980" height="874" loading="lazy">
+<figcaption>The Data generator window, with the orders template and three generated records.</figcaption>
+</figure>
+<h3>The syntax</h3>
+<div class="table-wrap"><table class="syntax">
+<thead><tr><th>Write</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td><code>{{$email}}</code></td><td>A generator. The text between double braces, starting with <code>$</code>, becomes a value.</td></tr>
+<tr><td><code>{{$int:1,100}}</code></td><td>A generator with arguments, after the colon and separated by commas: an integer from 1 to 100.</td></tr>
+<tr><td><code>"id": "{{$index}}"</code></td><td>When the placeholder is the whole value, the type is kept: the number <code>1</code> comes out, not the text <code>"1"</code>. Inside a longer text, the result is always text.</td></tr>
+<tr><td><code>"items|3-8": [ {…} ]</code></td><td>A key with <code>|3-8</code> repeats the list template 3 to 8 times. A single number (<code>|5</code>) fixes the quantity.</td></tr>
+<tr><td><code>"data|?limit=5": [ {…} ]</code></td><td>The quantity comes from the call’s <code>limit</code> parameter; without it, it is 5.</td></tr>
+<tr><td><code>"field|omit:20": …</code></td><td>The field disappears in 20% of the records.</td></tr>
+<tr><td><code>{{$word|null:30}}</code></td><td>The value becomes <code>null</code> in 30% of the cases.</td></tr>
+<tr><td><code>{{$firstName>n}}</code></td><td>Generates a value and stores it under the name <code>n</code>. It holds within the current record.</td></tr>
+<tr><td><code>{{$email:@n,silva}}</code></td><td><code>@n</code> uses the value stored earlier. That way the e-mail matches the drawn name.</td></tr>
+<tr><td><code>{{$name|upper}}</code></td><td>Modifiers after <code>|</code>: <code>upper</code>, <code>lower</code>, <code>title</code>, <code>slug</code>, <code>num</code> (becomes a number) and <code>str</code> (becomes text).</td></tr>
+<tr><td><code>{{token}}</code></td><td>A variable of the active environment.</td></tr>
+<tr><td><code>{{request.query.page}}</code></td><td>Data from the incoming call: <code>request.query.x</code>, <code>request.params.id</code>, <code>request.header.x</code>, <code>request.body.field</code>, <code>request.method</code> and <code>request.path</code>. With a default value: <code>{{request.query.page:1|num}}</code>.</td></tr>
+</tbody></table></div>
+<h3>The catalog</h3>
+<p>The <strong>Generator catalog</strong> button lists them all, with a sample and the option to insert into the template. There are 38, in seven groups:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Group</th><th>Generators</th></tr></thead>
+<tbody>
+<tr><td><strong>Identifiers</strong></td><td><code>guid</code>, <code>index</code> and <code>index0</code> (position of the record, from 1 or from 0), <code>seq:start,step</code>, <code>pattern:AAA-####</code> (<code>#</code> digit, <code>A</code> upper-case letter, <code>?</code> lower-case letter, <code>*</code> letter or digit)</td></tr>
+<tr><td><strong>Numbers and choices</strong></td><td><code>int:min,max</code>, <code>float:min,max,decimals</code>, <code>money:min,max</code>, <code>bool:%true</code>, <code>pick:a*3,b,c</code> (weighted draw: <code>a</code> comes out three times as often)</td></tr>
+<tr><td><strong>Dates and times</strong></td><td><code>date:from,to</code>, <code>datetime:from,to</code>, <code>now</code>, <code>today</code>, <code>timestamp</code>. The limits accept <code>today</code>, <code>-30d</code>, <code>+2w</code>, <code>-6m</code>, <code>+1y</code> or <code>2026-01-31</code></td></tr>
+<tr><td><strong>People and companies</strong></td><td><code>name</code>, <code>firstName</code>, <code>lastName</code>, <code>email</code>, <code>username</code>, <code>password:length</code>, <code>phone</code>, <code>cpf</code>, <code>cnpj</code> (with <code>raw</code>, digits only), <code>jobTitle</code>, <code>company</code></td></tr>
+<tr><td><strong>Places</strong></td><td><code>city</code>, <code>state</code>, <code>street</code>, <code>address</code>, <code>cep</code></td></tr>
+<tr><td><strong>Text</strong></td><td><code>word</code>, <code>words:n</code>, <code>sentence:min,max</code>, <code>paragraph:n</code></td></tr>
+<tr><td><strong>Other</strong></td><td><code>url</code>, <code>ip</code>, <code>color</code></td></tr>
+</tbody></table></div>
+<p>The Postman names work too: <code>{{$randomInt}}</code>, <code>{{$randomFirstName}}</code>, <code>{{$randomUUID}}</code>, <code>{{$timestamp}}</code> and others are translated into the equivalent generator. Without arguments, <code>$randomInt</code> draws from 0 to 1000, as in Postman; the app also accepts <code>{{$randomInt:1,6}}</code> to pick the range. <sup><a href="#ref-2-en">[2]</a></sup></p>
+<p>CPF and CNPJ come out with correct check digits, so they pass form validations, but they are drawn numbers. Names, cities and addresses come from Brazilian lists built into the app.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="regras-en" aria-labelledby="h-regras-en">
+<h2 id="h-regras-en">Rules, failures and delay</h2>
+<p>A real API does not always answer 200. To test how your system reacts, the mock server knows how to fail, take its time and answer differently depending on the call.</p>
+<figure>
+<img src="rc_images/MockApi-regras-en.png" alt="Rules tab of the Create user request. Explanatory text: rules are tested from top to bottom and the first match wins; if none matches, the default mock response applies; simulated failures take precedence over rules. Rule 1 says: if body field (JSON) email is missing, then status 400 with the body {“error”: “The email field is required”}. Rule 2 says: if header Authorization is missing, then status 401 with the body {“error”: “Send the authorization token”}. Each rule has arrows to move up and down, a delete button, Preview and Open in generator." width="942" height="995" loading="lazy">
+<figcaption>The Rules tab of “Create user”: two tests, 400 without an e-mail and 401 without the Authorization header.</figcaption>
+</figure>
+<h3>Rules</h3>
+<p>Each rule has a condition and a response. The condition looks at <strong>a part of the call</strong> (query parameter, header, body field in JSON, path variable or method), a <strong>name</strong> and a <strong>test</strong>: equals, is not, contains, exists, is missing, matches regex, is greater than or is less than. The response is a status and a body template, which accepts the same placeholders as the default body.</p>
+<p>The order of decision is this:</p>
+<ol>
+<li>First, the <strong>simulated failures</strong>, if the draw lands on them.</li>
+<li>Then the <strong>rules</strong>, from top to bottom. The first match wins; the arrows beside each rule change the order.</li>
+<li>Finally, the <strong>default mock response</strong>.</li>
+</ol>
+<h3>Simulated failures and delay</h3>
+<p>In the Mock response tab, <strong>Simulated failures (%)</strong> makes a share of the calls answer with the chosen <strong>Failure status</strong>, such as 503. This lets you test retries and error messages. The <strong>minimum and maximum delays</strong> (in milliseconds) make the response take a time drawn between the two, to see how the screen behaves on a slow network. <sup><a href="#ref-3-en">[3]</a></sup></p>
+<p>Since the seed also drives these draws, a series of calls with the same seed fails in the same rounds. That is what makes it possible to repeat a failure test. The section “Run in batch” shows this.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="entrada-en" aria-labelledby="h-entrada-en">
+<h2 id="h-entrada-en">Body, parameters, authorization and environments</h2>
+<ul>
+<li><strong>Params.</strong> The query parameters table edits the part after the <code>?</code> of the URL, and the reverse also holds. Path variables (<code>:id</code>) appear in a table of their own.</li>
+<li><strong>Headers.</strong> Name and value pairs, each with a box to switch it on or off. Values accept <code>{{variables}}</code> and generators.</li>
+<li><strong>Auth.</strong> Choose the type (for example, Bearer token) and fill in the values, which also accept <code>{{variables}}</code>. The app builds the <code>Authorization</code> header for you. With a real API, the credential goes over the network: use test data only.</li>
+<li><strong>Body.</strong> The content sent with POST, PUT and PATCH. Generators work here too, and each send produces a new body. This is useful for firing the same call with different data.</li>
+<li><strong>Environments.</strong> The <strong>Environments</strong> window keeps variables per environment (Local, Staging…). Switch the active environment at the top and URLs and headers follow. A variable’s value also accepts generators, such as <code>{{$guid}}</code>. A variable that does not exist in the active environment raises a warning, and the placeholder is kept as it is.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="real-en" aria-labelledby="h-real-en">
+<h2 id="h-real-en">Real API and local proxy</h2>
+<p>Besides the mock server, the app works as a client for real APIs, with the generated data in the body, headers and parameters. These are the other two destinations:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Destination</th><th>What happens</th><th>When to use</th></tr></thead>
+<tbody>
+<tr><td><strong>Mock server</strong></td><td>The response is generated in the browser. Nothing leaves it.</td><td>Developing and testing without depending on the API.</td></tr>
+<tr><td><strong>Real API (network)</strong></td><td>The browser calls the URL directly. Only <code>https</code> and <code>localhost</code> addresses are allowed.</td><td>APIs that allow CORS for pages from other sites.</td></tr>
+<tr><td><strong>Via local proxy</strong></td><td>The call goes through <code>proxy-mock.py</code>, on your computer, which forwards it to the API.</td><td>APIs that do not allow CORS, or that sit on the internal network.</td></tr>
+</tbody></table></div>
+<h3>Why the proxy exists</h3>
+<p>The browser only hands a page another site’s response if that site says, in the response headers, that it accepts that origin. Before certain calls, such as a POST with JSON, the browser even makes a preliminary request with the OPTIONS method to ask this. <sup><a href="#ref-6-en">[6]</a></sup> Many APIs do not answer that question the way the page needs, and nothing the app does changes that, because the rule belongs to the browser. The proxy solves it from the other side: it runs on your computer, receives the app’s call, talks to the API (Python programs do not have that rule) and returns the response with the CORS headers the browser asks for.</p>
+<h3>How to use the proxy</h3>
+<ol>
+<li>In the request’s destination, choose <strong>Via local proxy</strong>.</li>
+<li>In <strong>Proxy target (API)</strong>, write the API address, such as <code>https://api.example.com</code> or <code>{{baseUrl}}</code>. If left empty, the address of the request itself is used.</li>
+<li>Click <strong>Download proxy (Python)</strong>. The <code>proxy-mock.py</code> file already comes with the target and the port (default 8788), in the language of the screen.</li>
+<li>Open a terminal in the download folder and run the proxy, keeping the window open:
+<pre class="code">python proxy-mock.py</pre></li>
+<li>Click <strong>Test connection</strong>. The app confirms “Proxy running, forwarding to…” and warns if the proxy’s target differs from the field on the screen.</li>
+<li>Send the request. The response appears like any other, with its origin shown.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-proxy-en.png" alt="Mock API with the “Via local proxy” destination selected. Below the destination options appear the Proxy address field (http://127.0.0.1:8788), the Proxy target (API) field with https://api.example.test, the Download proxy (Python) and Test connection buttons and the open help box, titled “Why a local proxy?”, with the explanation about CORS and the instructions for use." width="942" height="636" loading="lazy">
+<figcaption>The “Via local proxy” mode, with the address, the target and the help open.</figcaption>
+</figure>
+<p>The proxy uses only the Python 3 standard library, with nothing to install. It uses the built-in HTTP server, which the Python documentation says is not recommended for production: here it only serves your computer, while the window is open. <sup><a href="#ref-7-en">[7]</a></sup> The proxy follows the API’s redirects, and a failure to talk to the API comes back as a 502 error. <sup><a href="#ref-8-en">[8]</a></sup> For a test environment with an untrusted certificate, run <code>python proxy-mock.py --insecure</code>.</p>
+<p><strong>Private network.</strong> Chrome defined a header so that a public page can call local-network addresses: the request carries <code>Access-Control-Request-Private-Network: true</code> and the response must carry <code>Access-Control-Allow-Private-Network: true</code>, which the proxy does. <sup><a href="#ref-9-en">[9]</a></sup> If the browser asks for permission to access the local network, allow it for this site.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="lote-en" aria-labelledby="h-lote-en">
+<h2 id="h-lote-en">Run in batch</h2>
+<p>The <strong>Run in batch</strong> button repeats a request, or the whole collection in order, several times. It is useful to see a volume of responses, measure time and check how your screen deals with failures.</p>
+<ol>
+<li>Click <strong>Orders (flaky)</strong>, in the sample collection, and then <strong>Run in batch</strong>.</li>
+<li>In <strong>Run</strong>, keep “This request only”. Choose the <strong>Rounds</strong> (10), the <strong>Interval</strong> between them in milliseconds and, if you like, tick <strong>Stop at the first error</strong>.</li>
+<li>Click <strong>Start</strong>. The table shows, round by round, the status, the time and the seed used.</li>
+<li>With a <strong>seed</strong> filled in, round N uses the seed <code>seed#N</code> (for example, <code>demo#1</code>, <code>demo#2</code>…). Running again with the same seed repeats exactly the same sequence of successes and failures.</li>
+<li>Use <strong>Download results (JSON)</strong> to keep the result.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-lote-en.png" alt="Run in batch window, finished: 10 calls, 6 ok and 4 with errors. The fields show Run “This request only”, 10 rounds, interval 0, the Stop at the first error box unticked and the Start button. The table lists rounds 1 to 10 of the Orders (flaky) request, with status 503 (in red) in rounds 1, 5, 9 and 10 and 200 (in green) in the others, the time in milliseconds and the seeds demo#1 to demo#10." width="980" height="700" loading="lazy">
+<figcaption>Ten rounds of “Orders (flaky)” with the seed demo: four 503 responses, always in the same rounds.</figcaption>
+</figure>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="postman-en" aria-labelledby="h-postman-en">
+<h2 id="h-postman-en">Import, export and generate code</h2>
+<ul>
+<li><strong>Import.</strong> The button accepts Postman collections and environments (v2.1) and backups from this app. You can drag the file onto the page. The app reports how many collections, requests and environments came in, or warns that it did not recognise the file.</li>
+<li><strong>Export.</strong> Each collection’s button downloads it in the Postman v2.1 format; <strong>Export all</strong> makes a backup with collections and environments. A Postman item has one request and may have several example responses; the app stores the mock response as one of those examples and puts the other settings in a field of its own, <code>x-mockapi</code>. <sup><a href="#ref-5-en">[5]</a></sup></li>
+<li><strong>Code.</strong> The <strong>Code</strong> button shows the current request ready to copy in three formats: cURL, JavaScript (<code>fetch</code>) and Python (<code>requests</code>). The code uses the environment values and a sample of the generated data.</li>
+</ul>
+<p>Postman environment files carry the variables, but since they come from another tool, it is wise to check in the app that everything came in as expected, especially secret values, which should never be put in a shared file.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="seguranca-en" aria-labelledby="h-seguranca-en">
+<h2 id="h-seguranca-en">Security and privacy</h2>
+<ul>
+<li><strong>With the mock server, no data leaves the browser.</strong> Collections, environments and seed stay in the page’s local storage, in this browser on this computer.</li>
+<li><strong>Only “Real API” and “local proxy” use the network.</strong> And only to the address you wrote. The app sends nothing anywhere else.</li>
+<li><strong>The page’s security policy limits connections</strong> to <code>https:</code>, <code>http://localhost</code> and <code>http://127.0.0.1</code>. An <code>http</code>-only API on another machine is not accepted in direct mode.</li>
+<li><strong>The proxy listens only on 127.0.0.1</strong> (only your computer can reach it) and forwards only to the target recorded in the file itself. It only accepts calls coming from this site or from localhost and checks the server name in the call, so that no other site can use it. A call from an https page to <code>http://127.0.0.1</code> is accepted because those addresses count as secure origins. <sup><a href="#ref-10-en">[10]</a></sup></li>
+<li><strong>Test credentials.</strong> Tokens and passwords you type are stored in the browser together with the collection. Use test data only, never a production credential, and do not export or share collections that hold secrets.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="erros-en" aria-labelledby="h-erros-en">
+<h2 id="h-erros-en">Common mistakes</h2>
+<ul class="myths">
+<li><h3>“No mock route for GET /…”</h3><p>No request defines a route with that method and path. The app suggests creating one and keeping the route active. Check that the route option is ticked in the Mock response tab of the right request and that the method matches: <code>GET /users</code> does not answer a POST.</p></li>
+<li><h3>The placeholder showed up as text, with the braces</h3><p>The generator does not exist (check the spelling in the Catalog) or the variable does not exist in the active environment. The app warns about both cases and keeps the original text.</p></li>
+<li><h3>The template JSON is invalid</h3><p>A comma, a quote or a brace is missing. The tab shows the error. Remember that placeholders must be inside quotes, such as <code>"{{$int:1,9}}"</code>; the output keeps the type, and the value comes out as a number.</p></li>
+<li><h3>The data changes on every send</h3><p>That is expected when the seed is empty. Fill in the seed to repeat the result.</p></li>
+<li><h3>“Could not call the API”</h3><p>Common causes, according to the app’s own message: server down, CORS not allowed, invalid certificate or an <code>http</code> URL that is not localhost. If it is CORS or an internal network, use the local proxy. <sup><a href="#ref-6-en">[6]</a></sup></p></li>
+<li><h3>The proxy does not connect</h3><p>It is not running, the port is different or the window was closed. Run <code>python proxy-mock.py</code> again and click Test connection. If the proxy’s target is not the one in the screen field, restart it with the right target.</p></li>
+<li><h3>The rule did not match</h3><p>Rules apply from top to bottom, and simulated failures come before all of them. Also check the spelling of the name (header names are not case-sensitive) and whether the test is “exists” or “equals”.</p></li>
+<li><h3>I lost my collections</h3><p>The data lives in the browser’s local storage: clearing the site data, using another browser or another profile shows an empty app. Export a backup now and then.</p></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="revisao-en" aria-labelledby="h-revisao-en">
+<h2 id="h-revisao-en">Quick review</h2>
+<div class="recap">
+<h3>To remember</h3>
+<ul>
+<li>In the mock server, <strong>the request’s URL and method are the route</strong>, and the Mock response tab is what it returns.</li>
+<li>Placeholders such as <code>{{$name}}</code> become data; a lone placeholder keeps its type; <code>|3-8</code> repeats, <code>|omit:20</code> omits and <code>|null:10</code> nulls.</li>
+<li><strong>Same seed, same result</strong>, including simulated failures and batch rounds (<code>seed#N</code>).</li>
+<li>Order of decision: simulated failures, rules from top to bottom, default response.</li>
+<li>For real APIs that block the browser (CORS), use the <strong>local proxy</strong>.</li>
+<li>Collections and environments are exchanged in the Postman v2.1 format.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>I want <code>GET /users/42</code> to return a user with <code>id</code> 42. What do I do?</summary><p>Create a request with the URL <code>{{baseUrl}}/users/:id</code> and, in the Mock response, use <code>"id": "{{request.params.id|num}}"</code>. The call <code>/users/42</code> matches the route and <code>id</code> is 42.</p></details>
+<details><summary>How do I make my list have 3 to 8 items, with some fields missing?</summary><p>Use <code>"items|3-8": [ … ]</code> for the quantity and <code>"field|omit:20"</code> so the field is missing in 20% of the records.</p></details>
+<details><summary>How do I repeat a 503 failure that showed up in a test?</summary><p>Fill in the seed. With it, the draw of failures repeats; in the batch, round N uses <code>seed#N</code>, and the same seed reproduces the same rounds with errors.</p></details>
+<details><summary>The real API does not let the browser read the response. Now what?</summary><p>It is CORS. Choose “Via local proxy”, download <code>proxy-mock.py</code>, run it and keep the window open.</p></details>
+</div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="referencias-en" aria-labelledby="h-referencias-en">
+<h2 id="h-referencias-en">References</h2>
+<ol class="refs">
+<li id="ref-1-en">Postman, <strong>Set up mock servers</strong>, Postman Docs, accessed 28 December 2026, <a href="https://learning.postman.com/docs/design-apis/mock-apis/set-up-mock-servers/" rel="noopener">learning.postman.com</a>. Describes the mock server as an always-available stand-in for the API, which returns saved examples matched to the request received.</li>
+<li id="ref-2-en">Postman, <strong>Dynamic variables</strong>, Postman Docs, accessed 28 December 2026, <a href="https://learning.postman.com/docs/tests-and-scripts/write-scripts/variables-list/" rel="noopener">learning.postman.com</a>. Lists the dynamic variables, such as <code>{{$guid}}</code>, <code>{{$randomInt}}</code> (from 0 to 1000), <code>{{$randomFirstName}}</code> and <code>{{$timestamp}}</code>. The app accepts those names and adds its own syntax for arguments, repetition and rules.</li>
+<li id="ref-3-en">IETF, <strong>RFC 9110: HTTP Semantics</strong>, June 2022, accessed 28 December 2026, <a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes" rel="noopener">rfc-editor.org</a>. Defines the status classes (1xx to 5xx) and the names of the codes cited here, such as 200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 404 Not Found, 500, 502 Bad Gateway and 503 Service Unavailable.</li>
+<li id="ref-4-en">IETF, <strong>RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format</strong>, accessed 28 December 2026, <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener">rfc-editor.org</a>. Defines the JSON value types: object, array, number, string, <code>true</code>, <code>false</code> and <code>null</code>.</li>
+<li id="ref-5-en">Postman, <strong>Collection Format v2.1.0</strong>, schema documentation, accessed 28 December 2026, <a href="https://schema.postman.com/json/collection/v2.1.0/docs/index.html" rel="noopener">schema.postman.com</a>. Describes the collection format, in which each item has one request and may have several example responses.</li>
+<li id="ref-6-en">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, accessed 28 December 2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explains why the browser only hands over another site’s response when that site allows it, the preflight request (with the OPTIONS method) and the <code>Access-Control-Expose-Headers</code> header, which widens the headers the page can read.</li>
+<li id="ref-7-en">Python Software Foundation, <strong>http.server — HTTP servers</strong>, Python 3 documentation, accessed 28 December 2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Warns that the module is not recommended for production. <code>ThreadingHTTPServer</code>, which the proxy uses, has existed since Python 3.7.</li>
+<li id="ref-8-en">Python Software Foundation, <strong>urllib.request — Extensible library for opening URLs</strong>, Python 3 documentation, accessed 28 December 2026, <a href="https://docs.python.org/3/library/urllib.request.html" rel="noopener">docs.python.org</a>. States that the library follows redirects by default, the basis of the proxy’s behaviour.</li>
+<li id="ref-9-en">Chrome for Developers, <strong>Private Network Access: introducing preflights</strong>, accessed 28 December 2026, <a href="https://developer.chrome.com/blog/private-network-access-preflight/" rel="noopener">developer.chrome.com</a>. Describes the request header <code>Access-Control-Request-Private-Network: true</code> and the response header <code>Access-Control-Allow-Private-Network: true</code>, which the proxy sends. The article does not say in which versions Chrome already applies the rule, so the tutorial does not claim it.</li>
+<li id="ref-10-en">MDN Web Docs, <strong>Secure contexts</strong>, accessed 28 December 2026, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" rel="noopener">developer.mozilla.org</a>. Explains that <code>localhost</code> and the 127.0.0.0/8 addresses are treated as potentially trustworthy. The <strong>Mixed content</strong> page, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content" rel="noopener">developer.mozilla.org</a>, adds that loopback addresses are treated as secure origins, which is why an https page can call the proxy at <code>http://127.0.0.1</code>.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+
+<!-- ===================== IT ===================== -->
+<div id="it" role="tabpanel" aria-labelledby="tab-it" lang="it" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Progetti</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Mock API: tutorial</h1>
+      <p class="dek">Come montare un server finto per testare i sistemi: registrare percorsi nello stile di Postman, generare dati fittizi con regole e, se serve, chiamare un’API vera, il tutto in un unico file HTML.</p>
+      <div class="byline">
+        <span>Di <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Pubblicato il <time datetime="2026-12-28">28/12/2026</time></span>
+        <span class="credit">Rivisto e formattato con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-it">
+    <h2 id="toc-it">Indice</h2>
+    <ol>
+      <li><a href="#intro-it">Che cos’è Mock API</a></li>
+      <li><a href="#conceitos-it">Glossario in parole semplici</a></li>
+      <li><a href="#tela-it">La schermata, a pezzi</a></li>
+      <li><a href="#passos-it">Percorso 1: chiamare il server simulato</a></li>
+      <li><a href="#rota-it">Percorso 2: creare il tuo percorso</a></li>
+      <li><a href="#gerador-it">Il generatore di dati</a></li>
+      <li><a href="#regras-it">Regole, errori e ritardo</a></li>
+      <li><a href="#entrada-it">Corpo, parametri, autorizzazione e ambienti</a></li>
+      <li><a href="#real-it">API reale e proxy locale</a></li>
+      <li><a href="#lote-it">Esegui in serie</a></li>
+      <li><a href="#postman-it">Importare, esportare e generare codice</a></li>
+      <li><a href="#seguranca-it">Sicurezza e privacy</a></li>
+      <li><a href="#erros-it">Errori comuni</a></li>
+      <li><a href="#revisao-it">Ripasso rapido</a></li>
+      <li><a href="#referencias-it">Riferimenti</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-it" aria-labelledby="h-intro-it">
+<h2 id="h-intro-it">Che cos’è Mock API</h2>
+<p>Mock API è un “server finto” che gira dentro il browser. Registri le richieste come faresti in Postman (metodo, indirizzo, intestazioni, corpo) e dici che cosa deve restituire ogni percorso. Quando invii una richiesta, l’app risponde con dati generati al momento, senza alcun server. Serve per provare una schermata, un’integrazione o un report prima che l’API vera sia pronta. <sup><a href="#ref-1-it">[1]</a></sup></p>
+<p><a class="launch" href="mock-api.html#it">Apri Mock API <span aria-hidden="true">→</span></a></p>
+<p>È un unico file HTML, che si apre nel browser, senza installazione. Le risposte vengono da un generatore di dati con regole: scrivi un modello in JSON e l’app riempie ogni segnaposto, come <code>{{$name}}</code> o <code>{{$int:1,100}}</code>, con un valore nuovo. <sup><a href="#ref-2-it">[2]</a></sup></p>
+<h3>Che cosa sapere prima di cominciare</h3>
+<ul>
+<li><strong>Ci sono tre destinazioni per l’invio.</strong> “Server simulato” (predefinita: tutto avviene nel browser), “API reale” (la chiamata passa dalla rete) e “Tramite proxy locale” (la chiamata passa da un programma Python sul tuo computer).</li>
+<li><strong>Con il server simulato nulla esce dal browser.</strong> Non esistono account, server né invio di dati.</li>
+<li><strong>Lo stesso seme dà lo stesso risultato.</strong> Così puoi ripetere una prova con esattamente gli stessi dati.</li>
+<li><strong>I dati generati sono fittizi.</strong> Nomi, e-mail, CPF e CNPJ escono da elenchi interni e da formule, e non appartengono a persone reali. Anche così, non usare un CPF generato dove ne serve uno autentico.</li>
+<li><strong>I dati dell’app restano solo nel tuo browser</strong> (l’archivio locale della pagina). Esporta un backup se vuoi conservarli.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="conceitos-it" aria-labelledby="h-conceitos-it">
+<h2 id="h-conceitos-it">Glossario in parole semplici</h2>
+<dl class="glossary">
+<dt>Mock</dt><dd>Un’imitazione di un servizio, che risponde come l’originale ma con dati preparati. Postman, per esempio, chiama mock server un server sempre disponibile che restituisce esempi salvati, scelti in base alla richiesta ricevuta. <sup><a href="#ref-1-it">[1]</a></sup></dd>
+<dt>API e percorso</dt><dd>L’API è l’insieme di indirizzi che un sistema offre ad altri programmi. Ogni indirizzo con un metodo (GET, POST…) è un percorso, come <code>GET /users</code>.</dd>
+<dt>Metodo</dt><dd>Il verbo della richiesta: GET legge, POST crea, PUT e PATCH modificano, DELETE elimina.</dd>
+<dt>Stato</dt><dd>Il numero che riassume il risultato: 2xx è andato bene, 4xx la richiesta ha un problema, 5xx il server ha fallito. 200 è “OK”, 201 “Created”, 400 “Bad Request”, 401 “Unauthorized”, 404 “Not Found”, 500 “Internal Server Error”. <sup><a href="#ref-3-it">[3]</a></sup></dd>
+<dt>Intestazione</dt><dd>Un’informazione in più che viaggia con la richiesta o con la risposta, come il tipo di contenuto (<code>Content-Type</code>) o la credenziale (<code>Authorization</code>).</dd>
+<dt>Corpo e JSON</dt><dd>Il corpo è il contenuto principale del messaggio. JSON è il formato di testo più usato per esso, con oggetti (<code>{…}</code>), elenchi (<code>[…]</code>), testi, numeri, <code>true</code>, <code>false</code> e <code>null</code>. <sup><a href="#ref-4-it">[4]</a></sup></dd>
+<dt>Parametro di query</dt><dd>Ciò che segue il <code>?</code> nell’indirizzo: <code>/users?limit=5&amp;page=2</code>.</dd>
+<dt>Variabile di percorso</dt><dd>Una parte variabile dell’indirizzo, scritta con i due punti: in <code>/users/:id</code>, la chiamata <code>/users/42</code> fa valere 42 a <code>id</code>.</dd>
+<dt>Modello</dt><dd>Il JSON che descrive la risposta, con segnaposto al posto dei valori. L’app sostituisce ogni segnaposto con un dato generato.</dd>
+<dt>Generatore</dt><dd>Un segnaposto che inizia con <code>$</code>, come <code>{{$email}}</code>. Postman ha segnaposto simili, come <code>{{$guid}}</code> e <code>{{$randomInt}}</code>, e l’app accetta questi nomi. <sup><a href="#ref-2-it">[2]</a></sup></dd>
+<dt>Seme</dt><dd>Un testo che avvia il sorteggio. Con lo stesso seme, l’app sorteggia la stessa sequenza di valori.</dd>
+<dt>Ambiente</dt><dd>Un insieme di variabili, come <code>baseUrl</code> e <code>token</code>, usate con <code>{{nome}}</code> in indirizzi, intestazioni e corpi.</dd>
+<dt>Collezione</dt><dd>Un gruppo di richieste salvate. Il formato di scambio è quello delle collezioni di Postman, versione 2.1. <sup><a href="#ref-5-it">[5]</a></sup></dd>
+<dt>CORS</dt><dd>La regola del browser che impedisce a una pagina di leggere la risposta di un altro sito, a meno che quel sito non lo autorizzi. <sup><a href="#ref-6-it">[6]</a></sup></dd>
+<dt>Proxy locale</dt><dd>Un programma sul tuo computer che inoltra le chiamate dell’app a un’API e restituisce la risposta con l’autorizzazione CORS che il browser richiede.</dd>
+</dl>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="tela-it" aria-labelledby="h-tela-it">
+<h2 id="h-tela-it">La schermata, a pezzi</h2>
+<figure>
+<img src="rc_images/MockApi-tela-it.png" alt="Schermata di Mock API. A sinistra, il pannello Collezioni con la collezione Esempio e quattro richieste: Elenca utenti, Cerca utente, Crea utente e Ordini (instabile), oltre ai pulsanti Generatore di dati, Importa ed Esporta tutto. A destra, in alto, la richiesta Elenca utenti, metodo GET, indirizzo {{baseUrl}}/users?limit=5, la destinazione Server simulato selezionata, il seme demo e i pulsanti Invia, Esegui in serie e Codice; sotto, le schede Parametri, Intestazioni, Autorizzazione, Corpo, Risposta simulata e Regole. In basso, la risposta 200 OK in 1 ms, 1,3 KB, che mostra un elenco JSON di utenti fittizi con id, nome, e-mail, CPF, stato, telefono e città." width="1280" height="1097" loading="lazy">
+<figcaption>Mock API subito dopo aver inviato “Elenca utenti” al server simulato.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Parte</th><th>A che cosa serve</th></tr></thead>
+<tbody>
+<tr><td><strong>Collezioni</strong> (a sinistra)</td><td>Elenca le collezioni e le richieste. I pulsanti creano collezioni, duplicano, scaricano ed eliminano. In basso ci sono <strong>Generatore di dati</strong>, <strong>Importa</strong> ed <strong>Esporta tutto</strong>.</td></tr>
+<tr><td><strong>Metodo e indirizzo</strong></td><td>Il metodo (GET, POST…) e l’URL della richiesta. Accetta <code>{{variabili}}</code> e variabili di percorso come <code>:id</code>.</td></tr>
+<tr><td><strong>Dove inviare</strong></td><td>Server simulato, API reale o proxy locale. Vedi le sezioni successive.</td></tr>
+<tr><td><strong>Seme</strong></td><td>Fissa il sorteggio. Se vuoto, ogni invio genera dati nuovi.</td></tr>
+<tr><td><strong>Schede della richiesta</strong></td><td>Parametri, Intestazioni, Autorizzazione, Corpo, <strong>Risposta simulata</strong> (ciò che il percorso restituisce) e <strong>Regole</strong> (risposte speciali in base alla chiamata).</td></tr>
+<tr><td><strong>Risposta</strong></td><td>Corpo, intestazioni e ciò che è stato inviato. Mostra stato, tempo, dimensione e l’origine della risposta. Ha i pulsanti Copia e Scarica.</td></tr>
+<tr><td><strong>Ambiente attivo</strong> (in alto)</td><td>Sceglie l’insieme di variabili e apre la finestra Ambienti.</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="passos-it" aria-labelledby="h-passos-it">
+<h2 id="h-passos-it">Percorso 1: chiamare il server simulato</h2>
+<p>Alla prima apertura, l’app porta già una collezione di esempio e un ambiente chiamato <strong>Local</strong>, con <code>baseUrl</code> e <code>token</code> fittizi. Usali per vedere tutto in funzione.</p>
+<ol>
+<li>Apri l’app. Nella collezione <strong>Esempio</strong>, fai clic su <strong>Elenca utenti</strong>. Controlla che la destinazione selezionata sia <strong>Server simulato (in questa app)</strong>.</li>
+<li>Fai clic su <strong>Invia</strong>. La risposta appare sotto: <strong>200 OK</strong>, con un elenco di cinque utenti fittizi.</li>
+<li>Nella scheda <strong>Parametri</strong>, o direttamente nell’URL, cambia <code>limit=5</code> in <code>limit=2</code> e invia di nuovo. Ora l’elenco ha due utenti, perché il modello del percorso usa il parametro per decidere la dimensione.</li>
+<li>Compila il <strong>Seme</strong> con <code>demo</code> e invia due volte: i dati sono identici. Cambia il seme in <code>altro</code>: i dati cambiano. Svuota il seme: a ogni invio, dati nuovi.</li>
+<li>Fai clic su <strong>Cerca utente</strong> e invia. L’URL ha <code>/users/:id</code>, e la tabella delle variabili di percorso contiene <code>id = 42</code>: la risposta restituisce l’<code>id</code> 42. Cambia il valore in <code>0</code> e invia: una regola restituisce 404.</li>
+<li>Fai clic su <strong>Crea utente</strong> e invia. La risposta è 201, con il nome e l’e-mail che la richiesta ha mandato nel corpo. Ora, nella scheda <strong>Corpo</strong>, elimina la riga dell’e-mail e invia di nuovo: il risultato è 400, a causa di una regola. La sezione “Regole, errori e ritardo” spiega come funziona.</li>
+</ol>
+<p>Nota il testo sotto il pulsante Invia: “La risposta è generata qui, dalla scheda Risposta simulata della richiesta che corrisponde a metodo e percorso. Nulla esce dal browser.”</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="rota-it" aria-labelledby="h-rota-it">
+<h2 id="h-rota-it">Percorso 2: creare il tuo percorso</h2>
+<p>Nel server simulato, <strong>è la richiesta stessa a definire il percorso</strong>: il suo metodo e il percorso dell’URL sono ciò a cui il “server” risponde. Per creare il percorso <code>GET /clienti</code>:</p>
+<ol>
+<li>Nella collezione, fai clic su <strong>+</strong> per creare una richiesta e chiamala <strong>Elenca clienti</strong>.</li>
+<li>Scegli il metodo <strong>GET</strong> e scrivi l’URL <code>{{baseUrl}}/clienti?limit=3</code>.</li>
+<li>Apri la scheda <strong>Risposta simulata</strong>. Lascia spuntata l’opzione che la richiesta definisce un percorso e controlla che lo <strong>Stato</strong> sia 200.</li>
+<li>Nel campo <strong>Corpo della risposta (modello)</strong>, scrivi:
+<pre class="code">{
+  "data|?limit=5": [
+    {
+      "id": "{{$index}}",
+      "name": "{{$name}}",
+      "email": "{{$email}}",
+      "status": "{{$pick:ativo*5,inativo,pendente}}",
+      "phone|omit:30": "{{$phone}}",
+      "createdAt": "{{$datetime:-90d,today}}"
+    }
+  ],
+  "page": "{{request.query.page:1|num}}"
+}</pre></li>
+<li>Fai clic su <strong>Anteprima</strong> per vedere un esempio del risultato senza inviare nulla. Il pulsante <strong>Apri nel generatore</strong> porta il modello nel generatore, dove si può regolare la quantità.</li>
+<li>Fai clic su <strong>Invia</strong>. La risposta contiene tre clienti, perché <code>limit=3</code> è nell’URL.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-resposta-it.png" alt="Scheda Risposta simulata della richiesta Elenca utenti. In alto, l’opzione spuntata “Questa richiesta definisce un percorso sul server simulato (metodo + percorso dell’URL)”, lo stato 200, i ritardi minimo e massimo in millisecondi, gli errori simulati in percentuale e lo stato dell’errore. Sotto, l’editor delle intestazioni della risposta e il campo Corpo della risposta (modello), con un JSON pieno di segnaposto tra doppie graffe, e i pulsanti Anteprima e Apri nel generatore." width="942" height="1000" loading="lazy">
+<figcaption>La scheda Risposta simulata: stato, ritardo, errori simulati, intestazioni e modello del corpo.</figcaption>
+</figure>
+<p>Per una richiesta che si limita a <em>chiamare</em> il percorso di un’altra, senza definirne uno nuovo, togli la spunta all’opzione del percorso nella scheda Risposta simulata. La chiamata cerca, fra tutte le richieste della collezione, quella che corrisponde a metodo e percorso; se ce n’è più d’una, vince la più specifica, e un percorso fisso come <code>/users/me</code> batte <code>/users/:id</code>.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="gerador-it" aria-labelledby="h-gerador-it">
+<h2 id="h-gerador-it">Il generatore di dati</h2>
+<p>Il generatore trasforma un modello in dati. Sta in due posti: nella scheda Risposta simulata (e nelle regole), per le risposte, e nella finestra <strong>Generatore di dati</strong>, per generare un elenco di record e copiarlo o scaricarlo. In quella finestra ci sono modelli pronti (utenti, prodotti, ordini con righe, indirizzi e aziende), il campo <strong>Record</strong> e il <strong>Formato</strong> di uscita.</p>
+<figure>
+<img src="rc_images/MockApi-gerador-it.png" alt="Finestra Generatore di dati con l’esempio Ordini con righe. A sinistra, i campi Esempio, Record (3), Seme (demo) e Formato (JSON), il pulsante Genera, il campo Modello (JSON) con segnaposto come {{$guid}}, {{$name}} e {{$pattern}}, e sotto il risultato: ordini in JSON, ciascuno con le sue righe. A destra, il Catalogo dei generatori, in gruppi (Identificatori, Numeri e scelte, Date e ore, Persone e aziende…), con un valore d’esempio accanto a ogni generatore." width="980" height="874" loading="lazy">
+<figcaption>La finestra Generatore di dati, con il modello di ordini e tre record generati.</figcaption>
+</figure>
+<h3>La sintassi</h3>
+<div class="table-wrap"><table class="syntax">
+<thead><tr><th>Scrivi</th><th>Risultato</th></tr></thead>
+<tbody>
+<tr><td><code>{{$email}}</code></td><td>Un generatore. Il testo tra doppie graffe, che inizia con <code>$</code>, diventa un valore.</td></tr>
+<tr><td><code>{{$int:1,100}}</code></td><td>Un generatore con argomenti, dopo i due punti e separati da virgola: un intero da 1 a 100.</td></tr>
+<tr><td><code>"id": "{{$index}}"</code></td><td>Quando il segnaposto è l’intero valore, il tipo si mantiene: esce il numero <code>1</code>, non il testo <code>"1"</code>. Dentro un testo più lungo, esce sempre testo.</td></tr>
+<tr><td><code>"righe|3-8": [ {…} ]</code></td><td>La chiave con <code>|3-8</code> ripete il modello dell’elenco da 3 a 8 volte. Un solo numero (<code>|5</code>) fissa la quantità.</td></tr>
+<tr><td><code>"data|?limit=5": [ {…} ]</code></td><td>La quantità viene dal parametro <code>limit</code> della chiamata; senza di esso, vale 5.</td></tr>
+<tr><td><code>"campo|omit:20": …</code></td><td>Il campo sparisce nel 20% dei record.</td></tr>
+<tr><td><code>{{$word|null:30}}</code></td><td>Il valore diventa <code>null</code> nel 30% dei casi.</td></tr>
+<tr><td><code>{{$firstName>n}}</code></td><td>Genera un valore e lo conserva con il nome <code>n</code>. Vale dentro il record corrente.</td></tr>
+<tr><td><code>{{$email:@n,silva}}</code></td><td><code>@n</code> usa il valore conservato prima. Così l’e-mail è coerente con il nome sorteggiato.</td></tr>
+<tr><td><code>{{$name|upper}}</code></td><td>Modificatori dopo <code>|</code>: <code>upper</code>, <code>lower</code>, <code>title</code>, <code>slug</code>, <code>num</code> (diventa numero) e <code>str</code> (diventa testo).</td></tr>
+<tr><td><code>{{token}}</code></td><td>Una variabile dell’ambiente attivo.</td></tr>
+<tr><td><code>{{request.query.page}}</code></td><td>Dati della chiamata ricevuta: <code>request.query.x</code>, <code>request.params.id</code>, <code>request.header.x</code>, <code>request.body.campo</code>, <code>request.method</code> e <code>request.path</code>. Con valore predefinito: <code>{{request.query.page:1|num}}</code>.</td></tr>
+</tbody></table></div>
+<h3>Il catalogo</h3>
+<p>Il pulsante <strong>Catalogo dei generatori</strong> li elenca tutti, con un esempio e l’opzione di inserirli nel modello. Sono 38, in sette gruppi:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Gruppo</th><th>Generatori</th></tr></thead>
+<tbody>
+<tr><td><strong>Identificatori</strong></td><td><code>guid</code>, <code>index</code> e <code>index0</code> (posizione del record, da 1 o da 0), <code>seq:inizio,passo</code>, <code>pattern:AAA-####</code> (<code>#</code> cifra, <code>A</code> lettera maiuscola, <code>?</code> lettera minuscola, <code>*</code> lettera o cifra)</td></tr>
+<tr><td><strong>Numeri e scelte</strong></td><td><code>int:min,max</code>, <code>float:min,max,decimali</code>, <code>money:min,max</code>, <code>bool:%vero</code>, <code>pick:a*3,b,c</code> (sorteggio con pesi: <code>a</code> esce tre volte più spesso)</td></tr>
+<tr><td><strong>Date e ore</strong></td><td><code>date:da,a</code>, <code>datetime:da,a</code>, <code>now</code>, <code>today</code>, <code>timestamp</code>. I limiti accettano <code>today</code>, <code>-30d</code>, <code>+2w</code>, <code>-6m</code>, <code>+1y</code> o <code>2026-01-31</code></td></tr>
+<tr><td><strong>Persone e aziende</strong></td><td><code>name</code>, <code>firstName</code>, <code>lastName</code>, <code>email</code>, <code>username</code>, <code>password:lunghezza</code>, <code>phone</code>, <code>cpf</code>, <code>cnpj</code> (con <code>raw</code> solo cifre), <code>jobTitle</code>, <code>company</code></td></tr>
+<tr><td><strong>Luoghi</strong></td><td><code>city</code>, <code>state</code>, <code>street</code>, <code>address</code>, <code>cep</code></td></tr>
+<tr><td><strong>Testo</strong></td><td><code>word</code>, <code>words:n</code>, <code>sentence:min,max</code>, <code>paragraph:n</code></td></tr>
+<tr><td><strong>Altri</strong></td><td><code>url</code>, <code>ip</code>, <code>color</code></td></tr>
+</tbody></table></div>
+<p>Funzionano anche i nomi di Postman: <code>{{$randomInt}}</code>, <code>{{$randomFirstName}}</code>, <code>{{$randomUUID}}</code>, <code>{{$timestamp}}</code> e altri sono tradotti nel generatore equivalente. Senza argomenti, <code>$randomInt</code> sorteggia da 0 a 1000, come in Postman; l’app accetta anche <code>{{$randomInt:1,6}}</code> per scegliere l’intervallo. <sup><a href="#ref-2-it">[2]</a></sup></p>
+<p>CPF e CNPJ escono con le cifre di controllo corrette, così passano le validazioni dei moduli, ma sono numeri sorteggiati. Nomi, città e indirizzi vengono da elenchi brasiliani incorporati nell’app.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="regras-it" aria-labelledby="h-regras-it">
+<h2 id="h-regras-it">Regole, errori e ritardo</h2>
+<p>Un’API vera non risponde sempre 200. Per provare come reagisce il tuo sistema, il server simulato sa sbagliare, tardare e rispondere in modo diverso a seconda della chiamata.</p>
+<figure>
+<img src="rc_images/MockApi-regras-it.png" alt="Scheda Regole della richiesta Crea utente. Testo esplicativo: le regole sono verificate dall’alto in basso e vale la prima che corrisponde; se nessuna corrisponde, vale la risposta simulata predefinita; gli errori simulati hanno la precedenza sulle regole. La Regola 1 dice: se campo del corpo (JSON) email non esiste, allora stato 400 con il corpo {“error”: “Il campo email è obbligatorio”}. La Regola 2 dice: se intestazione Authorization non esiste, allora stato 401 con il corpo {“error”: “Invia il token di autorizzazione”}. Ogni regola ha frecce per spostarla su e giù, il pulsante elimina, Anteprima e Apri nel generatore." width="942" height="1015" loading="lazy">
+<figcaption>La scheda Regole di “Crea utente”: due controlli, 400 senza e-mail e 401 senza l’intestazione Authorization.</figcaption>
+</figure>
+<h3>Regole</h3>
+<p>Ogni regola ha una condizione e una risposta. La condizione guarda <strong>una parte della chiamata</strong> (parametro di query, intestazione, campo del corpo in JSON, variabile di percorso o metodo), un <strong>nome</strong> e un <strong>controllo</strong>: è uguale a, è diverso da, contiene, esiste, non esiste, corrisponde a regex, è maggiore di o è minore di. La risposta è uno stato e un modello di corpo, che accetta gli stessi segnaposto del corpo predefinito.</p>
+<p>L’ordine di decisione è questo:</p>
+<ol>
+<li>Prima, gli <strong>errori simulati</strong>, se il sorteggio cade su di essi.</li>
+<li>Poi le <strong>regole</strong>, dall’alto in basso. Vale la prima che corrisponde; le frecce accanto a ogni regola cambiano l’ordine.</li>
+<li>Infine, la <strong>risposta simulata predefinita</strong>.</li>
+</ol>
+<h3>Errori simulati e ritardo</h3>
+<p>Nella scheda Risposta simulata, <strong>Errori simulati (%)</strong> fa rispondere una parte delle chiamate con lo <strong>Stato dell’errore</strong> scelto, come 503. Questo permette di provare i nuovi tentativi e i messaggi di errore. I <strong>ritardi minimo e massimo</strong> (in millisecondi) fanno durare la risposta un tempo sorteggiato fra i due, per vedere come si comporta la schermata con una rete lenta. <sup><a href="#ref-3-it">[3]</a></sup></p>
+<p>Poiché il seme comanda anche questi sorteggi, una serie di chiamate con lo stesso seme fallisce negli stessi giri. È ciò che rende possibile ripetere una prova di errori. La sezione “Esegui in serie” lo mostra.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="entrada-it" aria-labelledby="h-entrada-it">
+<h2 id="h-entrada-it">Corpo, parametri, autorizzazione e ambienti</h2>
+<ul>
+<li><strong>Parametri.</strong> La tabella dei parametri di query modifica la parte dopo il <code>?</code> dell’URL, e vale anche il contrario. Le variabili di percorso (<code>:id</code>) compaiono in una tabella a parte.</li>
+<li><strong>Intestazioni.</strong> Coppie nome e valore, ciascuna con una casella per attivarla o disattivarla. I valori accettano <code>{{variabili}}</code> e generatori.</li>
+<li><strong>Autorizzazione.</strong> Scegli il tipo (per esempio, Bearer token) e compila i valori, che accettano anch’essi <code>{{variabili}}</code>. L’app costruisce l’intestazione <code>Authorization</code> per te. Con un’API reale, la credenziale passa dalla rete: usa solo dati di prova.</li>
+<li><strong>Corpo.</strong> Il contenuto inviato con POST, PUT e PATCH. I generatori funzionano anche qui, e ogni invio produce un corpo nuovo. È utile per lanciare la stessa chiamata con dati diversi.</li>
+<li><strong>Ambienti.</strong> La finestra <strong>Ambienti</strong> conserva le variabili per ambiente (Local, Collaudo…). Cambia l’ambiente attivo in alto e URL e intestazioni lo seguono. Anche il valore di una variabile accetta generatori, come <code>{{$guid}}</code>. Una variabile che non esiste nell’ambiente attivo produce un avviso, e il segnaposto resta com’è.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="real-it" aria-labelledby="h-real-it">
+<h2 id="h-real-it">API reale e proxy locale</h2>
+<p>Oltre al server simulato, l’app fa da client per API vere, con i dati generati nel corpo, nelle intestazioni e nei parametri. Sono le altre due destinazioni:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Destinazione</th><th>Che cosa succede</th><th>Quando usarla</th></tr></thead>
+<tbody>
+<tr><td><strong>Server simulato</strong></td><td>La risposta è generata nel browser. Nulla ne esce.</td><td>Sviluppare e provare senza dipendere dall’API.</td></tr>
+<tr><td><strong>API reale (rete)</strong></td><td>Il browser chiama direttamente l’URL. Sono consentiti solo indirizzi <code>https</code> e <code>localhost</code>.</td><td>API che consentono il CORS alle pagine di altri siti.</td></tr>
+<tr><td><strong>Tramite proxy locale</strong></td><td>La chiamata passa da <code>proxy-mock.py</code>, sul tuo computer, che la inoltra all’API.</td><td>API che non consentono il CORS, o che stanno nella rete interna.</td></tr>
+</tbody></table></div>
+<h3>Perché esiste il proxy</h3>
+<p>Il browser consegna alla pagina la risposta di un altro sito solo se quel sito dichiara, nelle intestazioni della risposta, di accettare quell’origine. Prima di certe chiamate, come un POST con JSON, il browser fa anche una richiesta preliminare con il metodo OPTIONS per chiederlo. <sup><a href="#ref-6-it">[6]</a></sup> Molte API non rispondono a quella domanda come serve alla pagina, e nulla di ciò che fa l’app cambia la cosa, perché la regola è del browser. Il proxy risolve dall’altro lato: gira sul tuo computer, riceve la chiamata dell’app, parla con l’API (i programmi Python non hanno quella regola) e restituisce la risposta con le intestazioni CORS che il browser chiede.</p>
+<h3>Come usare il proxy</h3>
+<ol>
+<li>Nella destinazione della richiesta, scegli <strong>Tramite proxy locale</strong>.</li>
+<li>In <strong>Destinazione del proxy (API)</strong>, scrivi l’indirizzo dell’API, come <code>https://api.esempio.com</code> o <code>{{baseUrl}}</code>. Se lasci vuoto, vale l’indirizzo della richiesta stessa.</li>
+<li>Fai clic su <strong>Scarica proxy (Python)</strong>. Il file <code>proxy-mock.py</code> arriva già con la destinazione e la porta (predefinita 8788), nella lingua della schermata.</li>
+<li>Apri un terminale nella cartella del download ed esegui il proxy, lasciando la finestra aperta:
+<pre class="code">python proxy-mock.py</pre></li>
+<li>Fai clic su <strong>Prova la connessione</strong>. L’app conferma “Proxy attivo, inoltra a…” e avvisa se la destinazione del proxy è diversa dal campo della schermata.</li>
+<li>Invia la richiesta. La risposta appare come qualsiasi altra, con l’origine indicata.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-proxy-it.png" alt="Mock API con la destinazione “Tramite proxy locale” selezionata. Sotto le opzioni di destinazione compaiono il campo Indirizzo del proxy (http://127.0.0.1:8788), il campo Destinazione del proxy (API) con https://api.esempio.test, i pulsanti Scarica proxy (Python) e Prova la connessione e il riquadro di aiuto aperto, dal titolo “Perché un proxy locale?”, con la spiegazione sul CORS e le istruzioni d’uso." width="942" height="657" loading="lazy">
+<figcaption>La modalità “Tramite proxy locale”, con indirizzo, destinazione e aiuto aperto.</figcaption>
+</figure>
+<p>Il proxy usa solo la libreria standard di Python 3, senza nulla da installare. Usa il server HTTP incorporato, che la documentazione di Python avverte non essere indicato per la produzione: qui serve solo il tuo computer, finché la finestra è aperta. <sup><a href="#ref-7-it">[7]</a></sup> Il proxy segue i reindirizzamenti dell’API, e un errore nel parlare con l’API torna come errore 502. <sup><a href="#ref-8-it">[8]</a></sup> Per un ambiente di prova con certificato non attendibile, esegui <code>python proxy-mock.py --insecure</code>.</p>
+<p><strong>Rete privata.</strong> Chrome ha definito un’intestazione perché una pagina pubblica possa chiamare indirizzi della rete locale: la richiesta porta <code>Access-Control-Request-Private-Network: true</code> e la risposta deve portare <code>Access-Control-Allow-Private-Network: true</code>, cosa che il proxy fa. <sup><a href="#ref-9-it">[9]</a></sup> Se il browser chiede il permesso di accedere alla rete locale, consentilo per questo sito.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="lote-it" aria-labelledby="h-lote-it">
+<h2 id="h-lote-it">Esegui in serie</h2>
+<p>Il pulsante <strong>Esegui in serie</strong> ripete una richiesta, o l’intera collezione in ordine, più volte. Serve per vedere un volume di risposte, misurare i tempi e verificare come la tua schermata gestisce gli errori.</p>
+<ol>
+<li>Fai clic su <strong>Ordini (instabile)</strong>, nella collezione di esempio, e poi su <strong>Esegui in serie</strong>.</li>
+<li>In <strong>Esegui</strong>, lascia “Solo questa richiesta”. Scegli i <strong>Giri</strong> (10), l’<strong>Intervallo</strong> fra loro in millisecondi e, se vuoi, spunta <strong>Ferma al primo errore</strong>.</li>
+<li>Fai clic su <strong>Avvia</strong>. La tabella mostra, giro per giro, lo stato, il tempo e il seme usato.</li>
+<li>Con un <strong>seme</strong> compilato, il giro N usa il seme <code>seme#N</code> (per esempio, <code>demo#1</code>, <code>demo#2</code>…). Rieseguire con lo stesso seme ripete esattamente la stessa sequenza di successi e errori.</li>
+<li>Usa <strong>Scarica risultati (JSON)</strong> per conservare il risultato.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-lote-it.png" alt="Finestra Esegui in serie, completata: 10 chiamate, 6 ok e 4 con errori. I campi mostrano Esegui “Solo questa richiesta”, 10 giri, intervallo 0, la casella Ferma al primo errore non spuntata e il pulsante Avvia. La tabella elenca i giri da 1 a 10 della richiesta Ordini (instabile), con stato 503 (in rosso) nei giri 1, 5, 9 e 10 e 200 (in verde) negli altri, il tempo in millisecondi e i semi da demo#1 a demo#10." width="980" height="720" loading="lazy">
+<figcaption>Dieci giri di “Ordini (instabile)” con il seme demo: quattro risposte 503, sempre negli stessi giri.</figcaption>
+</figure>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="postman-it" aria-labelledby="h-postman-it">
+<h2 id="h-postman-it">Importare, esportare e generare codice</h2>
+<ul>
+<li><strong>Importa.</strong> Il pulsante accetta collezioni e ambienti di Postman (v2.1) e backup di questa app. Puoi trascinare il file sulla pagina. L’app indica quante collezioni, richieste e ambienti sono entrati, o avvisa che non ha riconosciuto il file.</li>
+<li><strong>Esporta.</strong> Il pulsante di ogni collezione la scarica nel formato Postman v2.1; <strong>Esporta tutto</strong> crea un backup con collezioni e ambienti. Un elemento di Postman ha una richiesta e può avere più risposte di esempio; l’app conserva la risposta simulata come uno di questi esempi e mette le altre impostazioni in un campo proprio, <code>x-mockapi</code>. <sup><a href="#ref-5-it">[5]</a></sup></li>
+<li><strong>Codice.</strong> Il pulsante <strong>Codice</strong> mostra la richiesta corrente pronta da copiare in tre formati: cURL, JavaScript (<code>fetch</code>) e Python (<code>requests</code>). Il codice usa i valori dell’ambiente e un campione dei dati generati.</li>
+</ul>
+<p>I file di ambiente di Postman portano le variabili, ma, venendo da un altro strumento, conviene controllare nell’app che tutto sia entrato come previsto, in particolare i valori segreti, che non vanno mai messi in un file condiviso.</p>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="seguranca-it" aria-labelledby="h-seguranca-it">
+<h2 id="h-seguranca-it">Sicurezza e privacy</h2>
+<ul>
+<li><strong>Con il server simulato, nessun dato esce dal browser.</strong> Collezioni, ambienti e seme restano nell’archivio locale della pagina, in questo browser e su questo computer.</li>
+<li><strong>Solo “API reale” e “proxy locale” usano la rete.</strong> E solo verso l’indirizzo che hai scritto. L’app non invia nulla altrove.</li>
+<li><strong>La politica di sicurezza della pagina limita le connessioni</strong> a <code>https:</code>, <code>http://localhost</code> e <code>http://127.0.0.1</code>. Un’API solo <code>http</code> su un’altra macchina non è accettata in modalità diretta.</li>
+<li><strong>Il proxy ascolta solo su 127.0.0.1</strong> (solo il tuo computer lo raggiunge) e inoltra solo alla destinazione registrata nel file stesso. Accetta solo chiamate provenienti da questo sito o da localhost e controlla il nome del server nella chiamata, perché nessun altro sito possa usarlo. La chiamata da una pagina https a <code>http://127.0.0.1</code> è accettata perché quegli indirizzi contano come origini sicure. <sup><a href="#ref-10-it">[10]</a></sup></li>
+<li><strong>Credenziali di prova.</strong> Token e password digitati restano salvati nel browser insieme alla collezione. Usa solo dati di prova, mai una credenziale di produzione, e non esportare né condividere collezioni che contengono segreti.</li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="erros-it" aria-labelledby="h-erros-it">
+<h2 id="h-erros-it">Errori comuni</h2>
+<ul class="myths">
+<li><h3>“Nessun percorso simulato per GET /…”</h3><p>Nessuna richiesta definisce un percorso con quel metodo e percorso. L’app suggerisce di crearne una e lasciare il percorso attivo. Controlla che l’opzione del percorso sia spuntata nella scheda Risposta simulata della richiesta giusta e che il metodo corrisponda: <code>GET /users</code> non risponde a un POST.</p></li>
+<li><h3>Il segnaposto è comparso come testo, con le graffe</h3><p>Il generatore non esiste (controlla l’ortografia nel Catalogo) o la variabile non esiste nell’ambiente attivo. L’app avvisa in entrambi i casi e mantiene il testo originale.</p></li>
+<li><h3>Il JSON del modello non è valido</h3><p>Manca una virgola, un apice o una graffa. La scheda segnala l’errore. Ricorda che i segnaposto devono stare tra virgolette, come <code>"{{$int:1,9}}"</code>; l’uscita mantiene il tipo, e il valore esce come numero.</p></li>
+<li><h3>I dati cambiano a ogni invio</h3><p>È ciò che ci si aspetta quando il seme è vuoto. Compila il seme per ripetere il risultato.</p></li>
+<li><h3>“Impossibile chiamare l’API”</h3><p>Cause comuni, secondo l’avviso dell’app stessa: server spento, CORS non consentito, certificato non valido o URL <code>http</code> che non sia localhost. Se è CORS o rete interna, usa il proxy locale. <sup><a href="#ref-6-it">[6]</a></sup></p></li>
+<li><h3>Il proxy non si connette</h3><p>Non è in esecuzione, la porta è un’altra o la finestra è stata chiusa. Esegui di nuovo <code>python proxy-mock.py</code> e fai clic su Prova la connessione. Se la destinazione del proxy non è quella del campo della schermata, riavvialo con la destinazione giusta.</p></li>
+<li><h3>La regola non ha corrisposto</h3><p>Le regole valgono dall’alto in basso, e gli errori simulati vengono prima di tutte. Controlla anche l’ortografia del nome (i nomi delle intestazioni non distinguono maiuscole e minuscole) e se il controllo è “esiste” o “è uguale a”.</p></li>
+<li><h3>Ho perso le collezioni</h3><p>I dati stanno nell’archivio locale del browser: cancellare i dati del sito, usare un altro browser o un altro profilo mostra un’app vuota. Esporta un backup ogni tanto.</p></li>
+</ul>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="revisao-it" aria-labelledby="h-revisao-it">
+<h2 id="h-revisao-it">Ripasso rapido</h2>
+<div class="recap">
+<h3>Da ricordare</h3>
+<ul>
+<li>Nel server simulato, <strong>l’URL e il metodo della richiesta sono il percorso</strong>, e la scheda Risposta simulata è ciò che restituisce.</li>
+<li>Segnaposto come <code>{{$name}}</code> diventano dati; un segnaposto da solo mantiene il tipo; <code>|3-8</code> ripete, <code>|omit:20</code> omette e <code>|null:10</code> azzera.</li>
+<li><strong>Stesso seme, stesso risultato</strong>, anche negli errori simulati e nei giri della serie (<code>seme#N</code>).</li>
+<li>Ordine di decisione: errori simulati, regole dall’alto in basso, risposta predefinita.</li>
+<li>Per le API reali che bloccano il browser (CORS), usa il <strong>proxy locale</strong>.</li>
+<li>Collezioni e ambienti si scambiano nel formato Postman v2.1.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>Voglio che <code>GET /users/42</code> restituisca un utente con <code>id</code> 42. Che cosa faccio?</summary><p>Crea una richiesta con l’URL <code>{{baseUrl}}/users/:id</code> e, nella Risposta simulata, usa <code>"id": "{{request.params.id|num}}"</code>. La chiamata <code>/users/42</code> corrisponde al percorso e <code>id</code> vale 42.</p></details>
+<details><summary>Come faccio ad avere un elenco da 3 a 8 elementi, con alcuni campi mancanti?</summary><p>Usa <code>"righe|3-8": [ … ]</code> per la quantità e <code>"campo|omit:20"</code> perché il campo manchi nel 20% dei record.</p></details>
+<details><summary>Come ripeto un errore 503 comparso in una prova?</summary><p>Compila il seme. Con esso il sorteggio degli errori si ripete; nella serie, il giro N usa <code>seme#N</code>, e lo stesso seme riproduce gli stessi giri con errore.</p></details>
+<details><summary>L’API vera non lascia leggere la risposta al browser. E ora?</summary><p>È il CORS. Scegli “Tramite proxy locale”, scarica <code>proxy-mock.py</code>, eseguilo e lascia la finestra aperta.</p></details>
+</div>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+<section id="referencias-it" aria-labelledby="h-referencias-it">
+<h2 id="h-referencias-it">Riferimenti</h2>
+<ol class="refs">
+<li id="ref-1-it">Postman, <strong>Set up mock servers</strong>, Postman Docs, consultato il 28/12/2026, <a href="https://learning.postman.com/docs/design-apis/mock-apis/set-up-mock-servers/" rel="noopener">learning.postman.com</a>. Descrive il mock server come un sostituto sempre disponibile dell’API, che restituisce esempi salvati in base alla richiesta ricevuta.</li>
+<li id="ref-2-it">Postman, <strong>Dynamic variables</strong>, Postman Docs, consultato il 28/12/2026, <a href="https://learning.postman.com/docs/tests-and-scripts/write-scripts/variables-list/" rel="noopener">learning.postman.com</a>. Elenca le variabili dinamiche, come <code>{{$guid}}</code>, <code>{{$randomInt}}</code> (da 0 a 1000), <code>{{$randomFirstName}}</code> e <code>{{$timestamp}}</code>. L’app accetta questi nomi e aggiunge una sintassi propria per argomenti, ripetizione e regole.</li>
+<li id="ref-3-it">IETF, <strong>RFC 9110: HTTP Semantics</strong>, giugno 2022, consultato il 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes" rel="noopener">rfc-editor.org</a>. Definisce le classi di stato (da 1xx a 5xx) e i nomi dei codici citati qui, come 200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 404 Not Found, 500, 502 Bad Gateway e 503 Service Unavailable.</li>
+<li id="ref-4-it">IETF, <strong>RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format</strong>, consultato il 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener">rfc-editor.org</a>. Definisce i tipi di valore di JSON: oggetto, array, numero, stringa, <code>true</code>, <code>false</code> e <code>null</code>.</li>
+<li id="ref-5-it">Postman, <strong>Collection Format v2.1.0</strong>, documentazione dello schema, consultato il 28/12/2026, <a href="https://schema.postman.com/json/collection/v2.1.0/docs/index.html" rel="noopener">schema.postman.com</a>. Descrive il formato delle collezioni, in cui ogni elemento ha una richiesta e può avere più risposte di esempio.</li>
+<li id="ref-6-it">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, consultato il 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Spiega perché il browser consegna la risposta di un altro sito solo quando quel sito lo consente, la richiesta preliminare (<em>preflight</em>, con il metodo OPTIONS) e l’intestazione <code>Access-Control-Expose-Headers</code>, che amplia le intestazioni leggibili dalla pagina.</li>
+<li id="ref-7-it">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentazione di Python 3, consultato il 28/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Avverte che il modulo non è raccomandato per la produzione. <code>ThreadingHTTPServer</code>, usato dal proxy, esiste da Python 3.7.</li>
+<li id="ref-8-it">Python Software Foundation, <strong>urllib.request — Extensible library for opening URLs</strong>, documentazione di Python 3, consultato il 28/12/2026, <a href="https://docs.python.org/3/library/urllib.request.html" rel="noopener">docs.python.org</a>. Indica che la libreria segue i reindirizzamenti per impostazione predefinita, base del comportamento del proxy.</li>
+<li id="ref-9-it">Chrome for Developers, <strong>Private Network Access: introducing preflights</strong>, consultato il 28/12/2026, <a href="https://developer.chrome.com/blog/private-network-access-preflight/" rel="noopener">developer.chrome.com</a>. Descrive l’intestazione di richiesta <code>Access-Control-Request-Private-Network: true</code> e quella di risposta <code>Access-Control-Allow-Private-Network: true</code>, che il proxy invia. L’articolo non dice in quali versioni Chrome applichi già la regola, perciò il tutorial non lo afferma.</li>
+<li id="ref-10-it">MDN Web Docs, <strong>Secure contexts</strong>, consultato il 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" rel="noopener">developer.mozilla.org</a>. Spiega che <code>localhost</code> e gli indirizzi 127.0.0.0/8 sono considerati potenzialmente affidabili. La pagina <strong>Mixed content</strong>, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content" rel="noopener">developer.mozilla.org</a>, aggiunge che gli indirizzi di loopback sono trattati come origini sicure, motivo per cui una pagina https può chiamare il proxy su <code>http://127.0.0.1</code>.</li>
+</ol>
+<a class="back" href="#top">↑ Torna su</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+
+<!-- ===================== ES ===================== -->
+<div id="es" role="tabpanel" aria-labelledby="tab-es" lang="es" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Proyectos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Mock API: tutorial</h1>
+      <p class="dek">Cómo montar un servidor de mentira para probar sistemas: registrar rutas al estilo de Postman, generar datos ficticios con reglas y, si hace falta, llamar a una API de verdad, todo en un único archivo HTML.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado el <time datetime="2026-12-28">28/12/2026</time></span>
+        <span class="credit">Revisado y formateado con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-es">
+    <h2 id="toc-es">Índice</h2>
+    <ol>
+      <li><a href="#intro-es">Qué es Mock API</a></li>
+      <li><a href="#conceitos-es">Glosario en lenguaje sencillo</a></li>
+      <li><a href="#tela-es">La pantalla, por partes</a></li>
+      <li><a href="#passos-es">Guion 1: llamar al servidor simulado</a></li>
+      <li><a href="#rota-es">Guion 2: crear tu propia ruta</a></li>
+      <li><a href="#gerador-es">El generador de datos</a></li>
+      <li><a href="#regras-es">Reglas, fallos y retraso</a></li>
+      <li><a href="#entrada-es">Cuerpo, parámetros, autorización y entornos</a></li>
+      <li><a href="#real-es">API real y proxy local</a></li>
+      <li><a href="#lote-es">Ejecutar en lote</a></li>
+      <li><a href="#postman-es">Importar, exportar y generar código</a></li>
+      <li><a href="#seguranca-es">Seguridad y privacidad</a></li>
+      <li><a href="#erros-es">Errores comunes</a></li>
+      <li><a href="#revisao-es">Repaso rápido</a></li>
+      <li><a href="#referencias-es">Referencias</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-es" aria-labelledby="h-intro-es">
+<h2 id="h-intro-es">Qué es Mock API</h2>
+<p>Mock API es un “servidor de mentira” que corre dentro del navegador. Registras solicitudes como lo harías en Postman (método, dirección, encabezados, cuerpo) y dices qué debe devolver cada ruta. Cuando envías una solicitud, la app responde con datos generados al instante, sin que exista ningún servidor. Sirve para probar una pantalla, una integración o un informe antes de que la API de verdad esté lista. <sup><a href="#ref-1-es">[1]</a></sup></p>
+<p><a class="launch" href="mock-api.html#es">Abrir Mock API <span aria-hidden="true">→</span></a></p>
+<p>Es un único archivo HTML, que se abre en el navegador, sin instalación. Las respuestas vienen de un generador de datos con reglas: escribes un modelo en JSON y la app rellena cada marcador, como <code>{{$name}}</code> o <code>{{$int:1,100}}</code>, con un valor nuevo. <sup><a href="#ref-2-es">[2]</a></sup></p>
+<h3>Lo que debes saber antes de empezar</h3>
+<ul>
+<li><strong>Hay tres destinos para el envío.</strong> “Servidor simulado” (el predeterminado: todo ocurre en el navegador), “API real” (la llamada va por la red) y “Vía proxy local” (la llamada pasa por un programa Python en tu computadora).</li>
+<li><strong>Con el servidor simulado nada sale del navegador.</strong> No hay cuenta, ni servidor, ni envío de datos.</li>
+<li><strong>La misma semilla da el mismo resultado.</strong> Eso permite repetir una prueba con exactamente los mismos datos.</li>
+<li><strong>Los datos generados son ficticios.</strong> Los nombres, correos, CPF y CNPJ salen de listas internas y de fórmulas, y no pertenecen a personas reales. Aun así, no uses un CPF generado donde se exija uno auténtico.</li>
+<li><strong>Los datos de la app quedan solo en tu navegador</strong> (el almacenamiento local de la página). Exporta una copia de seguridad si quieres conservarlos.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="conceitos-es" aria-labelledby="h-conceitos-es">
+<h2 id="h-conceitos-es">Glosario en lenguaje sencillo</h2>
+<dl class="glossary">
+<dt>Mock</dt><dd>Una imitación de un servicio, que responde como el original pero con datos preparados. Postman, por ejemplo, llama mock server a un servidor siempre disponible que devuelve ejemplos guardados, elegidos según la solicitud recibida. <sup><a href="#ref-1-es">[1]</a></sup></dd>
+<dt>API y ruta</dt><dd>La API es el conjunto de direcciones que un sistema ofrece a otros programas. Cada dirección con un método (GET, POST…) es una ruta, como <code>GET /users</code>.</dd>
+<dt>Método</dt><dd>El verbo de la solicitud: GET lee, POST crea, PUT y PATCH modifican, DELETE borra.</dd>
+<dt>Estado</dt><dd>El número que resume el resultado: 2xx salió bien, 4xx la solicitud tiene un problema, 5xx el servidor falló. 200 es “OK”, 201 “Created”, 400 “Bad Request”, 401 “Unauthorized”, 404 “Not Found”, 500 “Internal Server Error”. <sup><a href="#ref-3-es">[3]</a></sup></dd>
+<dt>Encabezado</dt><dd>Una información extra que viaja con la solicitud o con la respuesta, como el tipo de contenido (<code>Content-Type</code>) o la credencial (<code>Authorization</code>).</dd>
+<dt>Cuerpo y JSON</dt><dd>El cuerpo es el contenido principal del mensaje. JSON es el formato de texto más usado para él, con objetos (<code>{…}</code>), listas (<code>[…]</code>), textos, números, <code>true</code>, <code>false</code> y <code>null</code>. <sup><a href="#ref-4-es">[4]</a></sup></dd>
+<dt>Parámetro de consulta</dt><dd>Lo que viene después del <code>?</code> en la dirección: <code>/users?limit=5&amp;page=2</code>.</dd>
+<dt>Variable de ruta</dt><dd>Una parte variable de la dirección, escrita con dos puntos: en <code>/users/:id</code>, la llamada <code>/users/42</code> hace que <code>id</code> valga 42.</dd>
+<dt>Modelo</dt><dd>El JSON que describe la respuesta, con marcadores en lugar de los valores. La app cambia cada marcador por un dato generado.</dd>
+<dt>Generador</dt><dd>Un marcador que empieza con <code>$</code>, como <code>{{$email}}</code>. Postman tiene marcadores parecidos, como <code>{{$guid}}</code> y <code>{{$randomInt}}</code>, y la app acepta esos nombres. <sup><a href="#ref-2-es">[2]</a></sup></dd>
+<dt>Semilla</dt><dd>Un texto que inicia el sorteo. Con la misma semilla, la app sortea la misma secuencia de valores.</dd>
+<dt>Entorno</dt><dd>Un conjunto de variables, como <code>baseUrl</code> y <code>token</code>, usadas con <code>{{nombre}}</code> en direcciones, encabezados y cuerpos.</dd>
+<dt>Colección</dt><dd>Un grupo de solicitudes guardadas. El formato de intercambio es el de las colecciones de Postman, versión 2.1. <sup><a href="#ref-5-es">[5]</a></sup></dd>
+<dt>CORS</dt><dd>La regla del navegador que impide que una página lea la respuesta de otro sitio, salvo que ese sitio lo autorice. <sup><a href="#ref-6-es">[6]</a></sup></dd>
+<dt>Proxy local</dt><dd>Un programa en tu computadora que reenvía las llamadas de la app a una API y devuelve la respuesta con la autorización de CORS que el navegador exige.</dd>
+</dl>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="tela-es" aria-labelledby="h-tela-es">
+<h2 id="h-tela-es">La pantalla, por partes</h2>
+<figure>
+<img src="rc_images/MockApi-tela-es.png" alt="Pantalla de Mock API. A la izquierda, el panel Colecciones con la colección Ejemplo y cuatro solicitudes: Listar usuarios, Buscar usuario, Crear usuario y Pedidos (inestable), además de los botones Generador de datos, Importar y Exportar todo. A la derecha, arriba, la solicitud Listar usuarios, método GET, dirección {{baseUrl}}/users?limit=5, el destino Servidor simulado marcado, la semilla demo y los botones Enviar, Ejecutar en lote y Código; debajo, las pestañas Parámetros, Encabezados, Autorización, Cuerpo, Respuesta simulada y Reglas. Abajo, la respuesta 200 OK en 1 ms, de 1,3 KB, que muestra una lista JSON de usuarios ficticios con id, nombre, correo, CPF, estado, teléfono y ciudad." width="1280" height="1097" loading="lazy">
+<figcaption>Mock API justo después de enviar “Listar usuarios” al servidor simulado.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Parte</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td><strong>Colecciones</strong> (izquierda)</td><td>Lista las colecciones y las solicitudes. Los botones crean colecciones, duplican, descargan y eliminan. Abajo están <strong>Generador de datos</strong>, <strong>Importar</strong> y <strong>Exportar todo</strong>.</td></tr>
+<tr><td><strong>Método y dirección</strong></td><td>El método (GET, POST…) y la URL de la solicitud. Acepta <code>{{variables}}</code> y variables de ruta como <code>:id</code>.</td></tr>
+<tr><td><strong>Adónde enviar</strong></td><td>Servidor simulado, API real o proxy local. Mira las secciones siguientes.</td></tr>
+<tr><td><strong>Semilla</strong></td><td>Fija el sorteo. En blanco, cada envío genera datos nuevos.</td></tr>
+<tr><td><strong>Pestañas de la solicitud</strong></td><td>Parámetros, Encabezados, Autorización, Cuerpo, <strong>Respuesta simulada</strong> (lo que la ruta devuelve) y <strong>Reglas</strong> (respuestas especiales según la llamada).</td></tr>
+<tr><td><strong>Respuesta</strong></td><td>Cuerpo, encabezados y lo que se envió. Muestra estado, tiempo, tamaño y el origen de la respuesta. Tiene los botones Copiar y Descargar.</td></tr>
+<tr><td><strong>Entorno activo</strong> (arriba)</td><td>Elige el conjunto de variables y abre la ventana Entornos.</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="passos-es" aria-labelledby="h-passos-es">
+<h2 id="h-passos-es">Guion 1: llamar al servidor simulado</h2>
+<p>En la primera apertura, la app ya trae una colección de ejemplo y un entorno llamado <strong>Local</strong>, con <code>baseUrl</code> y <code>token</code> ficticios. Úsalos para ver todo funcionando.</p>
+<ol>
+<li>Abre la app. En la colección <strong>Ejemplo</strong>, haz clic en <strong>Listar usuarios</strong>. Comprueba que el destino marcado es <strong>Servidor simulado (en esta app)</strong>.</li>
+<li>Haz clic en <strong>Enviar</strong>. La respuesta aparece abajo: <strong>200 OK</strong>, con una lista de cinco usuarios ficticios.</li>
+<li>En la pestaña <strong>Parámetros</strong>, o directamente en la URL, cambia <code>limit=5</code> por <code>limit=2</code> y envía de nuevo. Ahora la lista tiene dos usuarios, porque el modelo de la ruta usa el parámetro para decidir el tamaño.</li>
+<li>Rellena la <strong>Semilla</strong> con <code>demo</code> y envía dos veces: los datos son idénticos. Cambia la semilla por <code>otra</code>: los datos cambian. Borra la semilla: en cada envío, datos nuevos.</li>
+<li>Haz clic en <strong>Buscar usuario</strong> y envía. La URL tiene <code>/users/:id</code>, y la tabla de variables de ruta trae <code>id = 42</code>: la respuesta devuelve el <code>id</code> 42. Cambia el valor por <code>0</code> y envía: una regla devuelve 404.</li>
+<li>Haz clic en <strong>Crear usuario</strong> y envía. La respuesta es 201, con el nombre y el correo que la solicitud mandó en el cuerpo. Ahora, en la pestaña <strong>Cuerpo</strong>, borra la línea del correo y envía otra vez: el resultado es 400, por una regla. La sección “Reglas, fallos y retraso” explica cómo funciona.</li>
+</ol>
+<p>Fíjate en el texto bajo el botón Enviar: “La respuesta se genera aquí, a partir de la pestaña Respuesta simulada de la solicitud que coincide con el método y la ruta. Nada sale del navegador.”</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="rota-es" aria-labelledby="h-rota-es">
+<h2 id="h-rota-es">Guion 2: crear tu propia ruta</h2>
+<p>En el servidor simulado, <strong>la propia solicitud define la ruta</strong>: su método y la ruta de su URL son lo que el “servidor” responde. Para crear la ruta <code>GET /clientes</code>:</p>
+<ol>
+<li>En la colección, haz clic en <strong>+</strong> para crear una solicitud y ponle el nombre <strong>Listar clientes</strong>.</li>
+<li>Elige el método <strong>GET</strong> y escribe la URL <code>{{baseUrl}}/clientes?limit=3</code>.</li>
+<li>Abre la pestaña <strong>Respuesta simulada</strong>. Deja marcada la opción de que la solicitud define una ruta y comprueba que el <strong>Estado</strong> es 200.</li>
+<li>En el campo <strong>Cuerpo de la respuesta (modelo)</strong>, escribe:
+<pre class="code">{
+  "data|?limit=5": [
+    {
+      "id": "{{$index}}",
+      "name": "{{$name}}",
+      "email": "{{$email}}",
+      "status": "{{$pick:ativo*5,inativo,pendente}}",
+      "phone|omit:30": "{{$phone}}",
+      "createdAt": "{{$datetime:-90d,today}}"
+    }
+  ],
+  "page": "{{request.query.page:1|num}}"
+}</pre></li>
+<li>Haz clic en <strong>Vista previa</strong> para ver un ejemplo del resultado sin enviar nada. El botón <strong>Abrir en el generador</strong> lleva el modelo al generador, donde se puede ajustar la cantidad.</li>
+<li>Haz clic en <strong>Enviar</strong>. La respuesta trae tres clientes, porque <code>limit=3</code> está en la URL.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-resposta-es.png" alt="Pestaña Respuesta simulada de la solicitud Listar usuarios. Arriba, la opción marcada “Esta solicitud define una ruta en el servidor simulado (método + ruta de la URL)”, el estado 200, los retrasos mínimo y máximo en milisegundos, los fallos simulados en porcentaje y el estado del fallo. Debajo, el editor de los encabezados de la respuesta y el campo Cuerpo de la respuesta (modelo), con un JSON lleno de marcadores entre llaves dobles, y los botones Vista previa y Abrir en el generador." width="942" height="981" loading="lazy">
+<figcaption>La pestaña Respuesta simulada: estado, retraso, fallos simulados, encabezados y el modelo del cuerpo.</figcaption>
+</figure>
+<p>Para una solicitud que solo <em>llama</em> a la ruta de otra, sin definir una nueva, desmarca la opción de ruta en la pestaña Respuesta simulada. La llamada busca, entre todas las solicitudes de la colección, la que coincide con el método y la ruta; si hay más de una, gana la más específica, y una ruta fija como <code>/users/me</code> gana a <code>/users/:id</code>.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="gerador-es" aria-labelledby="h-gerador-es">
+<h2 id="h-gerador-es">El generador de datos</h2>
+<p>El generador convierte un modelo en datos. Está en dos lugares: en la pestaña Respuesta simulada (y en las reglas), para las respuestas, y en la ventana <strong>Generador de datos</strong>, para generar una lista de registros y copiarla o descargarla. Esa ventana tiene modelos listos (usuarios, productos, pedidos con ítems, direcciones y empresas), el campo <strong>Registros</strong> y el <strong>Formato</strong> de salida.</p>
+<figure>
+<img src="rc_images/MockApi-gerador-es.png" alt="Ventana Generador de datos con el ejemplo Pedidos con ítems. A la izquierda, los campos Ejemplo, Registros (3), Semilla (demo) y Formato (JSON), el botón Generar, el campo Modelo (JSON) con marcadores como {{$guid}}, {{$name}} y {{$pattern}}, y debajo el resultado: pedidos en JSON, cada uno con sus ítems. A la derecha, el Catálogo de generadores, en grupos (Identificadores, Números y opciones, Fechas y horas, Personas y empresas…), con un valor de muestra junto a cada generador." width="980" height="874" loading="lazy">
+<figcaption>La ventana Generador de datos, con el modelo de pedidos y tres registros generados.</figcaption>
+</figure>
+<h3>La sintaxis</h3>
+<div class="table-wrap"><table class="syntax">
+<thead><tr><th>Escribe</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>{{$email}}</code></td><td>Un generador. El texto entre llaves dobles, que empieza con <code>$</code>, se convierte en un valor.</td></tr>
+<tr><td><code>{{$int:1,100}}</code></td><td>Un generador con argumentos, después de los dos puntos y separados por coma: un entero de 1 a 100.</td></tr>
+<tr><td><code>"id": "{{$index}}"</code></td><td>Cuando el marcador es el valor entero, se mantiene el tipo: sale el número <code>1</code>, no el texto <code>"1"</code>. Dentro de un texto más largo, sale siempre texto.</td></tr>
+<tr><td><code>"items|3-8": [ {…} ]</code></td><td>La clave con <code>|3-8</code> repite el modelo de la lista de 3 a 8 veces. Un solo número (<code>|5</code>) fija la cantidad.</td></tr>
+<tr><td><code>"data|?limit=5": [ {…} ]</code></td><td>La cantidad viene del parámetro <code>limit</code> de la llamada; sin él, vale 5.</td></tr>
+<tr><td><code>"campo|omit:20": …</code></td><td>El campo desaparece en el 20% de los registros.</td></tr>
+<tr><td><code>{{$word|null:30}}</code></td><td>El valor pasa a ser <code>null</code> en el 30% de los casos.</td></tr>
+<tr><td><code>{{$firstName>n}}</code></td><td>Genera un valor y lo guarda con el nombre <code>n</code>. Vale dentro del registro actual.</td></tr>
+<tr><td><code>{{$email:@n,silva}}</code></td><td><code>@n</code> usa el valor guardado antes. Así, el correo combina con el nombre sorteado.</td></tr>
+<tr><td><code>{{$name|upper}}</code></td><td>Modificadores después de <code>|</code>: <code>upper</code>, <code>lower</code>, <code>title</code>, <code>slug</code>, <code>num</code> (pasa a número) y <code>str</code> (pasa a texto).</td></tr>
+<tr><td><code>{{token}}</code></td><td>Una variable del entorno activo.</td></tr>
+<tr><td><code>{{request.query.page}}</code></td><td>Datos de la llamada recibida: <code>request.query.x</code>, <code>request.params.id</code>, <code>request.header.x</code>, <code>request.body.campo</code>, <code>request.method</code> y <code>request.path</code>. Con valor predeterminado: <code>{{request.query.page:1|num}}</code>.</td></tr>
+</tbody></table></div>
+<h3>El catálogo</h3>
+<p>El botón <strong>Catálogo de generadores</strong> los lista todos, con una muestra y la opción de insertarlos en el modelo. Son 38, en siete grupos:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Grupo</th><th>Generadores</th></tr></thead>
+<tbody>
+<tr><td><strong>Identificadores</strong></td><td><code>guid</code>, <code>index</code> e <code>index0</code> (posición del registro, desde 1 o desde 0), <code>seq:inicio,paso</code>, <code>pattern:AAA-####</code> (<code>#</code> dígito, <code>A</code> letra mayúscula, <code>?</code> letra minúscula, <code>*</code> letra o dígito)</td></tr>
+<tr><td><strong>Números y opciones</strong></td><td><code>int:mín,máx</code>, <code>float:mín,máx,decimales</code>, <code>money:mín,máx</code>, <code>bool:%verdadero</code>, <code>pick:a*3,b,c</code> (sorteo con pesos: <code>a</code> sale tres veces más)</td></tr>
+<tr><td><strong>Fechas y horas</strong></td><td><code>date:desde,hasta</code>, <code>datetime:desde,hasta</code>, <code>now</code>, <code>today</code>, <code>timestamp</code>. Los límites aceptan <code>today</code>, <code>-30d</code>, <code>+2w</code>, <code>-6m</code>, <code>+1y</code> o <code>2026-01-31</code></td></tr>
+<tr><td><strong>Personas y empresas</strong></td><td><code>name</code>, <code>firstName</code>, <code>lastName</code>, <code>email</code>, <code>username</code>, <code>password:largo</code>, <code>phone</code>, <code>cpf</code>, <code>cnpj</code> (con <code>raw</code>, solo dígitos), <code>jobTitle</code>, <code>company</code></td></tr>
+<tr><td><strong>Lugares</strong></td><td><code>city</code>, <code>state</code>, <code>street</code>, <code>address</code>, <code>cep</code></td></tr>
+<tr><td><strong>Texto</strong></td><td><code>word</code>, <code>words:n</code>, <code>sentence:mín,máx</code>, <code>paragraph:n</code></td></tr>
+<tr><td><strong>Otros</strong></td><td><code>url</code>, <code>ip</code>, <code>color</code></td></tr>
+</tbody></table></div>
+<p>Los nombres de Postman también funcionan: <code>{{$randomInt}}</code>, <code>{{$randomFirstName}}</code>, <code>{{$randomUUID}}</code>, <code>{{$timestamp}}</code> y otros se traducen al generador equivalente. Sin argumentos, <code>$randomInt</code> sortea de 0 a 1000, como en Postman; la app acepta además <code>{{$randomInt:1,6}}</code> para elegir el rango. <sup><a href="#ref-2-es">[2]</a></sup></p>
+<p>El CPF y el CNPJ salen con dígitos verificadores correctos, para pasar validaciones de formularios, pero son números sorteados. Los nombres, ciudades y direcciones vienen de listas brasileñas incluidas en la app.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="regras-es" aria-labelledby="h-regras-es">
+<h2 id="h-regras-es">Reglas, fallos y retraso</h2>
+<p>Una API de verdad no siempre responde 200. Para probar cómo reacciona tu sistema, el servidor simulado sabe fallar, tardar y responder de otra manera según la llamada.</p>
+<figure>
+<img src="rc_images/MockApi-regras-es.png" alt="Pestaña Reglas de la solicitud Crear usuario. Texto explicativo: las reglas se prueban de arriba abajo y vale la primera que coincida; si ninguna coincide, vale la respuesta simulada predeterminada; los fallos simulados tienen prioridad sobre las reglas. La Regla 1 dice: si campo del cuerpo (JSON) email no existe, entonces estado 400 con el cuerpo {“error”: “El campo email es obligatorio”}. La Regla 2 dice: si encabezado Authorization no existe, entonces estado 401 con el cuerpo {“error”: “Envía el token de autorización”}. Cada regla tiene flechas para subir y bajar, el botón de eliminar, Vista previa y Abrir en el generador." width="942" height="1015" loading="lazy">
+<figcaption>La pestaña Reglas de “Crear usuario”: dos pruebas, 400 sin correo y 401 sin el encabezado Authorization.</figcaption>
+</figure>
+<h3>Reglas</h3>
+<p>Cada regla tiene una condición y una respuesta. La condición mira <strong>una parte de la llamada</strong> (parámetro de consulta, encabezado, campo del cuerpo en JSON, variable de ruta o método), un <strong>nombre</strong> y una <strong>prueba</strong>: es igual a, es distinto de, contiene, existe, no existe, coincide con regex, es mayor que o es menor que. La respuesta es un estado y un modelo de cuerpo, que acepta los mismos marcadores del cuerpo predeterminado.</p>
+<p>El orden de decisión es este:</p>
+<ol>
+<li>Primero, los <strong>fallos simulados</strong>, si el sorteo cae en ellos.</li>
+<li>Después, las <strong>reglas</strong>, de arriba abajo. Vale la primera que coincida; las flechas junto a cada regla cambian el orden.</li>
+<li>Por último, la <strong>respuesta simulada predeterminada</strong>.</li>
+</ol>
+<h3>Fallos simulados y retraso</h3>
+<p>En la pestaña Respuesta simulada, <strong>Fallos simulados (%)</strong> hace que una parte de las llamadas responda con el <strong>Estado del fallo</strong> elegido, como 503. Esto permite probar los reintentos y los mensajes de error. Los <strong>retrasos mínimo y máximo</strong> (en milisegundos) hacen que la respuesta tarde un tiempo sorteado entre los dos, para ver cómo se comporta la pantalla con una red lenta. <sup><a href="#ref-3-es">[3]</a></sup></p>
+<p>Como la semilla también comanda estos sorteos, una serie de llamadas con la misma semilla falla en las mismas rondas. Eso es lo que permite repetir una prueba de fallos. La sección “Ejecutar en lote” lo muestra.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="entrada-es" aria-labelledby="h-entrada-es">
+<h2 id="h-entrada-es">Cuerpo, parámetros, autorización y entornos</h2>
+<ul>
+<li><strong>Parámetros.</strong> La tabla de parámetros de consulta edita la parte después del <code>?</code> de la URL, y lo contrario también vale. Las variables de ruta (<code>:id</code>) aparecen en una tabla propia.</li>
+<li><strong>Encabezados.</strong> Pares nombre y valor, cada uno con una casilla para activarlo o desactivarlo. Los valores aceptan <code>{{variables}}</code> y generadores.</li>
+<li><strong>Autorización.</strong> Elige el tipo (por ejemplo, Bearer token) y rellena los valores, que también aceptan <code>{{variables}}</code>. La app arma el encabezado <code>Authorization</code> por ti. Con una API real, la credencial va por la red: usa solo datos de prueba.</li>
+<li><strong>Cuerpo.</strong> El contenido enviado en POST, PUT y PATCH. Los generadores funcionan también aquí, y cada envío produce un cuerpo nuevo. Es útil para disparar la misma llamada con datos distintos.</li>
+<li><strong>Entornos.</strong> La ventana <strong>Entornos</strong> guarda variables por entorno (Local, Pruebas…). Cambia el entorno activo arriba y las URL y los encabezados lo siguen. El valor de una variable también acepta generadores, como <code>{{$guid}}</code>. Una variable que no existe en el entorno activo genera un aviso, y el marcador se mantiene como está.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="real-es" aria-labelledby="h-real-es">
+<h2 id="h-real-es">API real y proxy local</h2>
+<p>Además del servidor simulado, la app sirve de cliente para APIs de verdad, con los datos generados en el cuerpo, los encabezados y los parámetros. Estos son los otros dos destinos:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Destino</th><th>Qué ocurre</th><th>Cuándo usarlo</th></tr></thead>
+<tbody>
+<tr><td><strong>Servidor simulado</strong></td><td>La respuesta se genera en el navegador. Nada sale de él.</td><td>Desarrollar y probar sin depender de la API.</td></tr>
+<tr><td><strong>API real (red)</strong></td><td>El navegador llama a la URL directamente. Solo se permiten direcciones <code>https</code> y <code>localhost</code>.</td><td>APIs que permiten el CORS a páginas de otros sitios.</td></tr>
+<tr><td><strong>Vía proxy local</strong></td><td>La llamada pasa por <code>proxy-mock.py</code>, en tu computadora, que la reenvía a la API.</td><td>APIs que no permiten el CORS, o que están en la red interna.</td></tr>
+</tbody></table></div>
+<h3>Por qué existe el proxy</h3>
+<p>El navegador solo entrega a la página la respuesta de otro sitio si ese sitio dice, en los encabezados de la respuesta, que acepta ese origen. Antes de ciertas llamadas, como un POST con JSON, el navegador hace además una solicitud previa con el método OPTIONS para preguntarlo. <sup><a href="#ref-6-es">[6]</a></sup> Muchas APIs no responden a esa pregunta como la página necesita, y nada de lo que haga la app lo cambia, porque la regla es del navegador. El proxy lo resuelve por el otro lado: corre en tu computadora, recibe la llamada de la app, habla con la API (los programas Python no tienen esa regla) y devuelve la respuesta con los encabezados de CORS que el navegador pide.</p>
+<h3>Cómo usar el proxy</h3>
+<ol>
+<li>En el destino de la solicitud, elige <strong>Vía proxy local</strong>.</li>
+<li>En <strong>Destino del proxy (API)</strong>, escribe la dirección de la API, como <code>https://api.ejemplo.com</code> o <code>{{baseUrl}}</code>. Si lo dejas vacío, vale la dirección de la propia solicitud.</li>
+<li>Haz clic en <strong>Descargar proxy (Python)</strong>. El archivo <code>proxy-mock.py</code> ya viene con el destino y el puerto (predeterminado 8788), en el idioma de la pantalla.</li>
+<li>Abre una terminal en la carpeta de la descarga y ejecuta el proxy, dejando la ventana abierta:
+<pre class="code">python proxy-mock.py</pre></li>
+<li>Haz clic en <strong>Probar conexión</strong>. La app confirma “Proxy activo, reenviando a…” y avisa si el destino del proxy es distinto del campo de la pantalla.</li>
+<li>Envía la solicitud. La respuesta aparece como cualquier otra, con el origen indicado.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-proxy-es.png" alt="Mock API con el destino “Vía proxy local” marcado. Debajo de las opciones de destino aparecen el campo Dirección del proxy (http://127.0.0.1:8788), el campo Destino del proxy (API) con https://api.ejemplo.test, los botones Descargar proxy (Python) y Probar conexión y el cuadro de ayuda abierto, con el título “¿Por qué un proxy local?”, la explicación sobre el CORS y las instrucciones de uso." width="942" height="657" loading="lazy">
+<figcaption>El modo “Vía proxy local”, con la dirección, el destino y la ayuda abierta.</figcaption>
+</figure>
+<p>El proxy usa solo la biblioteca estándar de Python 3, sin instalar nada. Usa el servidor HTTP incorporado, que la documentación de Python advierte que no se recomienda para producción: aquí solo atiende a tu computadora, mientras la ventana esté abierta. <sup><a href="#ref-7-es">[7]</a></sup> El proxy sigue las redirecciones de la API, y un fallo al hablar con la API vuelve como error 502. <sup><a href="#ref-8-es">[8]</a></sup> Para un entorno de pruebas con certificado no confiable, ejecuta <code>python proxy-mock.py --insecure</code>.</p>
+<p><strong>Red privada.</strong> Chrome definió un encabezado para que una página pública pueda llamar a direcciones de la red local: la solicitud lleva <code>Access-Control-Request-Private-Network: true</code> y la respuesta debe traer <code>Access-Control-Allow-Private-Network: true</code>, lo que hace el proxy. <sup><a href="#ref-9-es">[9]</a></sup> Si el navegador pide permiso para acceder a la red local, permítelo para este sitio.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="lote-es" aria-labelledby="h-lote-es">
+<h2 id="h-lote-es">Ejecutar en lote</h2>
+<p>El botón <strong>Ejecutar en lote</strong> repite una solicitud, o la colección entera en orden, varias veces. Sirve para ver un volumen de respuestas, medir tiempos y comprobar cómo maneja tu pantalla los fallos.</p>
+<ol>
+<li>Haz clic en <strong>Pedidos (inestable)</strong>, en la colección de ejemplo, y luego en <strong>Ejecutar en lote</strong>.</li>
+<li>En <strong>Ejecutar</strong>, deja “Solo esta solicitud”. Elige las <strong>Rondas</strong> (10), el <strong>Intervalo</strong> entre ellas en milisegundos y, si quieres, marca <strong>Parar en el primer error</strong>.</li>
+<li>Haz clic en <strong>Iniciar</strong>. La tabla muestra, ronda por ronda, el estado, el tiempo y la semilla usada.</li>
+<li>Con una <strong>semilla</strong> rellenada, la ronda N usa la semilla <code>semilla#N</code> (por ejemplo, <code>demo#1</code>, <code>demo#2</code>…). Ejecutar de nuevo con la misma semilla repite exactamente la misma secuencia de aciertos y fallos.</li>
+<li>Usa <strong>Descargar resultados (JSON)</strong> para guardar el resultado.</li>
+</ol>
+<figure>
+<img src="rc_images/MockApi-lote-es.png" alt="Ventana Ejecutar en lote, terminada: 10 llamadas, 6 ok y 4 con error. Los campos muestran Ejecutar “Solo esta solicitud”, 10 rondas, intervalo 0, la casilla Parar en el primer error sin marcar y el botón Iniciar. La tabla lista las rondas de 1 a 10 de la solicitud Pedidos (inestable), con estado 503 (en rojo) en las rondas 1, 5, 9 y 10 y 200 (en verde) en las demás, el tiempo en milisegundos y las semillas demo#1 a demo#10." width="980" height="720" loading="lazy">
+<figcaption>Diez rondas de “Pedidos (inestable)” con la semilla demo: cuatro respuestas 503, siempre en las mismas rondas.</figcaption>
+</figure>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="postman-es" aria-labelledby="h-postman-es">
+<h2 id="h-postman-es">Importar, exportar y generar código</h2>
+<ul>
+<li><strong>Importar.</strong> El botón acepta colecciones y entornos de Postman (v2.1) y copias de seguridad de esta app. Puedes arrastrar el archivo a la página. La app informa cuántas colecciones, solicitudes y entornos entraron, o avisa que no reconoció el archivo.</li>
+<li><strong>Exportar.</strong> El botón de cada colección la descarga en el formato de Postman v2.1; <strong>Exportar todo</strong> genera una copia de seguridad con colecciones y entornos. Un ítem de Postman tiene una solicitud y puede tener varias respuestas de ejemplo; la app guarda la respuesta simulada como uno de esos ejemplos y pone los demás ajustes en un campo propio, <code>x-mockapi</code>. <sup><a href="#ref-5-es">[5]</a></sup></li>
+<li><strong>Código.</strong> El botón <strong>Código</strong> muestra la solicitud actual lista para copiar en tres formatos: cURL, JavaScript (<code>fetch</code>) y Python (<code>requests</code>). El código usa los valores del entorno y una muestra de los datos generados.</li>
+</ul>
+<p>Los archivos de entorno de Postman traen las variables, pero, al venir de otra herramienta, conviene comprobar en la app que todo entró como se esperaba, en especial los valores secretos, que nunca deben ponerse en un archivo compartido.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="seguranca-es" aria-labelledby="h-seguranca-es">
+<h2 id="h-seguranca-es">Seguridad y privacidad</h2>
+<ul>
+<li><strong>Con el servidor simulado, ningún dato sale del navegador.</strong> Colecciones, entornos y semilla quedan en el almacenamiento local de la página, en este navegador y en esta computadora.</li>
+<li><strong>Solo “API real” y “proxy local” usan la red.</strong> Y solo hacia la dirección que escribiste. La app no envía nada a ningún otro lugar.</li>
+<li><strong>La política de seguridad de la página limita las conexiones</strong> a <code>https:</code>, <code>http://localhost</code> y <code>http://127.0.0.1</code>. Una API solo <code>http</code> en otra máquina no se acepta en el modo directo.</li>
+<li><strong>El proxy solo escucha en 127.0.0.1</strong> (solo tu computadora lo alcanza) y solo reenvía al destino grabado en el propio archivo. Solo acepta llamadas que vengan de este sitio o de localhost y comprueba el nombre del servidor en la llamada, para que ningún otro sitio lo use. La llamada de una página https a <code>http://127.0.0.1</code> se acepta porque esas direcciones cuentan como orígenes seguros. <sup><a href="#ref-10-es">[10]</a></sup></li>
+<li><strong>Credenciales de prueba.</strong> Los tokens y contraseñas que escribas quedan guardados en el navegador junto con la colección. Usa solo datos de prueba, nunca una credencial de producción, y no exportes ni compartas colecciones que tengan secretos.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="erros-es" aria-labelledby="h-erros-es">
+<h2 id="h-erros-es">Errores comunes</h2>
+<ul class="myths">
+<li><h3>“Ninguna ruta simulada para GET /…”</h3><p>Ninguna solicitud define una ruta con ese método y esa ruta. La app sugiere crear una y dejar la ruta activa. Comprueba que la opción de ruta está marcada en la pestaña Respuesta simulada de la solicitud correcta y que el método coincide: <code>GET /users</code> no responde a un POST.</p></li>
+<li><h3>El marcador apareció como texto, con las llaves</h3><p>El generador no existe (comprueba la ortografía en el Catálogo) o la variable no existe en el entorno activo. La app avisa en los dos casos y mantiene el texto original.</p></li>
+<li><h3>El JSON del modelo es inválido</h3><p>Falta una coma, una comilla o una llave. La pestaña avisa del error. Recuerda que los marcadores deben ir entre comillas, como <code>"{{$int:1,9}}"</code>; la salida mantiene el tipo, y el valor sale como número.</p></li>
+<li><h3>Los datos cambian en cada envío</h3><p>Es lo esperado cuando la semilla está en blanco. Rellena la semilla para repetir el resultado.</p></li>
+<li><h3>“No se pudo llamar a la API”</h3><p>Causas comunes, según el propio aviso de la app: servidor caído, CORS no permitido, certificado inválido o URL <code>http</code> que no sea localhost. Si es CORS o red interna, usa el proxy local. <sup><a href="#ref-6-es">[6]</a></sup></p></li>
+<li><h3>El proxy no conecta</h3><p>No está corriendo, el puerto es otro o se cerró la ventana. Ejecuta <code>python proxy-mock.py</code> otra vez y haz clic en Probar conexión. Si el destino del proxy no es el del campo de la pantalla, reinícialo con el destino correcto.</p></li>
+<li><h3>La regla no coincidió</h3><p>Las reglas valen de arriba abajo, y los fallos simulados van antes que todas. Comprueba también la ortografía del nombre (los nombres de encabezados no distinguen mayúsculas de minúsculas) y si la prueba es “existe” o “es igual a”.</p></li>
+<li><h3>Perdí mis colecciones</h3><p>Los datos viven en el almacenamiento local del navegador: borrar los datos del sitio, usar otro navegador u otro perfil muestra una app vacía. Exporta una copia de seguridad de vez en cuando.</p></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="revisao-es" aria-labelledby="h-revisao-es">
+<h2 id="h-revisao-es">Repaso rápido</h2>
+<div class="recap">
+<h3>Para recordar</h3>
+<ul>
+<li>En el servidor simulado, <strong>la URL y el método de la solicitud son la ruta</strong>, y la pestaña Respuesta simulada es lo que devuelve.</li>
+<li>Marcadores como <code>{{$name}}</code> se convierten en datos; un marcador solo mantiene el tipo; <code>|3-8</code> repite, <code>|omit:20</code> omite y <code>|null:10</code> anula.</li>
+<li><strong>Misma semilla, mismo resultado</strong>, también en los fallos simulados y en las rondas del lote (<code>semilla#N</code>).</li>
+<li>Orden de decisión: fallos simulados, reglas de arriba abajo, respuesta predeterminada.</li>
+<li>Para APIs reales que bloquean el navegador (CORS), usa el <strong>proxy local</strong>.</li>
+<li>Colecciones y entornos se intercambian en el formato de Postman v2.1.</li>
+</ul>
+</div>
+<div class="quiz">
+<details><summary>Quiero que <code>GET /users/42</code> devuelva un usuario con <code>id</code> 42. ¿Qué hago?</summary><p>Crea una solicitud con la URL <code>{{baseUrl}}/users/:id</code> y, en la Respuesta simulada, usa <code>"id": "{{request.params.id|num}}"</code>. La llamada <code>/users/42</code> coincide con la ruta e <code>id</code> vale 42.</p></details>
+<details><summary>¿Cómo hago que mi lista tenga de 3 a 8 ítems, y que falten algunos campos?</summary><p>Usa <code>"items|3-8": [ … ]</code> para la cantidad y <code>"campo|omit:20"</code> para que el campo falte en el 20% de los registros.</p></details>
+<details><summary>¿Cómo repito un fallo 503 que apareció en una prueba?</summary><p>Rellena la semilla. Con ella, el sorteo de fallos se repite; en el lote, la ronda N usa <code>semilla#N</code>, y la misma semilla reproduce las mismas rondas con error.</p></details>
+<details><summary>La API de verdad no deja que el navegador lea la respuesta. ¿Y ahora?</summary><p>Es el CORS. Elige “Vía proxy local”, descarga <code>proxy-mock.py</code>, ejecútalo y deja la ventana abierta.</p></details>
+</div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="referencias-es" aria-labelledby="h-referencias-es">
+<h2 id="h-referencias-es">Referencias</h2>
+<ol class="refs">
+<li id="ref-1-es">Postman, <strong>Set up mock servers</strong>, Postman Docs, consultado el 28/12/2026, <a href="https://learning.postman.com/docs/design-apis/mock-apis/set-up-mock-servers/" rel="noopener">learning.postman.com</a>. Describe el mock server como un sustituto siempre disponible de la API, que devuelve ejemplos guardados según la solicitud recibida.</li>
+<li id="ref-2-es">Postman, <strong>Dynamic variables</strong>, Postman Docs, consultado el 28/12/2026, <a href="https://learning.postman.com/docs/tests-and-scripts/write-scripts/variables-list/" rel="noopener">learning.postman.com</a>. Lista las variables dinámicas, como <code>{{$guid}}</code>, <code>{{$randomInt}}</code> (de 0 a 1000), <code>{{$randomFirstName}}</code> y <code>{{$timestamp}}</code>. La app acepta esos nombres y añade su propia sintaxis de argumentos, repetición y reglas.</li>
+<li id="ref-3-es">IETF, <strong>RFC 9110: HTTP Semantics</strong>, junio de 2022, consultado el 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes" rel="noopener">rfc-editor.org</a>. Define las clases de estado (de 1xx a 5xx) y los nombres de los códigos citados aquí, como 200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 404 Not Found, 500, 502 Bad Gateway y 503 Service Unavailable.</li>
+<li id="ref-4-es">IETF, <strong>RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format</strong>, consultado el 28/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener">rfc-editor.org</a>. Define los tipos de valor de JSON: objeto, arreglo, número, cadena, <code>true</code>, <code>false</code> y <code>null</code>.</li>
+<li id="ref-5-es">Postman, <strong>Collection Format v2.1.0</strong>, documentación del esquema, consultado el 28/12/2026, <a href="https://schema.postman.com/json/collection/v2.1.0/docs/index.html" rel="noopener">schema.postman.com</a>. Describe el formato de las colecciones, en el que cada ítem tiene una solicitud y puede tener varias respuestas de ejemplo.</li>
+<li id="ref-6-es">MDN Web Docs, <strong>Cross-Origin Resource Sharing (CORS)</strong>, consultado el 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener">developer.mozilla.org</a>. Explica por qué el navegador solo entrega la respuesta de otro sitio cuando ese sitio lo permite, la solicitud previa (<em>preflight</em>, con el método OPTIONS) y el encabezado <code>Access-Control-Expose-Headers</code>, que amplía los encabezados que la página puede leer.</li>
+<li id="ref-7-es">Python Software Foundation, <strong>http.server — HTTP servers</strong>, documentación de Python 3, consultado el 28/12/2026, <a href="https://docs.python.org/3/library/http.server.html" rel="noopener">docs.python.org</a>. Advierte que el módulo no se recomienda para producción. <code>ThreadingHTTPServer</code>, que usa el proxy, existe desde Python 3.7.</li>
+<li id="ref-8-es">Python Software Foundation, <strong>urllib.request — Extensible library for opening URLs</strong>, documentación de Python 3, consultado el 28/12/2026, <a href="https://docs.python.org/3/library/urllib.request.html" rel="noopener">docs.python.org</a>. Indica que la biblioteca sigue las redirecciones por defecto, base del comportamiento del proxy.</li>
+<li id="ref-9-es">Chrome for Developers, <strong>Private Network Access: introducing preflights</strong>, consultado el 28/12/2026, <a href="https://developer.chrome.com/blog/private-network-access-preflight/" rel="noopener">developer.chrome.com</a>. Describe el encabezado de solicitud <code>Access-Control-Request-Private-Network: true</code> y el de respuesta <code>Access-Control-Allow-Private-Network: true</code>, que el proxy envía. El artículo no dice en qué versiones Chrome ya aplica la regla, por eso el tutorial no lo afirma.</li>
+<li id="ref-10-es">MDN Web Docs, <strong>Secure contexts</strong>, consultado el 28/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" rel="noopener">developer.mozilla.org</a>. Explica que <code>localhost</code> y las direcciones 127.0.0.0/8 se tratan como potencialmente confiables. La página <strong>Mixed content</strong>, <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content" rel="noopener">developer.mozilla.org</a>, añade que las direcciones de loopback se tratan como orígenes seguros, razón por la que una página https puede llamar al proxy en <code>http://127.0.0.1</code>.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+  </article>
+</div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Giovani Perotto Mesquita · Porto Alegre, RS</span>
+    <span><a href="projects.html" data-projects data-foot="0">Projetos</a> · <a href="resume.html" data-resume data-foot="1">Currículo</a> · <a href="contact.html" data-contact data-foot="2">Contato</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.lang [role="option"]'));
+    var titles = {"pt": "Mock API: tutorial · Giovani Perotto Mesquita", "en": "Mock API: tutorial · Giovani Perotto Mesquita", "it": "Mock API: tutorial · Giovani Perotto Mesquita", "es": "Mock API: tutorial · Giovani Perotto Mesquita"};
+    var foots = {"pt": ["Projetos", "Currículo", "Contato"], "en": ["Projects", "Resume", "Contact"], "it": ["Progetti", "Curriculum", "Contatti"], "es": ["Proyectos", "Currículum", "Contacto"]};
+    var langs = { pt: 'pt-BR', en: 'en', it: 'it', es: 'es' };
+    var bar = document.querySelector('.progress');
+    var article = document.querySelector('[role="tabpanel"]:not([hidden]) article');
+
+    function show(id, focus) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        if (on && focus) t.focus();
+      });
+      document.documentElement.lang = langs[id];
+      document.title = titles[id];
+      var suffix = id === 'pt' ? '' : '#' + id;
+      [['data-home', 'index.html'], ['data-about', 'about.html'], ['data-resume', 'resume.html'], ['data-projects', 'projects.html'], ['data-contact', 'contact.html']].forEach(function (p) {
+        document.querySelectorAll('[' + p[0] + ']').forEach(function (a) { a.href = p[1] + suffix; });
+      });
+      document.querySelectorAll('[data-foot]').forEach(function (a) { a.textContent = foots[id][+a.getAttribute('data-foot')]; });
+      article = document.querySelector('#' + id + ' article');
+      if (history.replaceState) history.replaceState(null, '', id === 'pt' ? location.pathname : '#' + id);
+      progress();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t.getAttribute('aria-controls')); });
+      t.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('aria-controls'), true); }
+      });
+    });
+
+    // barra de progresso de leitura
+    function progress() {
+      if (!article) return;
+      var r = article.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(Math.max(-r.top / total, 0), 1) : 1;
+      bar.style.width = (p * 100) + '%';
+    }
+    window.addEventListener('scroll', progress, { passive: true });
+    window.addEventListener('resize', progress);
+
+    // destaca a seção atual no índice
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          var panel = e.target.closest('[role="tabpanel"]');
+          panel.querySelectorAll('.toc a').forEach(function (a) {
+            if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-20% 0px -70% 0px' });
+      document.querySelectorAll('article section[id]').forEach(function (s) { io.observe(s); });
+    }
+
+    var h = (location.hash || '').replace('#', '');
+    var m = h.match(/^(?:.*-)?(en|it|es)$/);
+    if (m) {
+      show(m[1]);
+      if (h !== m[1]) { var el = document.getElementById(h); if (el) el.scrollIntoView(); if (history.replaceState) history.replaceState(null, '', '#' + h); }
+    } else progress();
+  })();
+</script>
+<script>
+  // seletor de idioma em combobox: abre a lista, sincroniza o botão e fecha
+  (function () {
+    var box = document.querySelector('.lang'); if (!box) return;
+    var btn = box.querySelector('.lang-current'), list = box.querySelector('.lang-list'), now = btn.querySelector('.lang-now');
+    var opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
+    var menu = {
+      pt: { index: 'Início', about: 'Sobre', resume: 'Currículo', projects: 'Projetos', contact: 'Contato' },
+      en: { index: 'Home', about: 'About', resume: 'Resume', projects: 'Projects', contact: 'Contact' },
+      it: { index: 'Home', about: 'Chi sono', resume: 'Curriculum', projects: 'Progetti', contact: 'Contatti' },
+      es: { index: 'Inicio', about: 'Sobre mí', resume: 'Currículum', projects: 'Proyectos', contact: 'Contacto' }
+    };
+    function translate(id) {
+      document.querySelectorAll('.nav ul a').forEach(function (l) {
+        var k = (l.getAttribute('href') || '').split('#')[0].replace('.html', '');
+        if (menu[id] && menu[id][k]) l.textContent = menu[id][k];
+      });
+      // links do menu para as páginas principais levam o idioma selecionado
+      var suf = id === 'pt' ? '' : '#' + id;
+      document.querySelectorAll('.nav a[href]').forEach(function (l) {
+        var m = l.getAttribute('href').match(/^(index|about|resume|projects|contact)\.html(#(pt|en|it|es))?$/);
+        if (m) l.setAttribute('href', m[1] + '.html' + suf);
+      });
+    }
+    function sync() {
+      var sel = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+      now.innerHTML = sel.querySelector('.flag').outerHTML + sel.getAttribute('data-code');
+      btn.setAttribute('aria-label', btn.getAttribute('data-label') + ': ' + sel.textContent.trim());
+      translate(sel.getAttribute('aria-controls'));
+      return sel;
+    }
+    function open() { list.hidden = false; btn.setAttribute('aria-expanded', 'true'); sync().focus(); }
+    function close(back) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+    btn.addEventListener('click', function () { if (list.hidden) open(); else close(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+      else if (e.key === 'Escape') close();
+    });
+    opts.forEach(function (o, i) {
+      o.addEventListener('click', function () { sync(); close(true); });
+      o.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (d) { e.preventDefault(); opts[(i + d + opts.length) % opts.length].focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if (e.key === 'Tab') close();
+      });
+    });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
+    new MutationObserver(sync).observe(list, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    sync();
+  })();
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b) return;
+  var code = document.getElementById(b.getAttribute('data-copy')), old = b.textContent;
+  function done() { b.textContent = b.getAttribute('data-done'); setTimeout(function () { b.textContent = old; }, 1500); }
+  function fallback() { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (x) {} }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(done, fallback); else fallback();
+});
+</script>
+</body>
+</html>
