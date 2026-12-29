@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Além do REST: padrões de API · Giovani Perotto Mesquita</title>
+<meta name="description" content="Tutorial sobre padrões de API para modernizar a arquitetura: REST, GraphQL, gRPC, SSE, WebSocket, webhooks, filas, eventos e MQTT, como escolher entre eles e como migrar o sistema legado.">
+<meta name="author" content="Giovani Perotto Mesquita">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta alegre: roxo e magenta vibrantes, amarelo-girassol, verde-água e coral */
+    --bg: #FFF7EC;
+    --surface: #FFFFFF;
+    --ink: #2B1B3D;
+    --text: #3E3350;
+    --muted: #756986;
+    --line: #F1E2CF;
+    --accent: #0E8074;
+    --accent-soft: #E2F6F2;
+    --accent-strong: #5B2A86;
+    --navy: #5B2A86;
+    --navy-deep: #C2185B;
+    --on-navy: #FFFFFF;
+    --on-navy-muted: #FCE4F0;
+    --gold: #FFB703;
+    --gold-ink: #B35300;
+    --gold-soft: #FFF1C9;
+    --coral: #FF6B6B;
+    --sky: #3A86FF;
+    --mint: #2A9D8F;
+    --pink: #EF476F;
+    --sans: "Hanken Grotesk", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1A1328; --surface: #241A36; --ink: #F7F0FF; --text: #E2D8F0; --muted: #A898C0;
+      --line: #3A2D52; --accent: #5FD3C4; --accent-soft: #1D3A38; --accent-strong: #C9A7F5;
+      --navy: #3D1A5C; --navy-deep: #7A1240; --gold: #FFC94D; --gold-ink: #FFC94D; --gold-soft: #3A2E12;
+      --coral: #FF8A8A; --sky: #6FA8FF; --mint: #4CC3B3; --pink: #FF6F91;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* navegação */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
+    border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 1rem; }
+  .brand { font-family: var(--serif); font-weight: 600; color: var(--accent-strong); text-decoration: none; font-size: 1.05rem; }
+  .nav ul { list-style: none; display: flex; gap: 1.4rem; margin: 0; padding: 0; }
+  .nav ul a { color: var(--muted); text-decoration: none; font-size: 0.93rem; font-weight: 500; }
+  .nav ul a:hover, .nav ul a[aria-current="page"] { color: var(--ink); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang { position: relative; }
+  .lang button { font: inherit; cursor: pointer; }
+  .lang .flag { width: 18px; height: 12px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .lang-current { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem 0.3rem 0.55rem; }
+  .lang-current:hover { border-color: var(--muted); }
+  .lang-now { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .lang .chev { width: 12px; height: 12px; color: var(--muted); transition: transform .15s ease; }
+  .lang-current[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .lang-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10.5rem; padding: 0.3rem; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .lang-list[hidden] { display: none; }
+  .lang-list [role="option"] { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; }
+  .lang-list [role="option"]:hover, .lang-list [role="option"]:focus-visible { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .lang-list [role="option"][aria-selected="true"] { color: var(--accent-strong); font-weight: 600; }
+  .lang-list [role="option"][aria-selected="true"]::after { content: "✓"; margin-left: auto; }
+  @media (max-width: 480px) { .lang-now { font-size: 0; gap: 0; } }
+  [hidden] { display: none !important; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: linear-gradient(90deg, var(--coral), var(--gold), var(--mint)); }
+
+  /* abertura */
+  .hero-band {
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(255,255,255,.07), transparent 60%),
+      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 100%);
+    border-top: 4px solid var(--gold); color: var(--on-navy);
+  }
+  .hero { padding: 3.5rem 0 3.5rem; max-width: 820px; }
+  .crumb { margin: 0 0 1.4rem; font-size: 0.92rem; }
+  .crumb a { color: var(--on-navy-muted); text-decoration: none; }
+  .crumb a:hover { color: var(--gold); }
+  .eyebrow { color: var(--gold); font-weight: 600; font-size: 1rem; margin: 0 0 0.7rem; }
+  h1 { font-family: var(--serif); font-weight: 600; color: var(--on-navy); font-size: clamp(2.3rem, 5.5vw, 3.8rem); line-height: 1.05; letter-spacing: -0.025em; margin: 0; }
+  .dek { font-family: var(--serif); font-style: italic; font-size: clamp(1.1rem, 2.2vw, 1.35rem); color: var(--on-navy-muted); margin: 1.1rem 0 1.6rem; max-width: 58ch; }
+  .byline { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.92rem; color: var(--on-navy-muted); }
+  .byline strong { color: var(--on-navy); font-weight: 600; }
+  .byline .credit { margin-left: auto; font-style: italic; }
+
+  /* layout do artigo */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem; padding: 3rem 0 4rem; align-items: start; }
+  .toc { position: sticky; top: 82px; font-size: 0.92rem; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .toc h2 { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0 0 0.7rem; border: 0; padding: 0; }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; border-left: 2px solid var(--line); }
+  .toc li { counter-increment: toc; }
+  .toc a { display: block; padding: 0.3rem 0 0.3rem 1rem; margin-left: -2px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; line-height: 1.35; }
+  .toc a::before { content: counter(toc) ". "; color: var(--gold-ink); font-weight: 600; }
+  .toc a:hover { color: var(--ink); }
+  .toc a[aria-current="true"] { color: var(--accent-strong); border-left-color: var(--gold); font-weight: 600; }
+
+  article { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: var(--radius); padding: 3rem clamp(1.25rem, 4vw, 3.5rem); min-width: 0; }
+  article section + section { margin-top: 3.2rem; }
+  article h2 { font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: clamp(1.5rem, 2.8vw, 1.9rem); letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 1.1rem; padding-left: 0.9rem; border-left: 3px solid var(--gold); }
+  article h3 { font-family: var(--sans); font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: 2rem 0 0.8rem; }
+  article p, article li { font-family: var(--serif); font-size: 1.12rem; line-height: 1.7; color: var(--text); }
+  article p { margin: 0 0 1.1rem; max-width: 68ch; }
+  article ul, article ol { margin: 0 0 1.1rem; padding-left: 1.4rem; max-width: 68ch; }
+  article li { margin-bottom: 0.3rem; }
+  article strong { color: var(--ink); }
+  sup a { font-family: var(--sans); font-size: 0.72rem; font-weight: 700; text-decoration: none; padding: 0 0.15em; }
+
+  figure { margin: 2rem 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #FFF7EC; }
+  figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--muted); text-align: center; font-family: var(--sans); line-height: 1.5; }
+
+  blockquote { margin: 1.5rem 0; padding: 1.2rem 1.5rem; background: var(--accent-soft); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; }
+  blockquote p { font-size: 1.05rem; margin: 0 0 0.8rem; }
+  blockquote p:last-child { margin-bottom: 0; }
+  blockquote.pull p { font-size: clamp(1.15rem, 2.3vw, 1.35rem); font-style: italic; line-height: 1.45; color: var(--ink); }
+  blockquote cite { font-family: var(--sans); font-size: 0.88rem; font-style: normal; color: var(--muted); }
+
+  /* tabelas */
+  .table-wrap { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  thead th { background: var(--gold-soft); color: var(--ink); font-weight: 600; }
+  tbody th { color: var(--ink); font-weight: 600; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  td code, th code { font-size: 0.9em; }
+
+  /* mitos */
+  .myths { list-style: none; padding: 0; margin: 1.5rem 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .myths li { margin: 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: 10px; }
+  .myths li:nth-child(4n+2) { border-top-color: var(--sky); }
+  .myths li:nth-child(4n+3) { border-top-color: var(--mint); }
+  .myths li:nth-child(4n+4) { border-top-color: var(--gold); }
+  .myths h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .myths p { margin: 0; font-size: 1rem; line-height: 1.6; }
+
+  /* para fixar */
+  .recap { margin: 1.8rem 0 0; padding: 1.1rem 1.4rem; background: var(--gold-soft); border-left: 4px solid var(--mint); border-radius: 0 10px 10px 0; }
+  .recap h3 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: .05em; text-transform: uppercase; color: var(--gold-ink); }
+  .recap ul { margin: 0; padding-left: 1.2rem; }
+  .recap li { font-family: var(--sans); font-size: 0.98rem; line-height: 1.55; margin-bottom: 0.25rem; }
+
+  /* revisão rápida */
+  .quiz { display: grid; gap: 0.7rem; margin: 1.5rem 0; }
+  .quiz details { border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; }
+  .quiz details:nth-child(3n+2) { border-left-color: var(--pink); }
+  .quiz details:nth-child(3n+3) { border-left-color: var(--mint); }
+  .quiz summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); line-height: 1.45; }
+  .quiz details[open] summary { margin-bottom: 0.5rem; }
+  .quiz p { margin: 0; font-size: 1.02rem; }
+
+  .refs { font-family: var(--sans); padding-left: 1.4rem; margin: 0; }
+  .refs li { font-family: var(--sans); font-size: 0.92rem; line-height: 1.55; margin-bottom: 0.7rem; word-break: break-word; }
+  .refs li:target { background: var(--gold-soft); border-radius: 6px; }
+
+  .back { display: inline-block; margin-top: 1rem; font-family: var(--sans); font-size: 0.85rem; text-decoration: none; }
+
+  footer { background: var(--navy-deep); color: var(--on-navy-muted); border-top: 3px solid var(--gold); padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px)); font-size: 0.88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  footer a { color: var(--on-navy); text-decoration: none; }
+  footer a:hover { color: var(--gold); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+  }
+  @media (max-width: 760px) {
+    .myths { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .nav ul { display: none; }
+    .hero { padding: 2.5rem 0; }
+    .wrap { padding: 0 1rem; }
+    article p, article li { font-size: 1.05rem; }
+    th, td { padding: 0.6rem 0.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    .nav, .toc, footer, .back, .crumb { display: none !important; }
+    body { background: #fff; }
+    .hero-band { background: none; color: #111; border: 0; }
+    .hero-band h1 { color: #5B2A86; }
+    .dek, .byline, .byline strong { color: #333; }
+    .layout { display: block; padding: 0; }
+    article { border: 0; padding: 0; }
+    .table-wrap { overflow: visible; }
+    figure, blockquote, .myths li, .recap, .quiz details, tr { break-inside: avoid; }
+  }
+
+  /* blocos de código (Gherkin) */
+  pre.code { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: #2B1B3D; color: #F7F0FF; border-radius: 10px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.92rem; line-height: 1.6; tab-size: 2; }
+  pre.code code { font-family: inherit; white-space: pre; }
+  pre.code .k { color: #FFB703; font-weight: 700; }
+  pre.code .s { color: #5FD3C4; font-weight: 700; }
+  pre.code .c { color: #A898C0; }
+  pre.code .p { color: #C9A7F5; }
+  article code { font-family: Consolas, "Courier New", monospace; font-size: 0.92em; }
+  article :not(pre) > code { background: var(--accent-soft); color: var(--ink); padding: 0.05em 0.35em; border-radius: 4px; }
+
+  /* fórmulas */
+  pre.formula { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.95rem; line-height: 1.5; }
+
+  /* glossário */
+  dl.glossary { margin: 1.2rem 0; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  dl.glossary dt, dl.glossary dd { margin: 0; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 0.95rem; line-height: 1.5; }
+  dl.glossary dt { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--gold-soft) 60%, var(--surface)); }
+  dl.glossary dd { color: var(--text); }
+  dl.glossary dt:nth-last-of-type(1), dl.glossary dd:last-of-type { border-bottom: 0; }
+  @media (max-width: 720px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dt { border-bottom: 0; padding-bottom: 0.2rem; } }
+
+  /* figuras geradas pelo PlantUML e código recolhível */
+  figure.puml img { width: auto; max-width: 100%; margin: 0 auto; background: #FFFFFF; padding: 12px; }
+  details.codebox { margin: 1rem 0 1.5rem; border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 1rem; }
+  details.codebox summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); }
+  details.codebox pre.code { max-height: 480px; overflow: auto; }
+
+  /* nota de atenção */
+  aside.note { margin: 1.2rem 0 1.5rem; padding: 0.8rem 1.1rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; }
+  aside.note p { margin: 0; }
+
+  /* link para o simulador e teclas */
+  .launch { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-weight: 600; font-size: 1rem; background: var(--accent-strong); color: var(--surface); text-decoration: none; padding: 0.65rem 1.2rem; border-radius: 10px; }
+  .launch:hover { background: var(--navy-deep); color: #FFFFFF; }
+  kbd { font-family: var(--sans); font-size: 0.85em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; white-space: nowrap; }
+  .promptbox { position: relative; margin: 1rem 0 1.6rem; }
+  .promptbox pre.code { margin: 0; padding-top: 2.6rem; max-height: 420px; overflow: auto; }
+  .promptbox pre.code code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .promptbox .copy { position: absolute; top: 8px; right: 14px; z-index: 1; font: 600 0.8rem var(--sans); color: #2B1B3D; background: #FFB703; border: 0; border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  /* figura larga rola de lado em telas pequenas (CLAUDE.md, seção 6) */
+  @media (max-width: 720px) { figure { overflow-x: auto; } figure img { width: 680px; max-width: none; } figure figcaption { position: sticky; left: 0; max-width: calc(100vw - 3rem); } }
+  /* endereços longos em código quebram linha em vez de alargar a página */
+  article p code, article li code, article td code { overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .table-wrap table.wide { min-width: 640px; } }
+  .syntax td:first-child { min-width: 14rem; } .syntax td:first-child code { overflow-wrap: normal; word-break: keep-all; }
+  @media (max-width: 720px) { .syntax td:first-child { min-width: 11rem; } }
+  details.resposta { margin: 1rem 0; border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; }
+  details.resposta summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); }
+</style>
+</head>
+<body id="top">
+
+<nav class="nav" aria-label="Navegação do site">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-home>Giovani Perotto Mesquita</a>
+    <div class="nav-right">
+      <ul>
+        <li><a href="index.html" data-home>Início</a></li>
+        <li><a href="about.html" data-about>Sobre</a></li>
+        <li><a href="resume.html" data-resume>Currículo</a></li>
+        <li><a href="projects.html" data-projects aria-current="page">Projetos</a></li>
+        <li><a href="contact.html" data-contact>Contato</a></li>
+      </ul>
+      <div class="lang">
+        <button type="button" class="lang-current" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" data-label="Idioma / Language / Lingua" aria-label="Idioma / Language / Lingua: Português"><span class="lang-now"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg>PT</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="lang-list" id="lang-list" role="listbox" aria-label="Idioma / Language / Lingua" hidden>
+          <button type="button" role="option" id="tab-pt" aria-controls="pt" aria-selected="true" lang="pt-BR" data-code="PT"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg><span>Português</span></button>
+          <button type="button" role="option" id="tab-en" aria-controls="en" aria-selected="false" lang="en" tabindex="-1" data-code="EN"><svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><rect width="19" height="10" fill="#B22234"/><rect y="0.769" width="19" height="0.769" fill="#fff"/><rect y="2.308" width="19" height="0.769" fill="#fff"/><rect y="3.846" width="19" height="0.769" fill="#fff"/><rect y="5.385" width="19" height="0.769" fill="#fff"/><rect y="6.923" width="19" height="0.769" fill="#fff"/><rect y="8.462" width="19" height="0.769" fill="#fff"/><rect width="7.6" height="5.385" fill="#3C3B6E"/></svg><span>English</span></button>
+          <button type="button" role="option" id="tab-it" aria-controls="it" aria-selected="false" lang="it" tabindex="-1" data-code="IT"><svg class="flag" viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg><span>Italiano</span></button>
+          <button type="button" role="option" id="tab-es" aria-controls="es" aria-selected="false" lang="es" tabindex="-1" data-code="ES"><svg class="flag" viewBox="0 0 750 500" aria-hidden="true"><rect width="750" height="500" fill="#AA151B"/><rect y="125" width="750" height="250" fill="#F1BF00"/></svg><span>Español</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</nav>
+
+
+<!-- ===================== PT ===================== -->
+<div id="pt" role="tabpanel" aria-labelledby="tab-pt" lang="pt-BR">
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projetos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Além do REST: padrões de API para modernizar a arquitetura</h1>
+      <p class="dek">Um tutorial para escolher o padrão de integração de cada interação, com o fluxo de pedidos de uma loja online como exemplo, do primeiro POST à migração do legado.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado em <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Revisado e formatado usando Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-pt">
+    <h2 id="toc-pt">Índice</h2>
+    <ol>
+      <li><a href="#intro-pt">Antes de começar</a></li>
+      <li><a href="#glossario-pt">Glossário em linguagem simples</a></li>
+      <li><a href="#problema-pt">Por que ir além do REST</a></li>
+      <li><a href="#principios-pt">Seis princípios antes de escolher a tecnologia</a></li>
+      <li><a href="#catalogo-pt">O catálogo de padrões</a></li>
+      <li><a href="#rest-pt">Passo 1: REST, a porta de entrada</a></li>
+      <li><a href="#graphql-pt">Passo 2: GraphQL, o cliente escolhe os campos</a></li>
+      <li><a href="#grpc-pt">Passo 3: gRPC, contrato forte entre serviços</a></li>
+      <li><a href="#rpc-pt">JSON-RPC, tRPC e SOAP</a></li>
+      <li><a href="#temporeal-pt">Passo 4: tempo real</a></li>
+      <li><a href="#webhooks-pt">Passo 5: webhooks, avisar parceiros</a></li>
+      <li><a href="#eventos-pt">Passo 6: filas, eventos e dispositivos</a></li>
+      <li><a href="#decidir-pt">Passo 7: como decidir</a></li>
+      <li><a href="#arquitetura-pt">Passo 8: a arquitetura de referência</a></li>
+      <li><a href="#governanca-pt">Passo 9: governança, segurança e erros</a></li>
+      <li><a href="#modernizar-pt">Passo 10: modernizar sem reescrever tudo</a></li>
+      <li><a href="#erros-pt">Erros comuns</a></li>
+      <li><a href="#revisao-pt">Revisão rápida</a></li>
+      <li><a href="#referencias-pt">Referências</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-pt" aria-labelledby="h-intro-pt">
+<h2 id="h-intro-pt">Antes de começar</h2>
+<p>Modernizar integrações não é trocar REST por outra tecnologia, e sim escolher o padrão que combina com cada tipo de interação. REST continua sendo a melhor porta de entrada para parceiros; gRPC, GraphQL e eventos resolvem problemas que ele atende mal.</p>
+<p>Ao final deste tutorial você saberá:</p>
+<ul>
+<li>reconhecer quando uma chamada HTTP síncrona está atrapalhando;</li>
+<li>ler um exemplo de cada padrão e dizer para que serve;</li>
+<li>escolher o padrão com três perguntas;</li>
+<li>planejar a migração do sistema antigo sem reescrever tudo.</li>
+</ul>
+<p>Basta ter noção do que é uma requisição HTTP e um texto em JSON. O exemplo da loja é ilustrativo, e os trechos de código mostram a ideia de cada padrão, não um sistema completo.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="glossario-pt" aria-labelledby="h-glossario-pt">
+<h2 id="h-glossario-pt">Glossário em linguagem simples</h2>
+<dl class="glossary">
+<dt>API</dt><dd>A porta pela qual um programa pede algo a outro.</dd>
+<dt>Contrato</dt><dd>O documento que diz o que se pode pedir e o que volta.</dd>
+<dt>Síncrono</dt><dd>Quem pede fica esperando a resposta.</dd>
+<dt>Assíncrono</dt><dd>Quem pede deixa o recado e segue em frente.</dd>
+<dt>Broker</dt><dd>O intermediário que recebe e entrega mensagens, como RabbitMQ ou Kafka.</dd>
+<dt>Idempotente</dt><dd>Repetir a operação tem o mesmo efeito de fazê-la uma vez.</dd>
+<dt>Legado</dt><dd>O sistema antigo que ainda sustenta o negócio.</dd>
+</dl>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="problema-pt" aria-labelledby="h-problema-pt">
+<h2 id="h-problema-pt">Por que ir além do REST</h2>
+<p>Quando tudo é uma chamada HTTP síncrona, três problemas costumam aparecer:</p>
+<ul>
+<li><strong>Acoplamento temporal:</strong> se o serviço de e-mail cai, o pedido falha junto.</li>
+<li><strong>Cadeias longas:</strong> cada serviço em série multiplica o risco.</li>
+<li><strong>Formato único para todos:</strong> o aplicativo móvel baixa campos que não usa ou faz várias chamadas para montar uma tela.</li>
+</ul>
+<p>Faça a conta da cadeia. Se o pedido depende de cinco serviços, cada um disponível 99,9% do tempo, e as falhas são independentes, a disponibilidade do conjunto é o produto das cinco:<sup><a href="#ref-1-pt">[1]</a></sup></p>
+<pre class="code">0,999 × 0,999 × 0,999 × 0,999 × 0,999 = 0,99501   (cerca de 99,5%)</pre>
+<p>É um modelo, não uma medição: falhas reais costumam ter causas em comum.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="principios-pt" aria-labelledby="h-principios-pt">
+<h2 id="h-principios-pt">Seis princípios antes de escolher a tecnologia</h2>
+<ol>
+<li><strong>Contrato primeiro:</strong> OpenAPI,<sup><a href="#ref-2-pt">[2]</a></sup> Protobuf, esquema GraphQL ou AsyncAPI antes do código, com geração de clientes a partir dele.</li>
+<li><strong>Padrão pela necessidade:</strong> a escolha parte da interação, não da preferência da equipe.</li>
+<li><strong>Assíncrono quando der:</strong> se quem chama não precisa da resposta na hora, usar fila ou evento.</li>
+<li><strong>Compatibilidade:</strong> adicionar campo opcional costuma ser seguro; remover, renomear ou mudar o tipo quebra consumidores e exige nova versão com prazo de descontinuação.</li>
+<li><strong>Idempotência:</strong> redes repetem requisições e brokers reentregam mensagens. Repetir não pode cobrar o cliente duas vezes.</li>
+<li><strong>Poucas tecnologias:</strong> cada padrão novo precisa de dono, ferramentas e suporte.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="catalogo-pt" aria-labelledby="h-catalogo-pt">
+<h2 id="h-catalogo-pt">O catálogo de padrões</h2>
+<p>Use a tabela como mapa; os passos seguintes detalham cada linha.</p>
+<div class="table-wrap"><table><thead><tr><th>Padrão</th><th>Interação</th><th>Uso indicado</th><th>Contrato</th><th>Cuidado principal</th></tr></thead><tbody>
+<tr><td>REST</td><td>Requisição e resposta</td><td>APIs públicas e de parceiros</td><td>OpenAPI</td><td>Excesso de chamadas ou de dados</td></tr>
+<tr><td>GraphQL</td><td>Consulta flexível</td><td>Front-ends com necessidades diferentes</td><td>Esquema GraphQL</td><td>Cache, N+1 e limite de complexidade</td></tr>
+<tr><td>gRPC</td><td>Chamada remota e streaming</td><td>Serviço para serviço, baixa latência</td><td>Protobuf</td><td>Navegador exige gRPC-Web</td></tr>
+<tr><td>JSON-RPC</td><td>Chamada de método</td><td>APIs de ações e ferramentas (MCP)</td><td>OpenRPC (opcional)</td><td>Poucas convenções de erro e cache</td></tr>
+<tr><td>tRPC</td><td>Chamada tipada</td><td>Aplicações full-stack TypeScript</td><td>Tipos TypeScript</td><td>Acopla cliente e servidor</td></tr>
+<tr><td>SOAP</td><td>Mensagens XML</td><td>Integração com legado</td><td>WSDL</td><td>Verboso; evitar em projetos novos</td></tr>
+<tr><td>SSE</td><td>Servidor envia fluxo</td><td>Notificações e respostas de LLM</td><td>AsyncAPI</td><td>Só do servidor para o cliente</td></tr>
+<tr><td>WebSocket</td><td>Bidirecional</td><td>Chat e colaboração ao vivo</td><td>AsyncAPI</td><td>Conexões persistentes para escalar</td></tr>
+<tr><td>WebRTC</td><td>Entre pares</td><td>Áudio e vídeo</td><td>SDP (negociação)</td><td>Exige sinalização e servidores STUN/TURN</td></tr>
+<tr><td>Webhooks</td><td>Aviso por evento</td><td>Notificar parceiros</td><td>OpenAPI</td><td>Assinatura, reenvio e duplicidade</td></tr>
+<tr><td>Filas (RabbitMQ, SQS)</td><td>Tarefa assíncrona</td><td>Distribuir trabalho</td><td>AsyncAPI</td><td>Fila de mensagens com falha</td></tr>
+<tr><td>Pub/sub e streaming (Kafka)</td><td>Eventos</td><td>Vários consumidores do mesmo fato</td><td>AsyncAPI</td><td>Evolução de esquema e ordem</td></tr>
+<tr><td>MQTT</td><td>Pub/sub leve</td><td>IoT</td><td>AsyncAPI</td><td>Segurança dos dispositivos</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="rest-pt" aria-labelledby="h-rest-pt">
+<h2 id="h-rest-pt">Passo 1: REST, a porta de entrada</h2>
+<p>Um parceiro quer criar um pedido. Recursos, verbos HTTP e códigos de status tornam o REST previsível e fácil de colocar em cache. O ponto delicado é repetir um <code>POST</code> com segurança: se a rede cair depois do envio, o cliente não sabe se o pedido foi criado. A solução é uma chave de idempotência:</p>
+<pre class="code">POST /v1/pedidos HTTP/1.1
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+Idempotency-Key: 6f1c2a9e-4b7d-4c1e-9a55-0d2f8e3b7c10
+
+{ "clienteId": "c-42", "itens": [{ "sku": "LIVRO-01", "qtd": 2 }] }</pre>
+<pre class="code">HTTP/1.1 201 Created
+Location: /v1/pedidos/p-1001</pre>
+<p>O servidor guarda a chave com o resultado. Se ela voltar, devolve a mesma resposta sem criar outro pedido.</p>
+<p><strong>Ressalva:</strong> o cabeçalho <code>Idempotency-Key</code> é uma convenção usada por várias APIs e, em 29/12/2026, ainda era um rascunho da IETF, não uma RFC.<sup><a href="#ref-3-pt">[3]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="graphql-pt" aria-labelledby="h-graphql-pt">
+<h2 id="h-graphql-pt">Passo 2: GraphQL, o cliente escolhe os campos</h2>
+<p>A tela de detalhe do aplicativo precisa de pedido, itens e produto. Em GraphQL, ela pede tudo em uma única ida:</p>
+<pre class="code">query DetalheDoPedido {
+  pedido(id: "p-1001") {
+    status
+    itens {
+      qtd
+      produto { nome preco }
+    }
+  }
+}</pre>
+<p>O risco é o problema N+1: um pedido com 20 itens pode gerar 20 consultas de produto. O padrão DataLoader agrupa essas buscas.<sup><a href="#ref-4-pt">[4]</a></sup> Em APIs expostas, limite também a profundidade e o custo das consultas.<sup><a href="#ref-5-pt">[5]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="grpc-pt" aria-labelledby="h-grpc-pt">
+<h2 id="h-grpc-pt">Passo 3: gRPC, contrato forte entre serviços</h2>
+<p>Antes de confirmar, o serviço de pedidos consulta outro serviço e precisa da resposta já. O Protobuf define mensagens e serviços e gera clientes em várias linguagens:</p>
+<pre class="code">syntax = "proto3";
+package pedidos.v1;
+
+service Pedidos {
+  rpc ObterPedido(ObterPedidoRequest) returns (Pedido);
+  rpc AcompanharPedido(ObterPedidoRequest) returns (stream Pedido);
+}
+
+message ObterPedidoRequest { string pedido_id = 1; }
+
+message Pedido {
+  string id = 1;
+  string status = 2;
+  int64 total_centavos = 3;
+}</pre>
+<ul>
+<li>Defina sempre um prazo (<em>deadline</em>) por chamada, para a lentidão não se propagar.<sup><a href="#ref-6-pt">[6]</a></sup></li>
+<li>Nunca reutilize o número de um campo removido; marque-o como <code>reserved</code>.<sup><a href="#ref-7-pt">[7]</a></sup></li>
+<li>No navegador, use gRPC-Web; o tutorial oficial coloca um proxy (Envoy) entre o navegador e o serviço.<sup><a href="#ref-8-pt">[8]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="rpc-pt" aria-labelledby="h-rpc-pt">
+<h2 id="h-rpc-pt">JSON-RPC, tRPC e SOAP</h2>
+<p><strong>JSON-RPC 2.0</strong> expõe ações em vez de recursos.<sup><a href="#ref-9-pt">[9]</a></sup> É a base das mensagens do MCP, o protocolo que liga modelos de linguagem a ferramentas.<sup><a href="#ref-10-pt">[10]</a></sup></p>
+<pre class="code">{ "jsonrpc": "2.0", "id": 7, "method": "pedidos.cancelar",
+  "params": { "pedidoId": "p-1001" } }</pre>
+<p><strong>tRPC</strong> dispensa geração de código quando cliente e servidor são TypeScript.<sup><a href="#ref-11-pt">[11]</a></sup> O trecho supõe que <code>t</code>, <code>z</code> e a função de busca já existem:</p>
+<pre class="code">export const appRouter = t.router({
+  pedido: t.procedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input }) =&gt; buscarPedido(input.id)),
+});
+export type AppRouter = typeof appRouter; // o cliente importa só o tipo</pre>
+<p><strong>SOAP</strong> troca mensagens XML<sup><a href="#ref-12-pt">[12]</a></sup> descritas por um WSDL<sup><a href="#ref-13-pt">[13]</a></sup> e continua presente em ERPs, bancos e órgãos públicos. Em vez de reescrever essas integrações, isole-as atrás de um adaptador (veja a arquitetura de referência).</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="temporeal-pt" aria-labelledby="h-temporeal-pt">
+<h2 id="h-temporeal-pt">Passo 4: tempo real</h2>
+<h3>SSE: fluxo do servidor para o cliente</h3>
+<p>O cliente quer acompanhar o status do pedido. SSE é uma resposta HTTP que não termina, com <code>Content-Type: text/event-stream</code>:<sup><a href="#ref-14-pt">[14]</a></sup></p>
+<pre class="code">id: 15
+event: status
+data: {"pedidoId":"p-1001","status":"enviado"}
+</pre>
+<p>Cada mensagem termina com uma linha em branco. O navegador reconecta sozinho e envia <code>Last-Event-ID</code>, o que permite retomar de onde parou.<sup><a href="#ref-15-pt">[15]</a></sup> Prefira HTTP/2: no HTTP/1.1 o navegador limita as conexões por domínio a seis.<sup><a href="#ref-14-pt">[14]</a></sup></p>
+<h3>WebSocket e WebRTC</h3>
+<p><strong>WebSocket</strong> começa como HTTP e vira um canal nos dois sentidos,<sup><a href="#ref-16-pt">[16]</a></sup> útil em chat e edição colaborativa. Em escala, exige heartbeat (ping/pong), reconexão no cliente e um pub/sub para entregar mensagens entre instâncias.</p>
+<p><strong>WebRTC</strong> transmite áudio e vídeo entre pares. Precisa de uma sinalização própria e de servidores STUN/TURN para atravessar redes; o SDP descreve o que cada lado consegue enviar e receber.<sup><a href="#ref-17-pt">[17]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="webhooks-pt" aria-labelledby="h-webhooks-pt">
+<h2 id="h-webhooks-pt">Passo 5: webhooks, avisar parceiros</h2>
+<p>O webhook é uma chamada que você faz ao sistema do parceiro quando algo acontece. Como a URL dele é pública, ele precisa conferir a origem. Um esquema comum assina o horário e o corpo com HMAC:</p>
+<pre class="code">import hashlib, hmac, time
+
+def assinatura_valida(corpo: bytes, horario: str, assinatura: str, segredo: bytes) -&gt; bool:
+    if abs(time.time() - int(horario)) &gt; 300:  # recusa repetição antiga
+        return False
+    esperada = hmac.new(segredo, horario.encode() + b"." + corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperada, assinatura)</pre>
+<p>Os 300 segundos recusam mensagens antigas reenviadas por um atacante; é o mesmo valor que a Stripe usa como padrão, não uma norma.<sup><a href="#ref-18-pt">[18]</a></sup> Quem recebe deve responder rápido com 2xx, processar depois e ignorar identificadores já vistos.<sup><a href="#ref-18-pt">[18]</a></sup></p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="eventos-pt" aria-labelledby="h-eventos-pt">
+<h2 id="h-eventos-pt">Passo 6: filas, eventos e dispositivos</h2>
+<h3>Filas: distribuir tarefas</h3>
+<p>Gerar a nota fiscal ou enviar e-mail não precisa travar a compra. O pedido vai para uma fila (RabbitMQ, SQS) e um consumidor processa. Após um número de tentativas, a mensagem segue para uma fila de mensagens com falha (DLQ),<sup><a href="#ref-19-pt">[19]</a></sup> que precisa de alerta e de alguém responsável.</p>
+<h3>Pub/sub e streaming: publicar fatos</h3>
+<p>O serviço de pedidos publica que algo aconteceu; estoque, faturamento e análise reagem sem que ele os conheça. Um envelope padronizado, como o CloudEvents, ajuda; nele, <code>specversion</code>, <code>id</code>, <code>source</code> e <code>type</code> são obrigatórios:<sup><a href="#ref-20-pt">[20]</a></sup></p>
+<pre class="code">{
+  "specversion": "1.0",
+  "id": "evt-8d31",
+  "source": "/pedidos",
+  "type": "com.exemplo.pedido.criado.v1",
+  "time": "2026-12-29T14:05:00Z",
+  "datacontenttype": "application/json",
+  "data": { "pedidoId": "p-1001", "clienteId": "c-42", "totalCentavos": 9800 }
+}</pre>
+<p>No Kafka, a ordem vale dentro de uma partição; usar o identificador do pedido como chave mantém os eventos dele em sequência. A garantia padrão é “pelo menos uma vez”,<sup><a href="#ref-21-pt">[21]</a></sup> então o consumidor deve descartar duplicatas pelo <code>id</code>.</p>
+<p>O AsyncAPI documenta o canal:<sup><a href="#ref-22-pt">[22]</a></sup></p>
+<pre class="code">asyncapi: 3.0.0
+info:
+  title: Eventos de pedidos
+  version: 1.0.0
+channels:
+  pedidoCriado:
+    address: pedidos.criado.v1
+    messages:
+      PedidoCriado:
+        payload:
+          type: object
+          properties:
+            pedidoId: { type: string }
+operations:
+  publicarPedidoCriado:
+    action: send
+    channel:
+      $ref: '#/channels/pedidoCriado'</pre>
+<h3>MQTT: dispositivos</h3>
+<p>Leve e baseado em tópicos, como <code>loja/deposito1/esteira/temperatura</code>. Há três níveis de entrega (QoS 0, 1 e 2: no máximo uma vez, pelo menos uma vez e exatamente uma vez);<sup><a href="#ref-23-pt">[23]</a></sup> quanto maior, mais garantia e mais tráfego. Use TLS e uma credencial por dispositivo.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="decidir-pt" aria-labelledby="h-decidir-pt">
+<h2 id="h-decidir-pt">Passo 7: como decidir</h2>
+<p>Três perguntas resolvem a maior parte dos casos: a resposta é necessária agora, ela muda continuamente e quem vai consumir.</p>
+<figure><img src="rc_images/PadroesApi-decisao.svg" alt="Se não precisa de resposta na hora: fila, pub/sub ou webhook. Se precisa e há atualização contínua: SSE (só do servidor) ou WebSocket (dois sentidos). Caso contrário, depende de quem consome: REST, GraphQL ou tRPC, ou gRPC."><figcaption>Siga de cima para baixo e pare no primeiro caminho que responder.</figcaption></figure>
+<p>tRPC só se aplica quando cliente e servidor são TypeScript e mantidos juntos. Para áudio e vídeo, use WebRTC; para IoT, MQTT. SOAP e JSON-RPC ficam para sistemas que já os exigem.</p>
+<p><strong>Tente você:</strong> antes de ler a tabela, escolha um padrão para cada interação da loja.</p>
+<details class="resposta"><summary>Ver as escolhas sugeridas</summary>
+<div class="table-wrap"><table><thead><tr><th>Interação</th><th>Escolha</th><th>Motivo</th></tr></thead><tbody>
+<tr><td>Parceiro cria um pedido</td><td>REST</td><td>Contrato público e conhecido</td></tr>
+<tr><td>App mostra o detalhe do pedido</td><td>GraphQL</td><td>Uma ida com os campos da tela</td></tr>
+<tr><td>Pedidos consulta o estoque antes de confirmar</td><td>gRPC</td><td>Resposta imediata entre serviços</td></tr>
+<tr><td>Cliente acompanha o status</td><td>SSE</td><td>Atualização só do servidor</td></tr>
+<tr><td>Emitir a nota fiscal</td><td>Fila</td><td>Tarefa que pode esperar</td></tr>
+<tr><td>Pedido criado</td><td>Evento no Kafka</td><td>Vários interessados</td></tr>
+<tr><td>Avisar o marketplace parceiro</td><td>Webhook</td><td>Sistema externo</td></tr>
+</tbody></table></div>
+</details>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="arquitetura-pt" aria-labelledby="h-arquitetura-pt">
+<h2 id="h-arquitetura-pt">Passo 8: a arquitetura de referência</h2>
+<figure><img src="rc_images/PadroesApi-arquitetura.svg" alt="Web e mobile falam com um BFF (GraphQL e SSE); parceiros, com um API Gateway (REST). Os dois chamam os serviços de domínio, que usam gRPC entre si, publicam e consomem eventos e filas, e acessam os sistemas legados através de uma camada anticorrupção."><figcaption>Cada camada usa o padrão adequado à sua interação.</figcaption></figure>
+<p>O BFF é um back-end feito para um tipo de interface.<sup><a href="#ref-24-pt">[24]</a></sup> A camada anticorrupção traduz entre os dois mundos e impede que o modelo do legado contamine os serviços novos.<sup><a href="#ref-25-pt">[25]</a></sup> Webhooks para parceiros são disparados a partir dos eventos.</p>
+<h3>O caminho de um pedido</h3>
+<ol>
+<li>O parceiro envia <code>POST</code> ao API Gateway, que autentica e aplica o limite de requisições.</li>
+<li>O serviço de pedidos consulta o estoque por gRPC.</li>
+<li>Ele grava o pedido e o evento na mesma transação e responde <code>201</code>.</li>
+<li>Um publicador lê a tabela de saída e envia o evento ao broker.</li>
+<li>Faturamento, notificação e análise consomem o evento, cada um no seu ritmo.</li>
+</ol>
+<p>O passo 3 é o padrão <em>transactional outbox</em>. Sem ele, uma falha entre gravar no banco e publicar no broker perde o evento:</p>
+<pre class="code">BEGIN;
+INSERT INTO pedidos (id, cliente_id, status)
+VALUES ('p-1001', 'c-42', 'criado');
+INSERT INTO outbox (id, tipo, chave, dados)
+VALUES ('evt-8d31', 'pedido.criado', 'p-1001', '{"pedidoId":"p-1001"}');
+COMMIT;</pre>
+<p>O publicador pode enviar o mesmo evento mais de uma vez,<sup><a href="#ref-26-pt">[26]</a></sup> mais um motivo para o consumidor ser idempotente.</p>
+<h3>Isolando o legado</h3>
+<p>O adaptador traduz o modelo antigo para o vocabulário do domínio. Só ele conhece os códigos do ERP:</p>
+<pre class="code">STATUS = {"01": "criado", "05": "faturado", "09": "enviado"}
+
+def para_dominio(registro: dict) -&gt; dict:
+    return {
+        "pedidoId": f"p-{registro['NUM_PED']}",
+        "status": STATUS[registro["CD_SIT"]],  # código desconhecido gera erro visível
+    }</pre>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="governanca-pt" aria-labelledby="h-governanca-pt">
+<h2 id="h-governanca-pt">Passo 9: governança, segurança e erros</h2>
+<p>Toda API ou evento precisa de dono, contrato publicado e monitoramento antes de ir para produção.</p>
+<div class="table-wrap"><table><thead><tr><th>Tema</th><th>Regra mínima</th></tr></thead><tbody>
+<tr><td>Catálogo</td><td>Um portal com APIs, eventos, donos e versões</td></tr>
+<tr><td>Revisão</td><td>Contrato validado no CI, incluindo quebra de compatibilidade</td></tr>
+<tr><td>Autenticação</td><td>OAuth 2.0 / OpenID Connect para usuários e parceiros; mTLS entre serviços</td></tr>
+<tr><td>Proteção</td><td>Limite de requisições, validação de entrada e autorização por recurso</td></tr>
+<tr><td>Webhooks</td><td>Assinatura, proteção contra repetição e reenvio com intervalo crescente</td></tr>
+<tr><td>Eventos</td><td>Registro de esquemas e fila de mensagens com falha</td></tr>
+<tr><td>Observabilidade</td><td>OpenTelemetry com rastreamento de ponta a ponta, inclusive nas filas</td></tr>
+<tr><td>Decisões</td><td>Registro (ADR) para cada exceção ao guia de decisão</td></tr>
+</tbody></table></div>
+<h3>Erros padronizados</h3>
+<p>Para APIs HTTP, a RFC 9457 (Problem Details) evita que cada equipe invente seu formato:<sup><a href="#ref-27-pt">[27]</a></sup></p>
+<pre class="code">{
+  "type": "https://api.example.com/erros/estoque-insuficiente",
+  "title": "Estoque insuficiente",
+  "status": 409,
+  "detail": "O item LIVRO-01 tem 1 unidade disponível.",
+  "instance": "/v1/pedidos"
+}</pre>
+<h3>Resiliência e rastreamento</h3>
+<p>Toda chamada síncrona precisa de tempo limite. Novas tentativas devem ser poucas, com espera exponencial e variação aleatória, e apenas em operações idempotentes.<sup><a href="#ref-28-pt">[28]</a></sup> Um <em>circuit breaker</em> para de chamar um serviço que está falhando.<sup><a href="#ref-29-pt">[29]</a></sup> O cabeçalho <code>traceparent</code> (W3C Trace Context)<sup><a href="#ref-30-pt">[30]</a></sup> deve seguir também nas mensagens, para ligar o pedido a tudo o que ele disparou.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="modernizar-pt" aria-labelledby="h-modernizar-pt">
+<h2 id="h-modernizar-pt">Passo 10: modernizar sem reescrever tudo</h2>
+<figure><img src="rc_images/PadroesApi-roteiro.svg" alt="Diagnóstico, fundação, piloto e expansão, em sequência, cada fase com um critério de saída."><figcaption>Só passe de fase quando o critério de saída for atendido.</figcaption></figure>
+<p>Os prazos ficam para depois do diagnóstico. Para o piloto, escolha um domínio com dor real e risco controlado.</p>
+<p>A migração segue o padrão <em>strangler fig</em>, uma substituição gradual:<sup><a href="#ref-31-pt">[31]</a></sup> o gateway passa a receber todo o tráfego e desvia uma rota por vez para o serviço novo. Por exemplo, primeiro a consulta de pedidos, depois a criação. Se algo der errado, a rota volta ao legado. Antes de desviar a escrita, defina qual sistema é o dono de cada dado e como os dois ficam sincronizados.</p>
+<h3>Riscos</h3>
+<p>O maior risco é adotar tecnologias demais antes de ter capacidade para operá-las.</p>
+<div class="table-wrap"><table><thead><tr><th>Risco</th><th>Como reduzir</th></tr></thead><tbody>
+<tr><td>Proliferação de padrões</td><td>Seguir o guia de decisão e registrar exceções</td></tr>
+<tr><td>Eventos difíceis de rastrear</td><td>Catálogo, registro de esquemas e rastreamento</td></tr>
+<tr><td>Monólito distribuído</td><td>Fronteiras por domínio e menos chamadas síncronas em cadeia</td></tr>
+<tr><td>Migração interrompida no meio</td><td>Entregar por domínio e desligar o antigo a cada etapa</td></tr>
+<tr><td>Falta de conhecimento</td><td>Piloto com treinamento e modelos prontos</td></tr>
+</tbody></table></div>
+<h3>Métricas</h3>
+<p>As metas são definidas depois da linha de base:</p>
+<ul>
+<li>tempo para integrar um novo consumidor;</li>
+<li>latência p95 e taxa de erro por API;</li>
+<li>incidentes causados por integrações;</li>
+<li>percentual de APIs e eventos com contrato e dono.</li>
+</ul>
+<h3>Para sair do papel</h3>
+<ul>
+<li>Definir o patrocinador e o grupo de arquitetura responsável.</li>
+<li>Levantar o inventário de sistemas e integrações.</li>
+<li>Validar os princípios com as equipes.</li>
+<li>Escolher o domínio do piloto.</li>
+</ul>
+<p>Comece pequeno: um domínio, um contrato publicado, um evento bem monitorado. O ganho vem menos da tecnologia e mais de um critério que todas as equipes aplicam do mesmo jeito.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="erros-pt" aria-labelledby="h-erros-pt">
+<h2 id="h-erros-pt">Erros comuns</h2>
+<ul class="myths">
+<li><h3>“Vamos trocar todo o REST”</h3><p>Cada padrão resolve uma interação. Para parceiros, REST continua sendo a porta de entrada.</p></li>
+<li><h3>Publicar o evento depois do COMMIT</h3><p>Se o processo cai entre os dois, o evento some. Use a tabela de saída.</p></li>
+<li><h3>Contar com entrega única</h3><p>Mensagens e requisições se repetem. Guarde os identificadores já processados.</p></li>
+<li><h3>Tentar de novo sem limite</h3><p>Sem limite e sem espera crescente, as novas tentativas aumentam a carga sobre um serviço que já está falhando.</p></li>
+<li><h3>Encadear chamadas síncronas</h3><p>Muitos serviços que só funcionam juntos formam um monólito distribuído.</p></li>
+<li><h3>Adotar tudo de uma vez</h3><p>Cada tecnologia precisa de dono e suporte. Comece por uma.</p></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="revisao-pt" aria-labelledby="h-revisao-pt">
+<h2 id="h-revisao-pt">Revisão rápida</h2>
+<div class="recap"><h3>Para lembrar</h3><ul>
+<li>A interação escolhe o padrão.</li>
+<li>Contrato antes do código.</li>
+<li>O que pode esperar vai para fila ou evento.</li>
+<li>Repetir precisa ser seguro.</li>
+<li>Migre uma rota por vez.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>O cliente precisa ver o status mudar, sem enviar nada. O que usar?</summary><p>SSE: fluxo só do servidor, com reconexão automática.</p></details>
+<details><summary>Por que a chave de idempotência importa em um POST?</summary><p>Porque o cliente pode repetir o envio sem saber se o primeiro funcionou; a chave evita um segundo pedido.</p></details>
+<details><summary>Que problema o transactional outbox resolve?</summary><p>A perda do evento quando há falha entre gravar no banco e publicar no broker.</p></details>
+<details><summary>Três serviços em série, cada um com 99% de disponibilidade e falhas independentes: quanto dá o conjunto?</summary><p>0,99 × 0,99 × 0,99, cerca de 97,0%.</p></details>
+</div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="referencias-pt" aria-labelledby="h-referencias-pt">
+<h2 id="h-referencias-pt">Referências</h2>
+<ol class="refs">
+<li id="ref-1-pt">AWS, <strong>Availability (Reliability Pillar)</strong>, acesso em 29/12/2026, <a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html" rel="noopener">docs.aws.amazon.com</a>. Disponibilidade de dependências em série como produto. A página avisa que é mantida só como referência histórica.</li>
+<li id="ref-2-pt">OpenAPI Initiative, <strong>OpenAPI Specification v3.2.1</strong>, acesso em 29/12/2026, <a href="https://spec.openapis.org/oas/latest.html" rel="noopener">spec.openapis.org</a>. Descrição de APIs HTTP, inclusive webhooks.</li>
+<li id="ref-3-pt">IETF, <strong>The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header-09)</strong>, acesso em 29/12/2026, <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">datatracker.ietf.org</a>. Rascunho ativo; ainda não é RFC.</li>
+<li id="ref-4-pt">GraphQL Foundation, <strong>Performance</strong>, acesso em 29/12/2026, <a href="https://graphql.org/learn/performance/" rel="noopener">graphql.org</a>. Problema N+1 e busca em lote.</li>
+<li id="ref-5-pt">GraphQL Foundation, <strong>Security</strong>, acesso em 29/12/2026, <a href="https://graphql.org/learn/security/" rel="noopener">graphql.org</a>. Limites de profundidade e de complexidade.</li>
+<li id="ref-6-pt">gRPC, <strong>Deadlines</strong>, acesso em 29/12/2026, <a href="https://grpc.io/docs/guides/deadlines/" rel="noopener">grpc.io</a>. Prazos nas chamadas.</li>
+<li id="ref-7-pt">Protocol Buffers, <strong>Language Guide (proto 3)</strong>, acesso em 29/12/2026, <a href="https://protobuf.dev/programming-guides/proto3/" rel="noopener">protobuf.dev</a>. Numeração de campos e reserved.</li>
+<li id="ref-8-pt">gRPC, <strong>Basics tutorial (gRPC-Web)</strong>, acesso em 29/12/2026, <a href="https://grpc.io/docs/platforms/web/basics/" rel="noopener">grpc.io</a>. gRPC a partir do navegador.</li>
+<li id="ref-9-pt">JSON-RPC Working Group, <strong>JSON-RPC 2.0 Specification</strong>, acesso em 29/12/2026, <a href="https://www.jsonrpc.org/specification" rel="noopener">www.jsonrpc.org</a>. Formato de pedido e resposta.</li>
+<li id="ref-10-pt">Model Context Protocol, <strong>Overview (2025-06-18)</strong>, acesso em 29/12/2026, <a href="https://modelcontextprotocol.io/specification/2025-06-18/basic" rel="noopener">modelcontextprotocol.io</a>. Uso do JSON-RPC 2.0 pelo MCP.</li>
+<li id="ref-11-pt">tRPC, <strong>Documentation</strong>, acesso em 29/12/2026, <a href="https://trpc.io/docs" rel="noopener">trpc.io</a>. APIs tipadas sem geração de código.</li>
+<li id="ref-12-pt">W3C, <strong>SOAP Version 1.2 Part 1: Messaging Framework</strong>, acesso em 29/12/2026, <a href="https://www.w3.org/TR/soap12-part1/" rel="noopener">www.w3.org</a>. Estrutura das mensagens SOAP.</li>
+<li id="ref-13-pt">W3C, <strong>Web Services Description Language (WSDL) Version 2.0</strong>, acesso em 29/12/2026, <a href="https://www.w3.org/TR/wsdl20/" rel="noopener">www.w3.org</a>. Descrição de serviços web.</li>
+<li id="ref-14-pt">MDN Web Docs, <strong>Using server-sent events</strong>, acesso em 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events" rel="noopener">developer.mozilla.org</a>. Formato do fluxo e limite de conexões.</li>
+<li id="ref-15-pt">WHATWG, <strong>HTML Standard, Server-sent events</strong>, acesso em 29/12/2026, <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" rel="noopener">html.spec.whatwg.org</a>. Reconexão e Last-Event-ID.</li>
+<li id="ref-16-pt">IETF, <strong>RFC 6455: The WebSocket Protocol</strong>, acesso em 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc6455.html" rel="noopener">www.rfc-editor.org</a>. Abertura via HTTP e canal nos dois sentidos.</li>
+<li id="ref-17-pt">MDN Web Docs, <strong>Introduction to WebRTC protocols</strong>, acesso em 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols" rel="noopener">developer.mozilla.org</a>. STUN, TURN e SDP.</li>
+<li id="ref-18-pt">Stripe, <strong>Receive events on your webhook endpoint</strong>, acesso em 29/12/2026, <a href="https://docs.stripe.com/webhooks" rel="noopener">docs.stripe.com</a>. Exemplo real de assinatura, tolerância e duplicatas.</li>
+<li id="ref-19-pt">RabbitMQ, <strong>Dead Letter Exchanges</strong>, acesso em 29/12/2026, <a href="https://www.rabbitmq.com/docs/dlx" rel="noopener">www.rabbitmq.com</a>. Mensagens rejeitadas ou com tentativas esgotadas.</li>
+<li id="ref-20-pt">CNCF, <strong>CloudEvents specification</strong>, acesso em 29/12/2026, <a href="https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md" rel="noopener">github.com</a>. Atributos obrigatórios do envelope.</li>
+<li id="ref-21-pt">Apache Kafka, <strong>Design</strong>, acesso em 29/12/2026, <a href="https://kafka.apache.org/44/design/design/" rel="noopener">kafka.apache.org</a>. Partições e garantias de entrega.</li>
+<li id="ref-22-pt">AsyncAPI Initiative, <strong>AsyncAPI 3.0.0</strong>, acesso em 29/12/2026, <a href="https://www.asyncapi.com/docs/reference/specification/v3.0.0" rel="noopener">www.asyncapi.com</a>. Canais, mensagens e operações.</li>
+<li id="ref-23-pt">OASIS, <strong>MQTT Version 5.0</strong>, acesso em 29/12/2026, <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" rel="noopener">docs.oasis-open.org</a>. Níveis de qualidade de serviço.</li>
+<li id="ref-24-pt">Microsoft Learn, <strong>Backends for Frontends pattern</strong>, acesso em 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends" rel="noopener">learn.microsoft.com</a>. Um back-end por interface.</li>
+<li id="ref-25-pt">Microsoft Learn, <strong>Anti-Corruption Layer pattern</strong>, acesso em 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer" rel="noopener">learn.microsoft.com</a>. Camada de tradução entre sistemas.</li>
+<li id="ref-26-pt">microservices.io, <strong>Pattern: Transactional outbox</strong>, acesso em 29/12/2026, <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">microservices.io</a>. Gravação do evento na mesma transação.</li>
+<li id="ref-27-pt">IETF, <strong>RFC 9457: Problem Details for HTTP APIs</strong>, acesso em 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9457.html" rel="noopener">www.rfc-editor.org</a>. Formato padrão de erro.</li>
+<li id="ref-28-pt">AWS Builder Center, <strong>Timeouts, retries, and backoff with jitter</strong>, acesso em 29/12/2026, <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter" rel="noopener">builder.aws.com</a>. Tempo limite e novas tentativas.</li>
+<li id="ref-29-pt">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, acesso em 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Interromper chamadas a um serviço que falha.</li>
+<li id="ref-30-pt">W3C, <strong>Trace Context</strong>, acesso em 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. Cabeçalho traceparent.</li>
+<li id="ref-31-pt">Martin Fowler, <strong>Strangler Fig Application</strong>, acesso em 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernização gradual.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== EN ===================== -->
+<div id="en" role="tabpanel" aria-labelledby="tab-en" lang="en" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#en" data-projects>← Projects</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Beyond REST: API patterns to modernize your architecture</h1>
+      <p class="dek">A tutorial on choosing the integration pattern for each interaction, using the order flow of an online store, from the first POST to migrating the legacy system.</p>
+      <div class="byline">
+        <span>By <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Published on <time datetime="2026-12-29">29 December 2026</time></span>
+        <span class="credit">Reviewed and formatted using Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-en">
+    <h2 id="toc-en">Contents</h2>
+    <ol>
+      <li><a href="#intro-en">Before you start</a></li>
+      <li><a href="#glossario-en">Glossary in plain language</a></li>
+      <li><a href="#problema-en">Why go beyond REST</a></li>
+      <li><a href="#principios-en">Six principles before picking a technology</a></li>
+      <li><a href="#catalogo-en">The pattern catalog</a></li>
+      <li><a href="#rest-en">Step 1: REST, the front door</a></li>
+      <li><a href="#graphql-en">Step 2: GraphQL, the client picks the fields</a></li>
+      <li><a href="#grpc-en">Step 3: gRPC, a strong contract between services</a></li>
+      <li><a href="#rpc-en">JSON-RPC, tRPC and SOAP</a></li>
+      <li><a href="#temporeal-en">Step 4: real time</a></li>
+      <li><a href="#webhooks-en">Step 5: webhooks, notifying partners</a></li>
+      <li><a href="#eventos-en">Step 6: queues, events and devices</a></li>
+      <li><a href="#decidir-en">Step 7: how to decide</a></li>
+      <li><a href="#arquitetura-en">Step 8: the reference architecture</a></li>
+      <li><a href="#governanca-en">Step 9: governance, security and errors</a></li>
+      <li><a href="#modernizar-en">Step 10: modernize without rewriting everything</a></li>
+      <li><a href="#erros-en">Common mistakes</a></li>
+      <li><a href="#revisao-en">Quick review</a></li>
+      <li><a href="#referencias-en">References</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-en" aria-labelledby="h-intro-en">
+<h2 id="h-intro-en">Before you start</h2>
+<p>Modernizing integrations is not about swapping REST for another technology, but about choosing the pattern that fits each kind of interaction. REST is still the best front door for partners; gRPC, GraphQL and events solve problems it handles poorly.</p>
+<p>By the end of this tutorial you will be able to:</p>
+<ul>
+<li>recognize when a synchronous HTTP call is getting in the way;</li>
+<li>read an example of each pattern and say what it is for;</li>
+<li>choose a pattern with three questions;</li>
+<li>plan the migration of an old system without rewriting everything.</li>
+</ul>
+<p>You only need to know roughly what an HTTP request and a JSON text are. The store is an illustrative example, and the snippets show the idea of each pattern, not a complete system.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="glossario-en" aria-labelledby="h-glossario-en">
+<h2 id="h-glossario-en">Glossary in plain language</h2>
+<dl class="glossary">
+<dt>API</dt><dd>The door through which one program asks another for something.</dd>
+<dt>Contract</dt><dd>The document saying what can be asked and what comes back.</dd>
+<dt>Synchronous</dt><dd>The caller waits for the answer.</dd>
+<dt>Asynchronous</dt><dd>The caller leaves a message and moves on.</dd>
+<dt>Broker</dt><dd>The intermediary that receives and delivers messages, such as RabbitMQ or Kafka.</dd>
+<dt>Idempotent</dt><dd>Repeating the operation has the same effect as doing it once.</dd>
+<dt>Legacy</dt><dd>The old system that still keeps the business running.</dd>
+</dl>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="problema-en" aria-labelledby="h-problema-en">
+<h2 id="h-problema-en">Why go beyond REST</h2>
+<p>When everything is a synchronous HTTP call, three problems tend to show up:</p>
+<ul>
+<li><strong>Temporal coupling:</strong> if the e-mail service goes down, the order fails with it.</li>
+<li><strong>Long chains:</strong> every service in series multiplies the risk.</li>
+<li><strong>One shape for everyone:</strong> the mobile app downloads fields it does not use, or makes several calls to build one screen.</li>
+</ul>
+<p>Do the chain arithmetic. If an order depends on five services, each available 99.9% of the time, and failures are independent, availability of the whole is the product of the five:<sup><a href="#ref-1-en">[1]</a></sup></p>
+<pre class="code">0.999 × 0.999 × 0.999 × 0.999 × 0.999 = 0.99501   (about 99.5%)</pre>
+<p>This is a model, not a measurement: real failures often share causes.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="principios-en" aria-labelledby="h-principios-en">
+<h2 id="h-principios-en">Six principles before picking a technology</h2>
+<ol>
+<li><strong>Contract first:</strong> OpenAPI,<sup><a href="#ref-2-en">[2]</a></sup> Protobuf, a GraphQL schema or AsyncAPI before the code, with clients generated from it.</li>
+<li><strong>Pattern by need:</strong> the choice starts from the interaction, not from the team’s preference.</li>
+<li><strong>Asynchronous when possible:</strong> if the caller does not need the answer now, use a queue or an event.</li>
+<li><strong>Compatibility:</strong> adding an optional field is usually safe; removing, renaming or changing a type breaks consumers and calls for a new version with a deprecation period.</li>
+<li><strong>Idempotency:</strong> networks repeat requests and brokers redeliver messages. Repeating must not charge the customer twice.</li>
+<li><strong>Few technologies:</strong> every new pattern needs an owner, tooling and support.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="catalogo-en" aria-labelledby="h-catalogo-en">
+<h2 id="h-catalogo-en">The pattern catalog</h2>
+<p>Use the table as a map; the following steps go through each row.</p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Interaction</th><th>Good for</th><th>Contract</th><th>Main concern</th></tr></thead><tbody>
+<tr><td>REST</td><td>Request and response</td><td>Public and partner APIs</td><td>OpenAPI</td><td>Too many calls or too much data</td></tr>
+<tr><td>GraphQL</td><td>Flexible query</td><td>Front ends with different needs</td><td>GraphQL schema</td><td>Caching, N+1 and complexity limits</td></tr>
+<tr><td>gRPC</td><td>Remote call and streaming</td><td>Service to service, low latency</td><td>Protobuf</td><td>Browsers need gRPC-Web</td></tr>
+<tr><td>JSON-RPC</td><td>Method call</td><td>Action APIs and tools (MCP)</td><td>OpenRPC (optional)</td><td>Few conventions for errors and caching</td></tr>
+<tr><td>tRPC</td><td>Typed call</td><td>Full-stack TypeScript applications</td><td>TypeScript types</td><td>Couples client and server</td></tr>
+<tr><td>SOAP</td><td>XML messages</td><td>Legacy integration</td><td>WSDL</td><td>Verbose; avoid in new projects</td></tr>
+<tr><td>SSE</td><td>Server pushes a stream</td><td>Notifications and LLM responses</td><td>AsyncAPI</td><td>Server to client only</td></tr>
+<tr><td>WebSocket</td><td>Two-way</td><td>Chat and live collaboration</td><td>AsyncAPI</td><td>Persistent connections to scale</td></tr>
+<tr><td>WebRTC</td><td>Peer to peer</td><td>Audio and video</td><td>SDP (negotiation)</td><td>Needs signaling and STUN/TURN servers</td></tr>
+<tr><td>Webhooks</td><td>Event notice</td><td>Notifying partners</td><td>OpenAPI</td><td>Signature, retries and duplicates</td></tr>
+<tr><td>Queues (RabbitMQ, SQS)</td><td>Asynchronous task</td><td>Handing out work</td><td>AsyncAPI</td><td>Dead-letter queue</td></tr>
+<tr><td>Pub/sub and streaming (Kafka)</td><td>Events</td><td>Several consumers of the same fact</td><td>AsyncAPI</td><td>Schema evolution and ordering</td></tr>
+<tr><td>MQTT</td><td>Lightweight pub/sub</td><td>IoT</td><td>AsyncAPI</td><td>Device security</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="rest-en" aria-labelledby="h-rest-en">
+<h2 id="h-rest-en">Step 1: REST, the front door</h2>
+<p>A partner wants to create an order. Resources, HTTP verbs and status codes make REST predictable and easy to cache. The delicate point is repeating a <code>POST</code> safely: if the network drops after sending, the client cannot tell whether the order was created. The answer is an idempotency key:</p>
+<pre class="code">POST /v1/orders HTTP/1.1
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+Idempotency-Key: 6f1c2a9e-4b7d-4c1e-9a55-0d2f8e3b7c10
+
+{ "customerId": "c-42", "items": [{ "sku": "BOOK-01", "qty": 2 }] }</pre>
+<pre class="code">HTTP/1.1 201 Created
+Location: /v1/orders/p-1001</pre>
+<p>The server stores the key with the result. If it comes back, it returns the same response without creating another order.</p>
+<p><strong>Caveat:</strong> the <code>Idempotency-Key</code> header is a convention used by many APIs and, on 29 December 2026, was still an IETF draft, not an RFC.<sup><a href="#ref-3-en">[3]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="graphql-en" aria-labelledby="h-graphql-en">
+<h2 id="h-graphql-en">Step 2: GraphQL, the client picks the fields</h2>
+<p>The app’s detail screen needs the order, its items and the product. With GraphQL it asks for everything in one trip:</p>
+<pre class="code">query OrderDetail {
+  order(id: "p-1001") {
+    status
+    items {
+      qty
+      product { name price }
+    }
+  }
+}</pre>
+<p>The risk is the N+1 problem: an order with 20 items can trigger 20 product queries. The DataLoader pattern batches those lookups.<sup><a href="#ref-4-en">[4]</a></sup> On exposed APIs, also limit query depth and cost.<sup><a href="#ref-5-en">[5]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="grpc-en" aria-labelledby="h-grpc-en">
+<h2 id="h-grpc-en">Step 3: gRPC, a strong contract between services</h2>
+<p>Before confirming, the order service asks another service and needs the answer now. Protobuf defines messages and services and generates clients in several languages:</p>
+<pre class="code">syntax = "proto3";
+package orders.v1;
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc TrackOrder(GetOrderRequest) returns (stream Order);
+}
+
+message GetOrderRequest { string order_id = 1; }
+
+message Order {
+  string id = 1;
+  string status = 2;
+  int64 total_cents = 3;
+}</pre>
+<ul>
+<li>Always set a deadline per call, so slowness does not spread.<sup><a href="#ref-6-en">[6]</a></sup></li>
+<li>Never reuse the number of a removed field; mark it <code>reserved</code>.<sup><a href="#ref-7-en">[7]</a></sup></li>
+<li>In the browser, use gRPC-Web; the official tutorial puts a proxy (Envoy) between the browser and the service.<sup><a href="#ref-8-en">[8]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="rpc-en" aria-labelledby="h-rpc-en">
+<h2 id="h-rpc-en">JSON-RPC, tRPC and SOAP</h2>
+<p><strong>JSON-RPC 2.0</strong> exposes actions instead of resources.<sup><a href="#ref-9-en">[9]</a></sup> It is the basis of the messages in MCP, the protocol that connects language models to tools.<sup><a href="#ref-10-en">[10]</a></sup></p>
+<pre class="code">{ "jsonrpc": "2.0", "id": 7, "method": "orders.cancel",
+  "params": { "orderId": "p-1001" } }</pre>
+<p><strong>tRPC</strong> needs no code generation when client and server are TypeScript.<sup><a href="#ref-11-en">[11]</a></sup> The snippet assumes <code>t</code>, <code>z</code> and the lookup function already exist:</p>
+<pre class="code">export const appRouter = t.router({
+  order: t.procedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input }) =&gt; findOrder(input.id)),
+});
+export type AppRouter = typeof appRouter; // the client imports only the type</pre>
+<p><strong>SOAP</strong> exchanges XML messages<sup><a href="#ref-12-en">[12]</a></sup> described by a WSDL<sup><a href="#ref-13-en">[13]</a></sup> and is still found in ERPs, banks and government agencies. Instead of rewriting those integrations, isolate them behind an adapter (see the reference architecture).</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="temporeal-en" aria-labelledby="h-temporeal-en">
+<h2 id="h-temporeal-en">Step 4: real time</h2>
+<h3>SSE: a stream from server to client</h3>
+<p>The customer wants to follow the order status. SSE is an HTTP response that does not end, with <code>Content-Type: text/event-stream</code>:<sup><a href="#ref-14-en">[14]</a></sup></p>
+<pre class="code">id: 15
+event: status
+data: {"orderId":"p-1001","status":"shipped"}
+</pre>
+<p>Each message ends with a blank line. The browser reconnects by itself and sends <code>Last-Event-ID</code>, which lets the stream resume where it stopped.<sup><a href="#ref-15-en">[15]</a></sup> Prefer HTTP/2: over HTTP/1.1 the browser limits connections per domain to six.<sup><a href="#ref-14-en">[14]</a></sup></p>
+<h3>WebSocket and WebRTC</h3>
+<p><strong>WebSocket</strong> starts as HTTP and becomes a two-way channel,<sup><a href="#ref-16-en">[16]</a></sup> useful for chat and collaborative editing. At scale it needs heartbeats (ping/pong), reconnection in the client and a pub/sub to deliver messages across instances.</p>
+<p><strong>WebRTC</strong> carries audio and video between peers. It needs its own signaling and STUN/TURN servers to get across networks; SDP describes what each side can send and receive.<sup><a href="#ref-17-en">[17]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="webhooks-en" aria-labelledby="h-webhooks-en">
+<h2 id="h-webhooks-en">Step 5: webhooks, notifying partners</h2>
+<p>A webhook is a call you make to the partner’s system when something happens. Since that URL is public, the partner must check where the call came from. A common scheme signs the time and the body with HMAC:</p>
+<pre class="code">import hashlib, hmac, time
+
+def valid_signature(body: bytes, timestamp: str, signature: str, secret: bytes) -&gt; bool:
+    if abs(time.time() - int(timestamp)) &gt; 300:  # reject an old replay
+        return False
+    expected = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)</pre>
+<p>The 300 seconds reject old messages replayed by an attacker; it is the same value Stripe uses as a default, not a standard.<sup><a href="#ref-18-en">[18]</a></sup> The receiver should answer quickly with 2xx, process later and ignore identifiers already seen.<sup><a href="#ref-18-en">[18]</a></sup></p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="eventos-en" aria-labelledby="h-eventos-en">
+<h2 id="h-eventos-en">Step 6: queues, events and devices</h2>
+<h3>Queues: handing out tasks</h3>
+<p>Issuing the invoice or sending an e-mail need not block the purchase. The order goes to a queue (RabbitMQ, SQS) and a consumer processes it. After a number of attempts the message moves to a dead-letter queue (DLQ),<sup><a href="#ref-19-en">[19]</a></sup> which needs an alert and someone responsible.</p>
+<h3>Pub/sub and streaming: publishing facts</h3>
+<p>The order service publishes that something happened; stock, billing and analytics react without it knowing them. A standard envelope such as CloudEvents helps; in it, <code>specversion</code>, <code>id</code>, <code>source</code> and <code>type</code> are required:<sup><a href="#ref-20-en">[20]</a></sup></p>
+<pre class="code">{
+  "specversion": "1.0",
+  "id": "evt-8d31",
+  "source": "/orders",
+  "type": "com.example.order.created.v1",
+  "time": "2026-12-29T14:05:00Z",
+  "datacontenttype": "application/json",
+  "data": { "orderId": "p-1001", "customerId": "c-42", "totalCents": 9800 }
+}</pre>
+<p>In Kafka, ordering holds within a partition; using the order identifier as the key keeps its events in sequence. The default guarantee is “at least once”,<sup><a href="#ref-21-en">[21]</a></sup> so the consumer must discard duplicates by <code>id</code>.</p>
+<p>AsyncAPI documents the channel:<sup><a href="#ref-22-en">[22]</a></sup></p>
+<pre class="code">asyncapi: 3.0.0
+info:
+  title: Order events
+  version: 1.0.0
+channels:
+  orderCreated:
+    address: orders.created.v1
+    messages:
+      OrderCreated:
+        payload:
+          type: object
+          properties:
+            orderId: { type: string }
+operations:
+  publishOrderCreated:
+    action: send
+    channel:
+      $ref: '#/channels/orderCreated'</pre>
+<h3>MQTT: devices</h3>
+<p>Lightweight and topic based, such as <code>store/warehouse1/conveyor/temperature</code>. There are three delivery levels (QoS 0, 1 and 2: at most once, at least once and exactly once);<sup><a href="#ref-23-en">[23]</a></sup> the higher, the more guarantee and the more traffic. Use TLS and one credential per device.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="decidir-en" aria-labelledby="h-decidir-en">
+<h2 id="h-decidir-en">Step 7: how to decide</h2>
+<p>Three questions settle most cases: is the answer needed now, does it keep changing, and who will consume it.</p>
+<figure><img src="rc_images/PadroesApi-decisao-en.svg" alt="If no immediate answer is needed: queue, pub/sub or webhook. If it is and updates are continuous: SSE (server only) or WebSocket (both ways). Otherwise it depends on the consumer: REST, GraphQL or tRPC, or gRPC."><figcaption>Go from top to bottom and stop at the first path that answers.</figcaption></figure>
+<p>tRPC only applies when client and server are TypeScript and maintained together. For audio and video use WebRTC; for IoT, MQTT. SOAP and JSON-RPC are for systems that already require them.</p>
+<p><strong>Your turn:</strong> before reading the table, pick a pattern for each interaction of the store.</p>
+<details class="resposta"><summary>See the suggested choices</summary>
+<div class="table-wrap"><table><thead><tr><th>Interaction</th><th>Choice</th><th>Reason</th></tr></thead><tbody>
+<tr><td>A partner creates an order</td><td>REST</td><td>Public, well-known contract</td></tr>
+<tr><td>The app shows the order detail</td><td>GraphQL</td><td>One trip with the screen’s fields</td></tr>
+<tr><td>Orders checks stock before confirming</td><td>gRPC</td><td>Immediate answer between services</td></tr>
+<tr><td>The customer follows the status</td><td>SSE</td><td>Updates from the server only</td></tr>
+<tr><td>Issue the invoice</td><td>Queue</td><td>A task that can wait</td></tr>
+<tr><td>Order created</td><td>Event on Kafka</td><td>Several interested parties</td></tr>
+<tr><td>Notify the partner marketplace</td><td>Webhook</td><td>External system</td></tr>
+</tbody></table></div>
+</details>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="arquitetura-en" aria-labelledby="h-arquitetura-en">
+<h2 id="h-arquitetura-en">Step 8: the reference architecture</h2>
+<figure><img src="rc_images/PadroesApi-arquitetura-en.svg" alt="Web and mobile talk to a BFF (GraphQL and SSE); partners talk to an API Gateway (REST). Both call the domain services, which use gRPC among themselves, publish and consume events and queues, and reach legacy systems through an anti-corruption layer."><figcaption>Each layer uses the pattern that fits its interaction.</figcaption></figure>
+<p>A BFF is a back end made for one kind of interface.<sup><a href="#ref-24-en">[24]</a></sup> The anti-corruption layer translates between the two worlds and keeps the legacy model from leaking into the new services.<sup><a href="#ref-25-en">[25]</a></sup> Partner webhooks are triggered from events.</p>
+<h3>The path of an order</h3>
+<ol>
+<li>The partner sends a <code>POST</code> to the API Gateway, which authenticates it and applies rate limits.</li>
+<li>The order service checks stock over gRPC.</li>
+<li>It stores the order and the event in the same transaction and answers <code>201</code>.</li>
+<li>A publisher reads the outbox table and sends the event to the broker.</li>
+<li>Billing, notification and analytics consume the event, each at its own pace.</li>
+</ol>
+<p>Step 3 is the <em>transactional outbox</em> pattern. Without it, a failure between writing to the database and publishing to the broker loses the event:</p>
+<pre class="code">BEGIN;
+INSERT INTO orders (id, customer_id, status)
+VALUES ('p-1001', 'c-42', 'created');
+INSERT INTO outbox (id, type, key, data)
+VALUES ('evt-8d31', 'order.created', 'p-1001', '{"orderId":"p-1001"}');
+COMMIT;</pre>
+<p>The publisher may send the same event more than once,<sup><a href="#ref-26-en">[26]</a></sup> one more reason for consumers to be idempotent.</p>
+<h3>Isolating the legacy system</h3>
+<p>The adapter translates the old model into the domain’s vocabulary. Only it knows the ERP codes:</p>
+<pre class="code">STATUS = {"01": "created", "05": "invoiced", "09": "shipped"}
+
+def to_domain(record: dict) -&gt; dict:
+    return {
+        "orderId": f"p-{record['NUM_PED']}",
+        "status": STATUS[record["CD_SIT"]],  # an unknown code raises a visible error
+    }</pre>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="governanca-en" aria-labelledby="h-governanca-en">
+<h2 id="h-governanca-en">Step 9: governance, security and errors</h2>
+<p>Every API or event needs an owner, a published contract and monitoring before it goes to production.</p>
+<div class="table-wrap"><table><thead><tr><th>Topic</th><th>Minimum rule</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>A portal with APIs, events, owners and versions</td></tr>
+<tr><td>Review</td><td>Contract validated in CI, including breaking changes</td></tr>
+<tr><td>Authentication</td><td>OAuth 2.0 / OpenID Connect for users and partners; mTLS between services</td></tr>
+<tr><td>Protection</td><td>Rate limits, input validation and per-resource authorization</td></tr>
+<tr><td>Webhooks</td><td>Signature, replay protection and retries with growing intervals</td></tr>
+<tr><td>Events</td><td>Schema registry and dead-letter queue</td></tr>
+<tr><td>Observability</td><td>OpenTelemetry with end-to-end tracing, queues included</td></tr>
+<tr><td>Decisions</td><td>A record (ADR) for each exception to the decision guide</td></tr>
+</tbody></table></div>
+<h3>Standard errors</h3>
+<p>For HTTP APIs, RFC 9457 (Problem Details) keeps each team from inventing its own format:<sup><a href="#ref-27-en">[27]</a></sup></p>
+<pre class="code">{
+  "type": "https://api.example.com/errors/out-of-stock",
+  "title": "Out of stock",
+  "status": 409,
+  "detail": "Item BOOK-01 has 1 unit available.",
+  "instance": "/v1/orders"
+}</pre>
+<h3>Resilience and tracing</h3>
+<p>Every synchronous call needs a timeout. Retries should be few, with exponential backoff and jitter, and only for idempotent operations.<sup><a href="#ref-28-en">[28]</a></sup> A <em>circuit breaker</em> stops calling a service that is failing.<sup><a href="#ref-29-en">[29]</a></sup> The <code>traceparent</code> header (W3C Trace Context)<sup><a href="#ref-30-en">[30]</a></sup> should travel in messages too, linking the order to everything it triggered.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="modernizar-en" aria-labelledby="h-modernizar-en">
+<h2 id="h-modernizar-en">Step 10: modernize without rewriting everything</h2>
+<figure><img src="rc_images/PadroesApi-roteiro-en.svg" alt="Assessment, foundation, pilot and expansion, in sequence, each with an exit criterion."><figcaption>Move to the next phase only when the exit criterion is met.</figcaption></figure>
+<p>Dates come after the assessment. For the pilot, choose a domain with a real pain and a controlled risk.</p>
+<p>The migration follows the <em>strangler fig</em> pattern, a gradual replacement:<sup><a href="#ref-31-en">[31]</a></sup> the gateway receives all traffic and diverts one route at a time to the new service. For example, first order queries, then order creation. If something goes wrong, the route goes back to the legacy system. Before diverting writes, define which system owns each piece of data and how the two stay in sync.</p>
+<h3>Risks</h3>
+<p>The biggest risk is adopting too many technologies before being able to operate them.</p>
+<div class="table-wrap"><table><thead><tr><th>Risk</th><th>How to reduce it</th></tr></thead><tbody>
+<tr><td>Pattern sprawl</td><td>Follow the decision guide and record exceptions</td></tr>
+<tr><td>Events that are hard to trace</td><td>Catalog, schema registry and tracing</td></tr>
+<tr><td>Distributed monolith</td><td>Domain boundaries and fewer chained synchronous calls</td></tr>
+<tr><td>Migration stalled halfway</td><td>Deliver by domain and switch off the old one at each step</td></tr>
+<tr><td>Lack of knowledge</td><td>A pilot with training and ready-made templates</td></tr>
+</tbody></table></div>
+<h3>Metrics</h3>
+<p>Targets are set after the baseline:</p>
+<ul>
+<li>time to integrate a new consumer;</li>
+<li>p95 latency and error rate per API;</li>
+<li>incidents caused by integrations;</li>
+<li>share of APIs and events with a contract and an owner.</li>
+</ul>
+<h3>Getting started</h3>
+<ul>
+<li>Name the sponsor and the architecture group in charge.</li>
+<li>Take an inventory of systems and integrations.</li>
+<li>Validate the principles with the teams.</li>
+<li>Choose the pilot domain.</li>
+</ul>
+<p>Start small: one domain, one published contract, one well-monitored event. The gain comes less from the technology than from a criterion every team applies the same way.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="erros-en" aria-labelledby="h-erros-en">
+<h2 id="h-erros-en">Common mistakes</h2>
+<ul class="myths">
+<li><h3>“Let’s replace all REST”</h3><p>Each pattern solves an interaction. For partners, REST is still the front door.</p></li>
+<li><h3>Publishing the event after COMMIT</h3><p>If the process dies between the two, the event is gone. Use an outbox table.</p></li>
+<li><h3>Counting on single delivery</h3><p>Messages and requests repeat. Store the identifiers already processed.</p></li>
+<li><h3>Retrying without limit</h3><p>With no limit and no growing wait, retries add load to a service that is already failing.</p></li>
+<li><h3>Chaining synchronous calls</h3><p>Many services that only work together make a distributed monolith.</p></li>
+<li><h3>Adopting everything at once</h3><p>Every technology needs an owner and support. Start with one.</p></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="revisao-en" aria-labelledby="h-revisao-en">
+<h2 id="h-revisao-en">Quick review</h2>
+<div class="recap"><h3>Remember</h3><ul>
+<li>The interaction chooses the pattern.</li>
+<li>Contract before code.</li>
+<li>What can wait goes to a queue or an event.</li>
+<li>Repeating must be safe.</li>
+<li>Migrate one route at a time.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>The customer needs to see the status change without sending anything. What do you use?</summary><p>SSE: a server-only stream with automatic reconnection.</p></details>
+<details><summary>Why does the idempotency key matter on a POST?</summary><p>Because the client may resend without knowing whether the first attempt worked; the key prevents a second order.</p></details>
+<details><summary>What problem does the transactional outbox solve?</summary><p>Losing the event when there is a failure between writing to the database and publishing to the broker.</p></details>
+<details><summary>Three services in series, each 99% available with independent failures: what is the total?</summary><p>0.99 × 0.99 × 0.99, about 97.0%.</p></details>
+</div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="referencias-en" aria-labelledby="h-referencias-en">
+<h2 id="h-referencias-en">References</h2>
+<ol class="refs">
+<li id="ref-1-en">AWS, <strong>Availability (Reliability Pillar)</strong>, accessed 29/12/2026, <a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html" rel="noopener">docs.aws.amazon.com</a>. Availability of serial dependencies as a product. The page says it is kept for historical reference only.</li>
+<li id="ref-2-en">OpenAPI Initiative, <strong>OpenAPI Specification v3.2.1</strong>, accessed 29/12/2026, <a href="https://spec.openapis.org/oas/latest.html" rel="noopener">spec.openapis.org</a>. Description of HTTP APIs, webhooks included.</li>
+<li id="ref-3-en">IETF, <strong>The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header-09)</strong>, accessed 29/12/2026, <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">datatracker.ietf.org</a>. Active draft; not yet an RFC.</li>
+<li id="ref-4-en">GraphQL Foundation, <strong>Performance</strong>, accessed 29/12/2026, <a href="https://graphql.org/learn/performance/" rel="noopener">graphql.org</a>. The N+1 problem and batching.</li>
+<li id="ref-5-en">GraphQL Foundation, <strong>Security</strong>, accessed 29/12/2026, <a href="https://graphql.org/learn/security/" rel="noopener">graphql.org</a>. Depth and complexity limits.</li>
+<li id="ref-6-en">gRPC, <strong>Deadlines</strong>, accessed 29/12/2026, <a href="https://grpc.io/docs/guides/deadlines/" rel="noopener">grpc.io</a>. Deadlines on calls.</li>
+<li id="ref-7-en">Protocol Buffers, <strong>Language Guide (proto 3)</strong>, accessed 29/12/2026, <a href="https://protobuf.dev/programming-guides/proto3/" rel="noopener">protobuf.dev</a>. Field numbers and reserved.</li>
+<li id="ref-8-en">gRPC, <strong>Basics tutorial (gRPC-Web)</strong>, accessed 29/12/2026, <a href="https://grpc.io/docs/platforms/web/basics/" rel="noopener">grpc.io</a>. gRPC from the browser.</li>
+<li id="ref-9-en">JSON-RPC Working Group, <strong>JSON-RPC 2.0 Specification</strong>, accessed 29/12/2026, <a href="https://www.jsonrpc.org/specification" rel="noopener">www.jsonrpc.org</a>. Request and response format.</li>
+<li id="ref-10-en">Model Context Protocol, <strong>Overview (2025-06-18)</strong>, accessed 29/12/2026, <a href="https://modelcontextprotocol.io/specification/2025-06-18/basic" rel="noopener">modelcontextprotocol.io</a>. MCP’s use of JSON-RPC 2.0.</li>
+<li id="ref-11-en">tRPC, <strong>Documentation</strong>, accessed 29/12/2026, <a href="https://trpc.io/docs" rel="noopener">trpc.io</a>. Typed APIs without code generation.</li>
+<li id="ref-12-en">W3C, <strong>SOAP Version 1.2 Part 1: Messaging Framework</strong>, accessed 29/12/2026, <a href="https://www.w3.org/TR/soap12-part1/" rel="noopener">www.w3.org</a>. SOAP message framework.</li>
+<li id="ref-13-en">W3C, <strong>Web Services Description Language (WSDL) Version 2.0</strong>, accessed 29/12/2026, <a href="https://www.w3.org/TR/wsdl20/" rel="noopener">www.w3.org</a>. Description of web services.</li>
+<li id="ref-14-en">MDN Web Docs, <strong>Using server-sent events</strong>, accessed 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events" rel="noopener">developer.mozilla.org</a>. Stream format and connection limit.</li>
+<li id="ref-15-en">WHATWG, <strong>HTML Standard, Server-sent events</strong>, accessed 29/12/2026, <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" rel="noopener">html.spec.whatwg.org</a>. Reconnection and Last-Event-ID.</li>
+<li id="ref-16-en">IETF, <strong>RFC 6455: The WebSocket Protocol</strong>, accessed 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc6455.html" rel="noopener">www.rfc-editor.org</a>. HTTP upgrade and two-way channel.</li>
+<li id="ref-17-en">MDN Web Docs, <strong>Introduction to WebRTC protocols</strong>, accessed 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols" rel="noopener">developer.mozilla.org</a>. STUN, TURN and SDP.</li>
+<li id="ref-18-en">Stripe, <strong>Receive events on your webhook endpoint</strong>, accessed 29/12/2026, <a href="https://docs.stripe.com/webhooks" rel="noopener">docs.stripe.com</a>. A real example of signature, tolerance and duplicates.</li>
+<li id="ref-19-en">RabbitMQ, <strong>Dead Letter Exchanges</strong>, accessed 29/12/2026, <a href="https://www.rabbitmq.com/docs/dlx" rel="noopener">www.rabbitmq.com</a>. Rejected messages and delivery limits.</li>
+<li id="ref-20-en">CNCF, <strong>CloudEvents specification</strong>, accessed 29/12/2026, <a href="https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md" rel="noopener">github.com</a>. Required envelope attributes.</li>
+<li id="ref-21-en">Apache Kafka, <strong>Design</strong>, accessed 29/12/2026, <a href="https://kafka.apache.org/44/design/design/" rel="noopener">kafka.apache.org</a>. Partitions and delivery guarantees.</li>
+<li id="ref-22-en">AsyncAPI Initiative, <strong>AsyncAPI 3.0.0</strong>, accessed 29/12/2026, <a href="https://www.asyncapi.com/docs/reference/specification/v3.0.0" rel="noopener">www.asyncapi.com</a>. Channels, messages and operations.</li>
+<li id="ref-23-en">OASIS, <strong>MQTT Version 5.0</strong>, accessed 29/12/2026, <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" rel="noopener">docs.oasis-open.org</a>. Quality of service levels.</li>
+<li id="ref-24-en">Microsoft Learn, <strong>Backends for Frontends pattern</strong>, accessed 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends" rel="noopener">learn.microsoft.com</a>. One back end per interface.</li>
+<li id="ref-25-en">Microsoft Learn, <strong>Anti-Corruption Layer pattern</strong>, accessed 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer" rel="noopener">learn.microsoft.com</a>. A translation layer between systems.</li>
+<li id="ref-26-en">microservices.io, <strong>Pattern: Transactional outbox</strong>, accessed 29/12/2026, <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">microservices.io</a>. Storing the event in the same transaction.</li>
+<li id="ref-27-en">IETF, <strong>RFC 9457: Problem Details for HTTP APIs</strong>, accessed 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9457.html" rel="noopener">www.rfc-editor.org</a>. Standard error format.</li>
+<li id="ref-28-en">AWS Builder Center, <strong>Timeouts, retries, and backoff with jitter</strong>, accessed 29/12/2026, <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter" rel="noopener">builder.aws.com</a>. Timeouts and retries.</li>
+<li id="ref-29-en">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, accessed 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Stopping calls to a failing service.</li>
+<li id="ref-30-en">W3C, <strong>Trace Context</strong>, accessed 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. The traceparent header.</li>
+<li id="ref-31-en">Martin Fowler, <strong>Strangler Fig Application</strong>, accessed 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Gradual modernization.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== IT ===================== -->
+<div id="it" role="tabpanel" aria-labelledby="tab-it" lang="it" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#it" data-projects>← Progetti</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Oltre REST: pattern di API per modernizzare l’architettura</h1>
+      <p class="dek">Un tutorial per scegliere il pattern di integrazione di ogni interazione, con il flusso degli ordini di un negozio online, dal primo POST alla migrazione del sistema legacy.</p>
+      <div class="byline">
+        <span>Di <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Pubblicato il <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Rivisto e formattato con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-it">
+    <h2 id="toc-it">Indice</h2>
+    <ol>
+      <li><a href="#intro-it">Prima di cominciare</a></li>
+      <li><a href="#glossario-it">Glossario in parole semplici</a></li>
+      <li><a href="#problema-it">Perché andare oltre REST</a></li>
+      <li><a href="#principios-it">Sei principi prima di scegliere la tecnologia</a></li>
+      <li><a href="#catalogo-it">Il catalogo dei pattern</a></li>
+      <li><a href="#rest-it">Passo 1: REST, la porta d’ingresso</a></li>
+      <li><a href="#graphql-it">Passo 2: GraphQL, il client sceglie i campi</a></li>
+      <li><a href="#grpc-it">Passo 3: gRPC, un contratto forte tra servizi</a></li>
+      <li><a href="#rpc-it">JSON-RPC, tRPC e SOAP</a></li>
+      <li><a href="#temporeal-it">Passo 4: tempo reale</a></li>
+      <li><a href="#webhooks-it">Passo 5: webhook, avvisare i partner</a></li>
+      <li><a href="#eventos-it">Passo 6: code, eventi e dispositivi</a></li>
+      <li><a href="#decidir-it">Passo 7: come decidere</a></li>
+      <li><a href="#arquitetura-it">Passo 8: l’architettura di riferimento</a></li>
+      <li><a href="#governanca-it">Passo 9: governance, sicurezza ed errori</a></li>
+      <li><a href="#modernizar-it">Passo 10: modernizzare senza riscrivere tutto</a></li>
+      <li><a href="#erros-it">Errori comuni</a></li>
+      <li><a href="#revisao-it">Ripasso veloce</a></li>
+      <li><a href="#referencias-it">Riferimenti</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-it" aria-labelledby="h-intro-it">
+<h2 id="h-intro-it">Prima di cominciare</h2>
+<p>Modernizzare le integrazioni non significa sostituire REST con un’altra tecnologia, ma scegliere il pattern adatto a ogni tipo di interazione. REST resta la migliore porta d’ingresso per i partner; gRPC, GraphQL e gli eventi risolvono problemi che REST gestisce male.</p>
+<p>Alla fine di questo tutorial saprai:</p>
+<ul>
+<li>riconoscere quando una chiamata HTTP sincrona è d’intralcio;</li>
+<li>leggere un esempio di ogni pattern e dire a che cosa serve;</li>
+<li>scegliere il pattern con tre domande;</li>
+<li>pianificare la migrazione di un vecchio sistema senza riscrivere tutto.</li>
+</ul>
+<p>Basta sapere più o meno cosa sono una richiesta HTTP e un testo JSON. Il negozio è un esempio illustrativo, e i frammenti di codice mostrano l’idea di ogni pattern, non un sistema completo.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="glossario-it" aria-labelledby="h-glossario-it">
+<h2 id="h-glossario-it">Glossario in parole semplici</h2>
+<dl class="glossary">
+<dt>API</dt><dd>La porta attraverso cui un programma chiede qualcosa a un altro.</dd>
+<dt>Contratto</dt><dd>Il documento che dice cosa si può chiedere e cosa torna.</dd>
+<dt>Sincrono</dt><dd>Chi chiede resta in attesa della risposta.</dd>
+<dt>Asincrono</dt><dd>Chi chiede lascia un messaggio e va avanti.</dd>
+<dt>Broker</dt><dd>L’intermediario che riceve e consegna i messaggi, come RabbitMQ o Kafka.</dd>
+<dt>Idempotente</dt><dd>Ripetere l’operazione ha lo stesso effetto di eseguirla una volta.</dd>
+<dt>Legacy</dt><dd>Il vecchio sistema che ancora sostiene l’attività.</dd>
+</dl>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="problema-it" aria-labelledby="h-problema-it">
+<h2 id="h-problema-it">Perché andare oltre REST</h2>
+<p>Quando tutto è una chiamata HTTP sincrona, di solito compaiono tre problemi:</p>
+<ul>
+<li><strong>Accoppiamento temporale:</strong> se il servizio di e-mail cade, l’ordine fallisce insieme.</li>
+<li><strong>Catene lunghe:</strong> ogni servizio in serie moltiplica il rischio.</li>
+<li><strong>Un unico formato per tutti:</strong> l’app mobile scarica campi che non usa o fa molte chiamate per comporre una schermata.</li>
+</ul>
+<p>Fai il conto della catena. Se l’ordine dipende da cinque servizi, ciascuno disponibile il 99,9% del tempo, e i guasti sono indipendenti, la disponibilità dell’insieme è il prodotto dei cinque:<sup><a href="#ref-1-it">[1]</a></sup></p>
+<pre class="code">0,999 × 0,999 × 0,999 × 0,999 × 0,999 = 0,99501   (circa 99,5%)</pre>
+<p>È un modello, non una misura: i guasti reali hanno spesso cause comuni.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="principios-it" aria-labelledby="h-principios-it">
+<h2 id="h-principios-it">Sei principi prima di scegliere la tecnologia</h2>
+<ol>
+<li><strong>Prima il contratto:</strong> OpenAPI,<sup><a href="#ref-2-it">[2]</a></sup> Protobuf, schema GraphQL o AsyncAPI prima del codice, generando i client a partire da esso.</li>
+<li><strong>Pattern secondo il bisogno:</strong> la scelta parte dall’interazione, non dalle preferenze del team.</li>
+<li><strong>Asincrono quando si può:</strong> se chi chiama non ha bisogno subito della risposta, usa una coda o un evento.</li>
+<li><strong>Compatibilità:</strong> aggiungere un campo facoltativo di solito è sicuro; rimuovere, rinominare o cambiare tipo rompe i consumatori e richiede una nuova versione con un periodo di dismissione.</li>
+<li><strong>Idempotenza:</strong> le reti ripetono le richieste e i broker riconsegnano i messaggi. Ripetere non deve addebitare il cliente due volte.</li>
+<li><strong>Poche tecnologie:</strong> ogni nuovo pattern ha bisogno di un responsabile, strumenti e supporto.</li>
+</ol>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="catalogo-it" aria-labelledby="h-catalogo-it">
+<h2 id="h-catalogo-it">Il catalogo dei pattern</h2>
+<p>Usa la tabella come mappa; i passi successivi spiegano ogni riga.</p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Interazione</th><th>Uso indicato</th><th>Contratto</th><th>Attenzione principale</th></tr></thead><tbody>
+<tr><td>REST</td><td>Richiesta e risposta</td><td>API pubbliche e per partner</td><td>OpenAPI</td><td>Troppe chiamate o troppi dati</td></tr>
+<tr><td>GraphQL</td><td>Interrogazione flessibile</td><td>Front end con esigenze diverse</td><td>Schema GraphQL</td><td>Cache, N+1 e limite di complessità</td></tr>
+<tr><td>gRPC</td><td>Chiamata remota e streaming</td><td>Servizio a servizio, bassa latenza</td><td>Protobuf</td><td>Il browser richiede gRPC-Web</td></tr>
+<tr><td>JSON-RPC</td><td>Chiamata di metodo</td><td>API di azioni e strumenti (MCP)</td><td>OpenRPC (facoltativo)</td><td>Poche convenzioni per errori e cache</td></tr>
+<tr><td>tRPC</td><td>Chiamata tipizzata</td><td>Applicazioni full-stack TypeScript</td><td>Tipi TypeScript</td><td>Accoppia client e server</td></tr>
+<tr><td>SOAP</td><td>Messaggi XML</td><td>Integrazione con il legacy</td><td>WSDL</td><td>Prolisso; da evitare nei nuovi progetti</td></tr>
+<tr><td>SSE</td><td>Il server invia un flusso</td><td>Notifiche e risposte di LLM</td><td>AsyncAPI</td><td>Solo dal server al client</td></tr>
+<tr><td>WebSocket</td><td>Bidirezionale</td><td>Chat e collaborazione dal vivo</td><td>AsyncAPI</td><td>Connessioni persistenti da scalare</td></tr>
+<tr><td>WebRTC</td><td>Tra pari</td><td>Audio e video</td><td>SDP (negoziazione)</td><td>Richiede segnalazione e server STUN/TURN</td></tr>
+<tr><td>Webhook</td><td>Avviso su evento</td><td>Notificare i partner</td><td>OpenAPI</td><td>Firma, reinvio e duplicati</td></tr>
+<tr><td>Code (RabbitMQ, SQS)</td><td>Attività asincrona</td><td>Distribuire il lavoro</td><td>AsyncAPI</td><td>Coda dei messaggi falliti</td></tr>
+<tr><td>Pub/sub e streaming (Kafka)</td><td>Eventi</td><td>Più consumatori dello stesso fatto</td><td>AsyncAPI</td><td>Evoluzione dello schema e ordine</td></tr>
+<tr><td>MQTT</td><td>Pub/sub leggero</td><td>IoT</td><td>AsyncAPI</td><td>Sicurezza dei dispositivi</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="rest-it" aria-labelledby="h-rest-it">
+<h2 id="h-rest-it">Passo 1: REST, la porta d’ingresso</h2>
+<p>Un partner vuole creare un ordine. Risorse, verbi HTTP e codici di stato rendono REST prevedibile e facile da mettere in cache. Il punto delicato è ripetere un <code>POST</code> in sicurezza: se la rete cade dopo l’invio, il client non sa se l’ordine è stato creato. La soluzione è una chiave di idempotenza:</p>
+<pre class="code">POST /v1/ordini HTTP/1.1
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+Idempotency-Key: 6f1c2a9e-4b7d-4c1e-9a55-0d2f8e3b7c10
+
+{ "clienteId": "c-42", "righe": [{ "sku": "LIBRO-01", "qta": 2 }] }</pre>
+<pre class="code">HTTP/1.1 201 Created
+Location: /v1/ordini/p-1001</pre>
+<p>Il server conserva la chiave con il risultato. Se la chiave torna, restituisce la stessa risposta senza creare un altro ordine.</p>
+<p><strong>Nota:</strong> l’intestazione <code>Idempotency-Key</code> è una convenzione usata da diverse API e, il 29/12/2026, era ancora una bozza IETF, non una RFC.<sup><a href="#ref-3-it">[3]</a></sup></p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="graphql-it" aria-labelledby="h-graphql-it">
+<h2 id="h-graphql-it">Passo 2: GraphQL, il client sceglie i campi</h2>
+<p>La schermata di dettaglio dell’app ha bisogno di ordine, righe e prodotto. Con GraphQL chiede tutto in un solo viaggio:</p>
+<pre class="code">query DettaglioOrdine {
+  ordine(id: "p-1001") {
+    stato
+    righe {
+      qta
+      prodotto { nome prezzo }
+    }
+  }
+}</pre>
+<p>Il rischio è il problema N+1: un ordine con 20 righe può generare 20 interrogazioni dei prodotti. Il pattern DataLoader raggruppa quelle ricerche.<sup><a href="#ref-4-it">[4]</a></sup> Nelle API esposte, limita anche la profondità e il costo delle interrogazioni.<sup><a href="#ref-5-it">[5]</a></sup></p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="grpc-it" aria-labelledby="h-grpc-it">
+<h2 id="h-grpc-it">Passo 3: gRPC, un contratto forte tra servizi</h2>
+<p>Prima di confermare, il servizio ordini interroga un altro servizio e ha bisogno subito della risposta. Protobuf definisce messaggi e servizi e genera client in diversi linguaggi:</p>
+<pre class="code">syntax = "proto3";
+package ordini.v1;
+
+service Ordini {
+  rpc OttieniOrdine(OttieniOrdineRequest) returns (Ordine);
+  rpc SeguiOrdine(OttieniOrdineRequest) returns (stream Ordine);
+}
+
+message OttieniOrdineRequest { string ordine_id = 1; }
+
+message Ordine {
+  string id = 1;
+  string stato = 2;
+  int64 totale_centesimi = 3;
+}</pre>
+<ul>
+<li>Imposta sempre una scadenza (<em>deadline</em>) per chiamata, perché la lentezza non si propaghi.<sup><a href="#ref-6-it">[6]</a></sup></li>
+<li>Non riusare mai il numero di un campo rimosso; segnalo come <code>reserved</code>.<sup><a href="#ref-7-it">[7]</a></sup></li>
+<li>Nel browser usa gRPC-Web; il tutorial ufficiale mette un proxy (Envoy) tra il browser e il servizio.<sup><a href="#ref-8-it">[8]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="rpc-it" aria-labelledby="h-rpc-it">
+<h2 id="h-rpc-it">JSON-RPC, tRPC e SOAP</h2>
+<p><strong>JSON-RPC 2.0</strong> espone azioni invece di risorse.<sup><a href="#ref-9-it">[9]</a></sup> È la base dei messaggi di MCP, il protocollo che collega i modelli linguistici agli strumenti.<sup><a href="#ref-10-it">[10]</a></sup></p>
+<pre class="code">{ "jsonrpc": "2.0", "id": 7, "method": "ordini.annulla",
+  "params": { "ordineId": "p-1001" } }</pre>
+<p><strong>tRPC</strong> non richiede generazione di codice quando client e server sono TypeScript.<sup><a href="#ref-11-it">[11]</a></sup> Il frammento presuppone che <code>t</code>, <code>z</code> e la funzione di ricerca esistano già:</p>
+<pre class="code">export const appRouter = t.router({
+  ordine: t.procedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input }) =&gt; cercaOrdine(input.id)),
+});
+export type AppRouter = typeof appRouter; // il client importa solo il tipo</pre>
+<p><strong>SOAP</strong> scambia messaggi XML<sup><a href="#ref-12-it">[12]</a></sup> descritti da un WSDL<sup><a href="#ref-13-it">[13]</a></sup> ed è ancora presente in ERP, banche ed enti pubblici. Invece di riscrivere quelle integrazioni, isolale dietro un adattatore (vedi l’architettura di riferimento).</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="temporeal-it" aria-labelledby="h-temporeal-it">
+<h2 id="h-temporeal-it">Passo 4: tempo reale</h2>
+<h3>SSE: un flusso dal server al client</h3>
+<p>Il cliente vuole seguire lo stato dell’ordine. SSE è una risposta HTTP che non termina, con <code>Content-Type: text/event-stream</code>:<sup><a href="#ref-14-it">[14]</a></sup></p>
+<pre class="code">id: 15
+event: stato
+data: {"ordineId":"p-1001","stato":"spedito"}
+</pre>
+<p>Ogni messaggio termina con una riga vuota. Il browser si ricollega da solo e invia <code>Last-Event-ID</code>, permettendo di riprendere da dove si era fermato.<sup><a href="#ref-15-it">[15]</a></sup> Preferisci HTTP/2: con HTTP/1.1 il browser limita a sei le connessioni per dominio.<sup><a href="#ref-14-it">[14]</a></sup></p>
+<h3>WebSocket e WebRTC</h3>
+<p><strong>WebSocket</strong> nasce come HTTP e diventa un canale nei due sensi,<sup><a href="#ref-16-it">[16]</a></sup> utile per chat e scrittura collaborativa. Su larga scala richiede heartbeat (ping/pong), riconnessione nel client e un pub/sub per consegnare i messaggi tra le istanze.</p>
+<p><strong>WebRTC</strong> trasmette audio e video tra pari. Ha bisogno di una propria segnalazione e di server STUN/TURN per attraversare le reti; SDP descrive cosa ogni parte può inviare e ricevere.<sup><a href="#ref-17-it">[17]</a></sup></p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="webhooks-it" aria-labelledby="h-webhooks-it">
+<h2 id="h-webhooks-it">Passo 5: webhook, avvisare i partner</h2>
+<p>Un webhook è una chiamata che fai al sistema del partner quando succede qualcosa. Poiché il suo URL è pubblico, il partner deve verificare l’origine. Uno schema comune firma l’orario e il corpo con HMAC:</p>
+<pre class="code">import hashlib, hmac, time
+
+def firma_valida(corpo: bytes, orario: str, firma: str, segreto: bytes) -&gt; bool:
+    if abs(time.time() - int(orario)) &gt; 300:  # rifiuta una vecchia ripetizione
+        return False
+    attesa = hmac.new(segreto, orario.encode() + b"." + corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(attesa, firma)</pre>
+<p>I 300 secondi rifiutano messaggi vecchi rispediti da un aggressore; è lo stesso valore che Stripe usa come predefinito, non uno standard.<sup><a href="#ref-18-it">[18]</a></sup> Chi riceve deve rispondere in fretta con 2xx, elaborare dopo e ignorare gli identificativi già visti.<sup><a href="#ref-18-it">[18]</a></sup></p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="eventos-it" aria-labelledby="h-eventos-it">
+<h2 id="h-eventos-it">Passo 6: code, eventi e dispositivi</h2>
+<h3>Code: distribuire le attività</h3>
+<p>Emettere la fattura o inviare un’e-mail non deve bloccare l’acquisto. L’ordine va in una coda (RabbitMQ, SQS) e un consumatore lo elabora. Dopo un certo numero di tentativi il messaggio passa a una coda dei falliti (DLQ),<sup><a href="#ref-19-it">[19]</a></sup> che richiede un allarme e un responsabile.</p>
+<h3>Pub/sub e streaming: pubblicare fatti</h3>
+<p>Il servizio ordini pubblica che qualcosa è accaduto; magazzino, fatturazione e analisi reagiscono senza che lui li conosca. Una busta standard come CloudEvents aiuta; in essa <code>specversion</code>, <code>id</code>, <code>source</code> e <code>type</code> sono obbligatori:<sup><a href="#ref-20-it">[20]</a></sup></p>
+<pre class="code">{
+  "specversion": "1.0",
+  "id": "evt-8d31",
+  "source": "/ordini",
+  "type": "com.esempio.ordine.creato.v1",
+  "time": "2026-12-29T14:05:00Z",
+  "datacontenttype": "application/json",
+  "data": { "ordineId": "p-1001", "clienteId": "c-42", "totaleCentesimi": 9800 }
+}</pre>
+<p>In Kafka l’ordine vale all’interno di una partizione; usare l’identificativo dell’ordine come chiave mantiene in sequenza i suoi eventi. La garanzia predefinita è “almeno una volta”,<sup><a href="#ref-21-it">[21]</a></sup> quindi il consumatore deve scartare i duplicati in base all’<code>id</code>.</p>
+<p>AsyncAPI documenta il canale:<sup><a href="#ref-22-it">[22]</a></sup></p>
+<pre class="code">asyncapi: 3.0.0
+info:
+  title: Eventi degli ordini
+  version: 1.0.0
+channels:
+  ordineCreato:
+    address: ordini.creato.v1
+    messages:
+      OrdineCreato:
+        payload:
+          type: object
+          properties:
+            ordineId: { type: string }
+operations:
+  pubblicaOrdineCreato:
+    action: send
+    channel:
+      $ref: '#/channels/ordineCreato'</pre>
+<h3>MQTT: dispositivi</h3>
+<p>Leggero e basato su argomenti (<em>topic</em>), come <code>negozio/magazzino1/nastro/temperatura</code>. Ha tre livelli di consegna (QoS 0, 1 e 2: al massimo una volta, almeno una volta ed esattamente una volta);<sup><a href="#ref-23-it">[23]</a></sup> più è alto, più garanzia e più traffico. Usa TLS e una credenziale per dispositivo.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="decidir-it" aria-labelledby="h-decidir-it">
+<h2 id="h-decidir-it">Passo 7: come decidere</h2>
+<p>Tre domande risolvono la maggior parte dei casi: la risposta serve subito, cambia di continuo e chi la consumerà.</p>
+<figure><img src="rc_images/PadroesApi-decisao-it.svg" alt="Se non serve risposta immediata: coda, pub/sub o webhook. Se serve e gli aggiornamenti sono continui: SSE (solo dal server) o WebSocket (due sensi). Altrimenti dipende da chi consuma: REST, GraphQL o tRPC, oppure gRPC."><figcaption>Procedi dall’alto in basso e fermati al primo percorso che risponde.</figcaption></figure>
+<p>tRPC vale solo quando client e server sono TypeScript e mantenuti insieme. Per audio e video usa WebRTC; per l’IoT, MQTT. SOAP e JSON-RPC restano per i sistemi che già li richiedono.</p>
+<p><strong>Prova tu:</strong> prima di leggere la tabella, scegli un pattern per ogni interazione del negozio.</p>
+<details class="resposta"><summary>Vedi le scelte suggerite</summary>
+<div class="table-wrap"><table><thead><tr><th>Interazione</th><th>Scelta</th><th>Motivo</th></tr></thead><tbody>
+<tr><td>Un partner crea un ordine</td><td>REST</td><td>Contratto pubblico e conosciuto</td></tr>
+<tr><td>L’app mostra il dettaglio dell’ordine</td><td>GraphQL</td><td>Un viaggio con i campi della schermata</td></tr>
+<tr><td>Ordini controlla la scorta prima di confermare</td><td>gRPC</td><td>Risposta immediata tra servizi</td></tr>
+<tr><td>Il cliente segue lo stato</td><td>SSE</td><td>Aggiornamenti solo dal server</td></tr>
+<tr><td>Emettere la fattura</td><td>Coda</td><td>Attività che può aspettare</td></tr>
+<tr><td>Ordine creato</td><td>Evento su Kafka</td><td>Diversi interessati</td></tr>
+<tr><td>Avvisare il marketplace partner</td><td>Webhook</td><td>Sistema esterno</td></tr>
+</tbody></table></div>
+</details>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="arquitetura-it" aria-labelledby="h-arquitetura-it">
+<h2 id="h-arquitetura-it">Passo 8: l’architettura di riferimento</h2>
+<figure><img src="rc_images/PadroesApi-arquitetura-it.svg" alt="Web e mobile parlano con un BFF (GraphQL e SSE); i partner con un API Gateway (REST). Entrambi chiamano i servizi di dominio, che usano gRPC tra loro, pubblicano e consumano eventi e code e raggiungono i sistemi legacy tramite un livello anticorruzione."><figcaption>Ogni livello usa il pattern adatto alla sua interazione.</figcaption></figure>
+<p>Un BFF è un back end fatto per un tipo di interfaccia.<sup><a href="#ref-24-it">[24]</a></sup> Il livello anticorruzione traduce tra i due mondi e impedisce al modello legacy di contaminare i nuovi servizi.<sup><a href="#ref-25-it">[25]</a></sup> I webhook verso i partner partono dagli eventi.</p>
+<h3>Il percorso di un ordine</h3>
+<ol>
+<li>Il partner invia un <code>POST</code> all’API Gateway, che autentica e applica il limite di richieste.</li>
+<li>Il servizio ordini controlla la scorta via gRPC.</li>
+<li>Salva l’ordine e l’evento nella stessa transazione e risponde <code>201</code>.</li>
+<li>Un pubblicatore legge la tabella di uscita e invia l’evento al broker.</li>
+<li>Fatturazione, notifica e analisi consumano l’evento, ognuna al proprio ritmo.</li>
+</ol>
+<p>Il passo 3 è il pattern <em>transactional outbox</em>. Senza di esso, un guasto tra la scrittura nel database e la pubblicazione nel broker fa perdere l’evento:</p>
+<pre class="code">BEGIN;
+INSERT INTO ordini (id, cliente_id, stato)
+VALUES ('p-1001', 'c-42', 'creato');
+INSERT INTO outbox (id, tipo, chiave, dati)
+VALUES ('evt-8d31', 'ordine.creato', 'p-1001', '{"ordineId":"p-1001"}');
+COMMIT;</pre>
+<p>Il pubblicatore può inviare lo stesso evento più di una volta,<sup><a href="#ref-26-it">[26]</a></sup> un motivo in più perché il consumatore sia idempotente.</p>
+<h3>Isolare il legacy</h3>
+<p>L’adattatore traduce il vecchio modello nel vocabolario del dominio. Solo lui conosce i codici dell’ERP:</p>
+<pre class="code">STATUS = {"01": "creato", "05": "fatturato", "09": "spedito"}
+
+def verso_dominio(riga: dict) -&gt; dict:
+    return {
+        "ordineId": f"p-{riga['NUM_PED']}",
+        "stato": STATUS[riga["CD_SIT"]],  # un codice sconosciuto genera un errore visibile
+    }</pre>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="governanca-it" aria-labelledby="h-governanca-it">
+<h2 id="h-governanca-it">Passo 9: governance, sicurezza ed errori</h2>
+<p>Ogni API o evento ha bisogno di un responsabile, di un contratto pubblicato e di monitoraggio prima di andare in produzione.</p>
+<div class="table-wrap"><table><thead><tr><th>Tema</th><th>Regola minima</th></tr></thead><tbody>
+<tr><td>Catalogo</td><td>Un portale con API, eventi, responsabili e versioni</td></tr>
+<tr><td>Revisione</td><td>Contratto convalidato in CI, incluse le rotture di compatibilità</td></tr>
+<tr><td>Autenticazione</td><td>OAuth 2.0 / OpenID Connect per utenti e partner; mTLS tra servizi</td></tr>
+<tr><td>Protezione</td><td>Limite di richieste, convalida dell’input e autorizzazione per risorsa</td></tr>
+<tr><td>Webhook</td><td>Firma, protezione dalle ripetizioni e reinvio a intervalli crescenti</td></tr>
+<tr><td>Eventi</td><td>Registro degli schemi e coda dei messaggi falliti</td></tr>
+<tr><td>Osservabilità</td><td>OpenTelemetry con tracciamento da un capo all’altro, code comprese</td></tr>
+<tr><td>Decisioni</td><td>Registro (ADR) per ogni eccezione alla guida di decisione</td></tr>
+</tbody></table></div>
+<h3>Errori standardizzati</h3>
+<p>Per le API HTTP, la RFC 9457 (Problem Details) evita che ogni team inventi il proprio formato:<sup><a href="#ref-27-it">[27]</a></sup></p>
+<pre class="code">{
+  "type": "https://api.example.com/errori/scorta-insufficiente",
+  "title": "Scorta insufficiente",
+  "status": 409,
+  "detail": "L’articolo LIBRO-01 ha 1 unità disponibile.",
+  "instance": "/v1/ordini"
+}</pre>
+<h3>Resilienza e tracciamento</h3>
+<p>Ogni chiamata sincrona ha bisogno di un tempo massimo. I nuovi tentativi devono essere pochi, con attesa esponenziale e variazione casuale, e solo su operazioni idempotenti.<sup><a href="#ref-28-it">[28]</a></sup> Un <em>circuit breaker</em> smette di chiamare un servizio che sta fallendo.<sup><a href="#ref-29-it">[29]</a></sup> L’intestazione <code>traceparent</code> (W3C Trace Context)<sup><a href="#ref-30-it">[30]</a></sup> deve viaggiare anche nei messaggi, per collegare l’ordine a tutto ciò che ha avviato.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="modernizar-it" aria-labelledby="h-modernizar-it">
+<h2 id="h-modernizar-it">Passo 10: modernizzare senza riscrivere tutto</h2>
+<figure><img src="rc_images/PadroesApi-roteiro-it.svg" alt="Diagnosi, fondamenta, pilota ed espansione, in sequenza, ognuna con un criterio di uscita."><figcaption>Passa di fase solo quando il criterio di uscita è soddisfatto.</figcaption></figure>
+<p>Le scadenze si fissano dopo la diagnosi. Per il pilota, scegli un dominio con un problema reale e un rischio controllato.</p>
+<p>La migrazione segue il pattern <em>strangler fig</em>, una sostituzione graduale:<sup><a href="#ref-31-it">[31]</a></sup> il gateway riceve tutto il traffico e devia una rotta alla volta verso il nuovo servizio. Per esempio, prima la consultazione degli ordini, poi la creazione. Se qualcosa va storto, la rotta torna al legacy. Prima di deviare le scritture, stabilisci quale sistema è proprietario di ogni dato e come restano sincronizzati.</p>
+<h3>Rischi</h3>
+<p>Il rischio maggiore è adottare troppe tecnologie prima di saperle gestire.</p>
+<div class="table-wrap"><table><thead><tr><th>Rischio</th><th>Come ridurlo</th></tr></thead><tbody>
+<tr><td>Proliferazione di pattern</td><td>Seguire la guida di decisione e registrare le eccezioni</td></tr>
+<tr><td>Eventi difficili da tracciare</td><td>Catalogo, registro degli schemi e tracciamento</td></tr>
+<tr><td>Monolite distribuito</td><td>Confini per dominio e meno chiamate sincrone in catena</td></tr>
+<tr><td>Migrazione interrotta a metà</td><td>Consegnare per dominio e spegnere il vecchio a ogni passo</td></tr>
+<tr><td>Mancanza di competenze</td><td>Pilota con formazione e modelli pronti</td></tr>
+</tbody></table></div>
+<h3>Metriche</h3>
+<p>Gli obiettivi si definiscono dopo la linea di base:</p>
+<ul>
+<li>tempo per integrare un nuovo consumatore;</li>
+<li>latenza p95 e tasso di errore per API;</li>
+<li>incidenti causati dalle integrazioni;</li>
+<li>percentuale di API ed eventi con contratto e responsabile.</li>
+</ul>
+<h3>Per partire</h3>
+<ul>
+<li>Definire lo sponsor e il gruppo di architettura responsabile.</li>
+<li>Fare l’inventario di sistemi e integrazioni.</li>
+<li>Convalidare i principi con i team.</li>
+<li>Scegliere il dominio pilota.</li>
+</ul>
+<p>Comincia in piccolo: un dominio, un contratto pubblicato, un evento ben monitorato. Il guadagno viene meno dalla tecnologia e più da un criterio che tutti i team applicano allo stesso modo.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="erros-it" aria-labelledby="h-erros-it">
+<h2 id="h-erros-it">Errori comuni</h2>
+<ul class="myths">
+<li><h3>“Sostituiamo tutto il REST”</h3><p>Ogni pattern risolve un’interazione. Per i partner, REST resta la porta d’ingresso.</p></li>
+<li><h3>Pubblicare l’evento dopo il COMMIT</h3><p>Se il processo cade tra le due azioni, l’evento sparisce. Usa la tabella di uscita.</p></li>
+<li><h3>Contare sulla consegna unica</h3><p>Messaggi e richieste si ripetono. Conserva gli identificativi già elaborati.</p></li>
+<li><h3>Riprovare senza limite</h3><p>Senza limite e senza attesa crescente, i tentativi aumentano il carico su un servizio che sta già fallendo.</p></li>
+<li><h3>Concatenare chiamate sincrone</h3><p>Molti servizi che funzionano solo insieme formano un monolite distribuito.</p></li>
+<li><h3>Adottare tutto insieme</h3><p>Ogni tecnologia richiede un responsabile e supporto. Comincia da una.</p></li>
+</ul>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="revisao-it" aria-labelledby="h-revisao-it">
+<h2 id="h-revisao-it">Ripasso veloce</h2>
+<div class="recap"><h3>Da ricordare</h3><ul>
+<li>L’interazione sceglie il pattern.</li>
+<li>Il contratto prima del codice.</li>
+<li>Ciò che può aspettare va in coda o in un evento.</li>
+<li>Ripetere deve essere sicuro.</li>
+<li>Migra una rotta alla volta.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>Il cliente deve vedere lo stato cambiare senza inviare nulla. Che cosa usi?</summary><p>SSE: un flusso solo dal server, con riconnessione automatica.</p></details>
+<details><summary>Perché la chiave di idempotenza conta in un POST?</summary><p>Perché il client può reinviare senza sapere se il primo tentativo è riuscito; la chiave evita un secondo ordine.</p></details>
+<details><summary>Quale problema risolve il transactional outbox?</summary><p>La perdita dell’evento quando c’è un guasto tra la scrittura nel database e la pubblicazione nel broker.</p></details>
+<details><summary>Tre servizi in serie, ognuno disponibile al 99% con guasti indipendenti: quanto fa l’insieme?</summary><p>0,99 × 0,99 × 0,99, circa 97,0%.</p></details>
+</div>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+
+<section id="referencias-it" aria-labelledby="h-referencias-it">
+<h2 id="h-referencias-it">Riferimenti</h2>
+<ol class="refs">
+<li id="ref-1-it">AWS, <strong>Availability (Reliability Pillar)</strong>, consultato il 29/12/2026, <a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html" rel="noopener">docs.aws.amazon.com</a>. Disponibilità di dipendenze in serie come prodotto. La pagina avvisa di essere mantenuta solo come riferimento storico.</li>
+<li id="ref-2-it">OpenAPI Initiative, <strong>OpenAPI Specification v3.2.1</strong>, consultato il 29/12/2026, <a href="https://spec.openapis.org/oas/latest.html" rel="noopener">spec.openapis.org</a>. Descrizione di API HTTP, webhook compresi.</li>
+<li id="ref-3-it">IETF, <strong>The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header-09)</strong>, consultato il 29/12/2026, <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">datatracker.ietf.org</a>. Bozza attiva; non ancora una RFC.</li>
+<li id="ref-4-it">GraphQL Foundation, <strong>Performance</strong>, consultato il 29/12/2026, <a href="https://graphql.org/learn/performance/" rel="noopener">graphql.org</a>. Il problema N+1 e il raggruppamento.</li>
+<li id="ref-5-it">GraphQL Foundation, <strong>Security</strong>, consultato il 29/12/2026, <a href="https://graphql.org/learn/security/" rel="noopener">graphql.org</a>. Limiti di profondità e complessità.</li>
+<li id="ref-6-it">gRPC, <strong>Deadlines</strong>, consultato il 29/12/2026, <a href="https://grpc.io/docs/guides/deadlines/" rel="noopener">grpc.io</a>. Scadenze nelle chiamate.</li>
+<li id="ref-7-it">Protocol Buffers, <strong>Language Guide (proto 3)</strong>, consultato il 29/12/2026, <a href="https://protobuf.dev/programming-guides/proto3/" rel="noopener">protobuf.dev</a>. Numerazione dei campi e reserved.</li>
+<li id="ref-8-it">gRPC, <strong>Basics tutorial (gRPC-Web)</strong>, consultato il 29/12/2026, <a href="https://grpc.io/docs/platforms/web/basics/" rel="noopener">grpc.io</a>. gRPC dal browser.</li>
+<li id="ref-9-it">JSON-RPC Working Group, <strong>JSON-RPC 2.0 Specification</strong>, consultato il 29/12/2026, <a href="https://www.jsonrpc.org/specification" rel="noopener">www.jsonrpc.org</a>. Formato di richiesta e risposta.</li>
+<li id="ref-10-it">Model Context Protocol, <strong>Overview (2025-06-18)</strong>, consultato il 29/12/2026, <a href="https://modelcontextprotocol.io/specification/2025-06-18/basic" rel="noopener">modelcontextprotocol.io</a>. L’uso di JSON-RPC 2.0 in MCP.</li>
+<li id="ref-11-it">tRPC, <strong>Documentation</strong>, consultato il 29/12/2026, <a href="https://trpc.io/docs" rel="noopener">trpc.io</a>. API tipizzate senza generazione di codice.</li>
+<li id="ref-12-it">W3C, <strong>SOAP Version 1.2 Part 1: Messaging Framework</strong>, consultato il 29/12/2026, <a href="https://www.w3.org/TR/soap12-part1/" rel="noopener">www.w3.org</a>. Struttura dei messaggi SOAP.</li>
+<li id="ref-13-it">W3C, <strong>Web Services Description Language (WSDL) Version 2.0</strong>, consultato il 29/12/2026, <a href="https://www.w3.org/TR/wsdl20/" rel="noopener">www.w3.org</a>. Descrizione di servizi web.</li>
+<li id="ref-14-it">MDN Web Docs, <strong>Using server-sent events</strong>, consultato il 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events" rel="noopener">developer.mozilla.org</a>. Formato del flusso e limite di connessioni.</li>
+<li id="ref-15-it">WHATWG, <strong>HTML Standard, Server-sent events</strong>, consultato il 29/12/2026, <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" rel="noopener">html.spec.whatwg.org</a>. Riconnessione e Last-Event-ID.</li>
+<li id="ref-16-it">IETF, <strong>RFC 6455: The WebSocket Protocol</strong>, consultato il 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc6455.html" rel="noopener">www.rfc-editor.org</a>. Apertura via HTTP e canale bidirezionale.</li>
+<li id="ref-17-it">MDN Web Docs, <strong>Introduction to WebRTC protocols</strong>, consultato il 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols" rel="noopener">developer.mozilla.org</a>. STUN, TURN e SDP.</li>
+<li id="ref-18-it">Stripe, <strong>Receive events on your webhook endpoint</strong>, consultato il 29/12/2026, <a href="https://docs.stripe.com/webhooks" rel="noopener">docs.stripe.com</a>. Esempio reale di firma, tolleranza e duplicati.</li>
+<li id="ref-19-it">RabbitMQ, <strong>Dead Letter Exchanges</strong>, consultato il 29/12/2026, <a href="https://www.rabbitmq.com/docs/dlx" rel="noopener">www.rabbitmq.com</a>. Messaggi rifiutati o con tentativi esauriti.</li>
+<li id="ref-20-it">CNCF, <strong>CloudEvents specification</strong>, consultato il 29/12/2026, <a href="https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md" rel="noopener">github.com</a>. Attributi obbligatori della busta.</li>
+<li id="ref-21-it">Apache Kafka, <strong>Design</strong>, consultato il 29/12/2026, <a href="https://kafka.apache.org/44/design/design/" rel="noopener">kafka.apache.org</a>. Partizioni e garanzie di consegna.</li>
+<li id="ref-22-it">AsyncAPI Initiative, <strong>AsyncAPI 3.0.0</strong>, consultato il 29/12/2026, <a href="https://www.asyncapi.com/docs/reference/specification/v3.0.0" rel="noopener">www.asyncapi.com</a>. Canali, messaggi e operazioni.</li>
+<li id="ref-23-it">OASIS, <strong>MQTT Version 5.0</strong>, consultato il 29/12/2026, <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" rel="noopener">docs.oasis-open.org</a>. Livelli di qualità del servizio.</li>
+<li id="ref-24-it">Microsoft Learn, <strong>Backends for Frontends pattern</strong>, consultato il 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends" rel="noopener">learn.microsoft.com</a>. Un back end per interfaccia.</li>
+<li id="ref-25-it">Microsoft Learn, <strong>Anti-Corruption Layer pattern</strong>, consultato il 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer" rel="noopener">learn.microsoft.com</a>. Livello di traduzione tra sistemi.</li>
+<li id="ref-26-it">microservices.io, <strong>Pattern: Transactional outbox</strong>, consultato il 29/12/2026, <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">microservices.io</a>. Salvare l’evento nella stessa transazione.</li>
+<li id="ref-27-it">IETF, <strong>RFC 9457: Problem Details for HTTP APIs</strong>, consultato il 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9457.html" rel="noopener">www.rfc-editor.org</a>. Formato standard di errore.</li>
+<li id="ref-28-it">AWS Builder Center, <strong>Timeouts, retries, and backoff with jitter</strong>, consultato il 29/12/2026, <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter" rel="noopener">builder.aws.com</a>. Timeout e nuovi tentativi.</li>
+<li id="ref-29-it">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, consultato il 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Interrompere le chiamate a un servizio che fallisce.</li>
+<li id="ref-30-it">W3C, <strong>Trace Context</strong>, consultato il 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. L’intestazione traceparent.</li>
+<li id="ref-31-it">Martin Fowler, <strong>Strangler Fig Application</strong>, consultato il 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernizzazione graduale.</li>
+</ol>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== ES ===================== -->
+<div id="es" role="tabpanel" aria-labelledby="tab-es" lang="es" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#es" data-projects>← Proyectos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Más allá de REST: patrones de API para modernizar la arquitectura</h1>
+      <p class="dek">Un tutorial para elegir el patrón de integración de cada interacción, con el flujo de pedidos de una tienda en línea, desde el primer POST hasta la migración del sistema heredado.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado el <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Revisado y formateado con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-es">
+    <h2 id="toc-es">Índice</h2>
+    <ol>
+      <li><a href="#intro-es">Antes de empezar</a></li>
+      <li><a href="#glossario-es">Glosario en lenguaje sencillo</a></li>
+      <li><a href="#problema-es">Por qué ir más allá de REST</a></li>
+      <li><a href="#principios-es">Seis principios antes de elegir la tecnología</a></li>
+      <li><a href="#catalogo-es">El catálogo de patrones</a></li>
+      <li><a href="#rest-es">Paso 1: REST, la puerta de entrada</a></li>
+      <li><a href="#graphql-es">Paso 2: GraphQL, el cliente elige los campos</a></li>
+      <li><a href="#grpc-es">Paso 3: gRPC, contrato fuerte entre servicios</a></li>
+      <li><a href="#rpc-es">JSON-RPC, tRPC y SOAP</a></li>
+      <li><a href="#temporeal-es">Paso 4: tiempo real</a></li>
+      <li><a href="#webhooks-es">Paso 5: webhooks, avisar a los socios</a></li>
+      <li><a href="#eventos-es">Paso 6: colas, eventos y dispositivos</a></li>
+      <li><a href="#decidir-es">Paso 7: cómo decidir</a></li>
+      <li><a href="#arquitetura-es">Paso 8: la arquitectura de referencia</a></li>
+      <li><a href="#governanca-es">Paso 9: gobierno, seguridad y errores</a></li>
+      <li><a href="#modernizar-es">Paso 10: modernizar sin reescribirlo todo</a></li>
+      <li><a href="#erros-es">Errores comunes</a></li>
+      <li><a href="#revisao-es">Repaso rápido</a></li>
+      <li><a href="#referencias-es">Referencias</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-es" aria-labelledby="h-intro-es">
+<h2 id="h-intro-es">Antes de empezar</h2>
+<p>Modernizar integraciones no es cambiar REST por otra tecnología, sino elegir el patrón que encaja con cada tipo de interacción. REST sigue siendo la mejor puerta de entrada para socios; gRPC, GraphQL y los eventos resuelven problemas que REST atiende mal.</p>
+<p>Al terminar este tutorial sabrás:</p>
+<ul>
+<li>reconocer cuándo una llamada HTTP síncrona está estorbando;</li>
+<li>leer un ejemplo de cada patrón y decir para qué sirve;</li>
+<li>elegir el patrón con tres preguntas;</li>
+<li>planificar la migración de un sistema antiguo sin reescribirlo todo.</li>
+</ul>
+<p>Basta con saber más o menos qué son una petición HTTP y un texto JSON. La tienda es un ejemplo ilustrativo, y los fragmentos de código muestran la idea de cada patrón, no un sistema completo.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="glossario-es" aria-labelledby="h-glossario-es">
+<h2 id="h-glossario-es">Glosario en lenguaje sencillo</h2>
+<dl class="glossary">
+<dt>API</dt><dd>La puerta por la que un programa le pide algo a otro.</dd>
+<dt>Contrato</dt><dd>El documento que dice qué se puede pedir y qué se devuelve.</dd>
+<dt>Síncrono</dt><dd>Quien pide se queda esperando la respuesta.</dd>
+<dt>Asíncrono</dt><dd>Quien pide deja el recado y sigue adelante.</dd>
+<dt>Broker</dt><dd>El intermediario que recibe y entrega mensajes, como RabbitMQ o Kafka.</dd>
+<dt>Idempotente</dt><dd>Repetir la operación tiene el mismo efecto que hacerla una vez.</dd>
+<dt>Legado</dt><dd>El sistema antiguo que todavía sostiene el negocio.</dd>
+</dl>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="problema-es" aria-labelledby="h-problema-es">
+<h2 id="h-problema-es">Por qué ir más allá de REST</h2>
+<p>Cuando todo es una llamada HTTP síncrona, suelen aparecer tres problemas:</p>
+<ul>
+<li><strong>Acoplamiento temporal:</strong> si cae el servicio de correo, el pedido falla con él.</li>
+<li><strong>Cadenas largas:</strong> cada servicio en serie multiplica el riesgo.</li>
+<li><strong>Un único formato para todos:</strong> la aplicación móvil descarga campos que no usa o hace varias llamadas para armar una pantalla.</li>
+</ul>
+<p>Haz la cuenta de la cadena. Si el pedido depende de cinco servicios, cada uno disponible el 99,9% del tiempo, y los fallos son independientes, la disponibilidad del conjunto es el producto de los cinco:<sup><a href="#ref-1-es">[1]</a></sup></p>
+<pre class="code">0,999 × 0,999 × 0,999 × 0,999 × 0,999 = 0,99501   (alrededor de 99,5%)</pre>
+<p>Es un modelo, no una medición: los fallos reales suelen compartir causas.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="principios-es" aria-labelledby="h-principios-es">
+<h2 id="h-principios-es">Seis principios antes de elegir la tecnología</h2>
+<ol>
+<li><strong>El contrato primero:</strong> OpenAPI,<sup><a href="#ref-2-es">[2]</a></sup> Protobuf, esquema GraphQL o AsyncAPI antes del código, generando los clientes a partir de él.</li>
+<li><strong>El patrón según la necesidad:</strong> la elección parte de la interacción, no de la preferencia del equipo.</li>
+<li><strong>Asíncrono cuando se pueda:</strong> si quien llama no necesita la respuesta ya, usa una cola o un evento.</li>
+<li><strong>Compatibilidad:</strong> añadir un campo opcional suele ser seguro; quitar, renombrar o cambiar el tipo rompe consumidores y exige una versión nueva con plazo de retirada.</li>
+<li><strong>Idempotencia:</strong> las redes repiten peticiones y los brokers reentregan mensajes. Repetir no puede cobrar dos veces al cliente.</li>
+<li><strong>Pocas tecnologías:</strong> cada patrón nuevo necesita responsable, herramientas y soporte.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="catalogo-es" aria-labelledby="h-catalogo-es">
+<h2 id="h-catalogo-es">El catálogo de patrones</h2>
+<p>Usa la tabla como mapa; los pasos siguientes detallan cada fila.</p>
+<div class="table-wrap"><table><thead><tr><th>Patrón</th><th>Interacción</th><th>Uso indicado</th><th>Contrato</th><th>Cuidado principal</th></tr></thead><tbody>
+<tr><td>REST</td><td>Petición y respuesta</td><td>APIs públicas y de socios</td><td>OpenAPI</td><td>Exceso de llamadas o de datos</td></tr>
+<tr><td>GraphQL</td><td>Consulta flexible</td><td>Front ends con necesidades distintas</td><td>Esquema GraphQL</td><td>Caché, N+1 y límite de complejidad</td></tr>
+<tr><td>gRPC</td><td>Llamada remota y streaming</td><td>Servicio a servicio, baja latencia</td><td>Protobuf</td><td>El navegador exige gRPC-Web</td></tr>
+<tr><td>JSON-RPC</td><td>Llamada a método</td><td>APIs de acciones y herramientas (MCP)</td><td>OpenRPC (opcional)</td><td>Pocas convenciones de error y caché</td></tr>
+<tr><td>tRPC</td><td>Llamada tipada</td><td>Aplicaciones full-stack TypeScript</td><td>Tipos TypeScript</td><td>Acopla cliente y servidor</td></tr>
+<tr><td>SOAP</td><td>Mensajes XML</td><td>Integración con el legado</td><td>WSDL</td><td>Verboso; evitar en proyectos nuevos</td></tr>
+<tr><td>SSE</td><td>El servidor envía un flujo</td><td>Notificaciones y respuestas de LLM</td><td>AsyncAPI</td><td>Solo del servidor al cliente</td></tr>
+<tr><td>WebSocket</td><td>Bidireccional</td><td>Chat y colaboración en vivo</td><td>AsyncAPI</td><td>Conexiones persistentes para escalar</td></tr>
+<tr><td>WebRTC</td><td>Entre pares</td><td>Audio y vídeo</td><td>SDP (negociación)</td><td>Exige señalización y servidores STUN/TURN</td></tr>
+<tr><td>Webhooks</td><td>Aviso por evento</td><td>Notificar a socios</td><td>OpenAPI</td><td>Firma, reenvío y duplicados</td></tr>
+<tr><td>Colas (RabbitMQ, SQS)</td><td>Tarea asíncrona</td><td>Repartir trabajo</td><td>AsyncAPI</td><td>Cola de mensajes fallidos</td></tr>
+<tr><td>Pub/sub y streaming (Kafka)</td><td>Eventos</td><td>Varios consumidores del mismo hecho</td><td>AsyncAPI</td><td>Evolución del esquema y orden</td></tr>
+<tr><td>MQTT</td><td>Pub/sub ligero</td><td>IoT</td><td>AsyncAPI</td><td>Seguridad de los dispositivos</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="rest-es" aria-labelledby="h-rest-es">
+<h2 id="h-rest-es">Paso 1: REST, la puerta de entrada</h2>
+<p>Un socio quiere crear un pedido. Recursos, verbos HTTP y códigos de estado hacen que REST sea previsible y fácil de cachear. El punto delicado es repetir un <code>POST</code> con seguridad: si la red cae después del envío, el cliente no sabe si el pedido se creó. La solución es una clave de idempotencia:</p>
+<pre class="code">POST /v1/pedidos HTTP/1.1
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+Idempotency-Key: 6f1c2a9e-4b7d-4c1e-9a55-0d2f8e3b7c10
+
+{ "clienteId": "c-42", "lineas": [{ "sku": "LIBRO-01", "cant": 2 }] }</pre>
+<pre class="code">HTTP/1.1 201 Created
+Location: /v1/pedidos/p-1001</pre>
+<p>El servidor guarda la clave con el resultado. Si vuelve a llegar, devuelve la misma respuesta sin crear otro pedido.</p>
+<p><strong>Salvedad:</strong> la cabecera <code>Idempotency-Key</code> es una convención usada por varias APIs y, el 29/12/2026, todavía era un borrador de la IETF, no una RFC.<sup><a href="#ref-3-es">[3]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="graphql-es" aria-labelledby="h-graphql-es">
+<h2 id="h-graphql-es">Paso 2: GraphQL, el cliente elige los campos</h2>
+<p>La pantalla de detalle de la aplicación necesita pedido, líneas y producto. Con GraphQL lo pide todo en un solo viaje:</p>
+<pre class="code">query DetalleDelPedido {
+  pedido(id: "p-1001") {
+    estado
+    lineas {
+      cant
+      producto { nombre precio }
+    }
+  }
+}</pre>
+<p>El riesgo es el problema N+1: un pedido con 20 líneas puede generar 20 consultas de producto. El patrón DataLoader agrupa esas búsquedas.<sup><a href="#ref-4-es">[4]</a></sup> En APIs expuestas, limita también la profundidad y el coste de las consultas.<sup><a href="#ref-5-es">[5]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="grpc-es" aria-labelledby="h-grpc-es">
+<h2 id="h-grpc-es">Paso 3: gRPC, contrato fuerte entre servicios</h2>
+<p>Antes de confirmar, el servicio de pedidos consulta a otro servicio y necesita la respuesta ya. Protobuf define mensajes y servicios y genera clientes en varios lenguajes:</p>
+<pre class="code">syntax = "proto3";
+package pedidos.v1;
+
+service Pedidos {
+  rpc ObtenerPedido(ObtenerPedidoRequest) returns (Pedido);
+  rpc SeguirPedido(ObtenerPedidoRequest) returns (stream Pedido);
+}
+
+message ObtenerPedidoRequest { string pedido_id = 1; }
+
+message Pedido {
+  string id = 1;
+  string estado = 2;
+  int64 total_centavos = 3;
+}</pre>
+<ul>
+<li>Define siempre un plazo (<em>deadline</em>) por llamada, para que la lentitud no se propague.<sup><a href="#ref-6-es">[6]</a></sup></li>
+<li>Nunca reutilices el número de un campo eliminado; márcalo como <code>reserved</code>.<sup><a href="#ref-7-es">[7]</a></sup></li>
+<li>En el navegador usa gRPC-Web; el tutorial oficial pone un proxy (Envoy) entre el navegador y el servicio.<sup><a href="#ref-8-es">[8]</a></sup></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="rpc-es" aria-labelledby="h-rpc-es">
+<h2 id="h-rpc-es">JSON-RPC, tRPC y SOAP</h2>
+<p><strong>JSON-RPC 2.0</strong> expone acciones en lugar de recursos.<sup><a href="#ref-9-es">[9]</a></sup> Es la base de los mensajes de MCP, el protocolo que conecta modelos de lenguaje con herramientas.<sup><a href="#ref-10-es">[10]</a></sup></p>
+<pre class="code">{ "jsonrpc": "2.0", "id": 7, "method": "pedidos.cancelar",
+  "params": { "pedidoId": "p-1001" } }</pre>
+<p><strong>tRPC</strong> no necesita generar código cuando cliente y servidor son TypeScript.<sup><a href="#ref-11-es">[11]</a></sup> El fragmento supone que <code>t</code>, <code>z</code> y la función de búsqueda ya existen:</p>
+<pre class="code">export const appRouter = t.router({
+  pedido: t.procedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input }) =&gt; buscarPedido(input.id)),
+});
+export type AppRouter = typeof appRouter; // el cliente importa solo el tipo</pre>
+<p><strong>SOAP</strong> intercambia mensajes XML<sup><a href="#ref-12-es">[12]</a></sup> descritos por un WSDL<sup><a href="#ref-13-es">[13]</a></sup> y sigue presente en ERPs, bancos y organismos públicos. En vez de reescribir esas integraciones, aíslalas detrás de un adaptador (ver la arquitectura de referencia).</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="temporeal-es" aria-labelledby="h-temporeal-es">
+<h2 id="h-temporeal-es">Paso 4: tiempo real</h2>
+<h3>SSE: un flujo del servidor al cliente</h3>
+<p>El cliente quiere seguir el estado del pedido. SSE es una respuesta HTTP que no termina, con <code>Content-Type: text/event-stream</code>:<sup><a href="#ref-14-es">[14]</a></sup></p>
+<pre class="code">id: 15
+event: estado
+data: {"pedidoId":"p-1001","estado":"enviado"}
+</pre>
+<p>Cada mensaje termina con una línea en blanco. El navegador se reconecta solo y envía <code>Last-Event-ID</code>, lo que permite retomar donde se quedó.<sup><a href="#ref-15-es">[15]</a></sup> Prefiere HTTP/2: con HTTP/1.1 el navegador limita a seis las conexiones por dominio.<sup><a href="#ref-14-es">[14]</a></sup></p>
+<h3>WebSocket y WebRTC</h3>
+<p><strong>WebSocket</strong> empieza como HTTP y se convierte en un canal en ambos sentidos,<sup><a href="#ref-16-es">[16]</a></sup> útil en chat y edición colaborativa. A gran escala exige heartbeat (ping/pong), reconexión en el cliente y un pub/sub para entregar mensajes entre instancias.</p>
+<p><strong>WebRTC</strong> transmite audio y vídeo entre pares. Necesita una señalización propia y servidores STUN/TURN para atravesar redes; SDP describe lo que cada lado puede enviar y recibir.<sup><a href="#ref-17-es">[17]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="webhooks-es" aria-labelledby="h-webhooks-es">
+<h2 id="h-webhooks-es">Paso 5: webhooks, avisar a los socios</h2>
+<p>Un webhook es una llamada que haces al sistema del socio cuando ocurre algo. Como su URL es pública, el socio debe comprobar el origen. Un esquema común firma la hora y el cuerpo con HMAC:</p>
+<pre class="code">import hashlib, hmac, time
+
+def firma_valida(cuerpo: bytes, hora: str, firma: str, secreto: bytes) -&gt; bool:
+    if abs(time.time() - int(hora)) &gt; 300:  # rechaza una repetición antigua
+        return False
+    esperada = hmac.new(secreto, hora.encode() + b"." + cuerpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperada, firma)</pre>
+<p>Los 300 segundos rechazan mensajes antiguos reenviados por un atacante; es el mismo valor que Stripe usa por defecto, no una norma.<sup><a href="#ref-18-es">[18]</a></sup> Quien recibe debe responder rápido con 2xx, procesar después e ignorar identificadores ya vistos.<sup><a href="#ref-18-es">[18]</a></sup></p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="eventos-es" aria-labelledby="h-eventos-es">
+<h2 id="h-eventos-es">Paso 6: colas, eventos y dispositivos</h2>
+<h3>Colas: repartir tareas</h3>
+<p>Emitir la factura o enviar un correo no tiene por qué frenar la compra. El pedido va a una cola (RabbitMQ, SQS) y un consumidor lo procesa. Tras cierto número de intentos, el mensaje pasa a una cola de mensajes fallidos (DLQ),<sup><a href="#ref-19-es">[19]</a></sup> que necesita una alerta y un responsable.</p>
+<h3>Pub/sub y streaming: publicar hechos</h3>
+<p>El servicio de pedidos publica que algo ocurrió; inventario, facturación y análisis reaccionan sin que él los conozca. Un sobre estándar como CloudEvents ayuda; en él, <code>specversion</code>, <code>id</code>, <code>source</code> y <code>type</code> son obligatorios:<sup><a href="#ref-20-es">[20]</a></sup></p>
+<pre class="code">{
+  "specversion": "1.0",
+  "id": "evt-8d31",
+  "source": "/pedidos",
+  "type": "com.ejemplo.pedido.creado.v1",
+  "time": "2026-12-29T14:05:00Z",
+  "datacontenttype": "application/json",
+  "data": { "pedidoId": "p-1001", "clienteId": "c-42", "totalCentavos": 9800 }
+}</pre>
+<p>En Kafka, el orden se mantiene dentro de una partición; usar el identificador del pedido como clave conserva la secuencia de sus eventos. La garantía por defecto es “al menos una vez”,<sup><a href="#ref-21-es">[21]</a></sup> así que el consumidor debe descartar duplicados por el <code>id</code>.</p>
+<p>AsyncAPI documenta el canal:<sup><a href="#ref-22-es">[22]</a></sup></p>
+<pre class="code">asyncapi: 3.0.0
+info:
+  title: Eventos de pedidos
+  version: 1.0.0
+channels:
+  pedidoCreado:
+    address: pedidos.creado.v1
+    messages:
+      PedidoCreado:
+        payload:
+          type: object
+          properties:
+            pedidoId: { type: string }
+operations:
+  publicarPedidoCreado:
+    action: send
+    channel:
+      $ref: '#/channels/pedidoCreado'</pre>
+<h3>MQTT: dispositivos</h3>
+<p>Ligero y basado en temas (<em>topics</em>), como <code>tienda/deposito1/cinta/temperatura</code>. Tiene tres niveles de entrega (QoS 0, 1 y 2: como máximo una vez, al menos una vez y exactamente una vez);<sup><a href="#ref-23-es">[23]</a></sup> cuanto más alto, más garantía y más tráfico. Usa TLS y una credencial por dispositivo.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="decidir-es" aria-labelledby="h-decidir-es">
+<h2 id="h-decidir-es">Paso 7: cómo decidir</h2>
+<p>Tres preguntas resuelven la mayoría de los casos: si la respuesta se necesita ya, si cambia continuamente y quién la va a consumir.</p>
+<figure><img src="rc_images/PadroesApi-decisao-es.svg" alt="Si no se necesita respuesta inmediata: cola, pub/sub o webhook. Si se necesita y las actualizaciones son continuas: SSE (solo del servidor) o WebSocket (ambos sentidos). Si no, depende de quién consume: REST, GraphQL o tRPC, o gRPC."><figcaption>Sigue de arriba abajo y detente en el primer camino que responda.</figcaption></figure>
+<p>tRPC solo se aplica cuando cliente y servidor son TypeScript y se mantienen juntos. Para audio y vídeo usa WebRTC; para IoT, MQTT. SOAP y JSON-RPC quedan para los sistemas que ya los exigen.</p>
+<p><strong>Inténtalo:</strong> antes de leer la tabla, elige un patrón para cada interacción de la tienda.</p>
+<details class="resposta"><summary>Ver las elecciones sugeridas</summary>
+<div class="table-wrap"><table><thead><tr><th>Interacción</th><th>Elección</th><th>Motivo</th></tr></thead><tbody>
+<tr><td>Un socio crea un pedido</td><td>REST</td><td>Contrato público y conocido</td></tr>
+<tr><td>La app muestra el detalle del pedido</td><td>GraphQL</td><td>Un viaje con los campos de la pantalla</td></tr>
+<tr><td>Pedidos consulta el inventario antes de confirmar</td><td>gRPC</td><td>Respuesta inmediata entre servicios</td></tr>
+<tr><td>El cliente sigue el estado</td><td>SSE</td><td>Actualización solo del servidor</td></tr>
+<tr><td>Emitir la factura</td><td>Cola</td><td>Tarea que puede esperar</td></tr>
+<tr><td>Pedido creado</td><td>Evento en Kafka</td><td>Varios interesados</td></tr>
+<tr><td>Avisar al marketplace socio</td><td>Webhook</td><td>Sistema externo</td></tr>
+</tbody></table></div>
+</details>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="arquitetura-es" aria-labelledby="h-arquitetura-es">
+<h2 id="h-arquitetura-es">Paso 8: la arquitectura de referencia</h2>
+<figure><img src="rc_images/PadroesApi-arquitetura-es.svg" alt="Web y móvil hablan con un BFF (GraphQL y SSE); los socios, con un API Gateway (REST). Ambos llaman a los servicios de dominio, que usan gRPC entre sí, publican y consumen eventos y colas, y acceden a los sistemas heredados mediante una capa anticorrupción."><figcaption>Cada capa usa el patrón adecuado a su interacción.</figcaption></figure>
+<p>Un BFF es un back end hecho para un tipo de interfaz.<sup><a href="#ref-24-es">[24]</a></sup> La capa anticorrupción traduce entre los dos mundos e impide que el modelo heredado contamine los servicios nuevos.<sup><a href="#ref-25-es">[25]</a></sup> Los webhooks a socios se disparan a partir de los eventos.</p>
+<h3>El camino de un pedido</h3>
+<ol>
+<li>El socio envía un <code>POST</code> al API Gateway, que autentica y aplica el límite de peticiones.</li>
+<li>El servicio de pedidos consulta el inventario por gRPC.</li>
+<li>Guarda el pedido y el evento en la misma transacción y responde <code>201</code>.</li>
+<li>Un publicador lee la tabla de salida y envía el evento al broker.</li>
+<li>Facturación, notificación y análisis consumen el evento, cada uno a su ritmo.</li>
+</ol>
+<p>El paso 3 es el patrón <em>transactional outbox</em>. Sin él, un fallo entre grabar en la base de datos y publicar en el broker pierde el evento:</p>
+<pre class="code">BEGIN;
+INSERT INTO pedidos (id, cliente_id, estado)
+VALUES ('p-1001', 'c-42', 'creado');
+INSERT INTO outbox (id, tipo, clave, datos)
+VALUES ('evt-8d31', 'pedido.creado', 'p-1001', '{"pedidoId":"p-1001"}');
+COMMIT;</pre>
+<p>El publicador puede enviar el mismo evento más de una vez,<sup><a href="#ref-26-es">[26]</a></sup> otro motivo para que el consumidor sea idempotente.</p>
+<h3>Aislar el legado</h3>
+<p>El adaptador traduce el modelo antiguo al vocabulario del dominio. Solo él conoce los códigos del ERP:</p>
+<pre class="code">STATUS = {"01": "creado", "05": "facturado", "09": "enviado"}
+
+def a_dominio(registro: dict) -&gt; dict:
+    return {
+        "pedidoId": f"p-{registro['NUM_PED']}",
+        "estado": STATUS[registro["CD_SIT"]],  # un código desconocido genera un error visible
+    }</pre>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="governanca-es" aria-labelledby="h-governanca-es">
+<h2 id="h-governanca-es">Paso 9: gobierno, seguridad y errores</h2>
+<p>Toda API o evento necesita responsable, contrato publicado y monitorización antes de ir a producción.</p>
+<div class="table-wrap"><table><thead><tr><th>Tema</th><th>Regla mínima</th></tr></thead><tbody>
+<tr><td>Catálogo</td><td>Un portal con APIs, eventos, responsables y versiones</td></tr>
+<tr><td>Revisión</td><td>Contrato validado en CI, incluidas las roturas de compatibilidad</td></tr>
+<tr><td>Autenticación</td><td>OAuth 2.0 / OpenID Connect para usuarios y socios; mTLS entre servicios</td></tr>
+<tr><td>Protección</td><td>Límite de peticiones, validación de entrada y autorización por recurso</td></tr>
+<tr><td>Webhooks</td><td>Firma, protección contra repeticiones y reenvío con intervalo creciente</td></tr>
+<tr><td>Eventos</td><td>Registro de esquemas y cola de mensajes fallidos</td></tr>
+<tr><td>Observabilidad</td><td>OpenTelemetry con trazas de extremo a extremo, incluidas las colas</td></tr>
+<tr><td>Decisiones</td><td>Registro (ADR) de cada excepción a la guía de decisión</td></tr>
+</tbody></table></div>
+<h3>Errores estandarizados</h3>
+<p>Para APIs HTTP, la RFC 9457 (Problem Details) evita que cada equipo invente su formato:<sup><a href="#ref-27-es">[27]</a></sup></p>
+<pre class="code">{
+  "type": "https://api.example.com/errores/sin-existencias",
+  "title": "Existencias insuficientes",
+  "status": 409,
+  "detail": "El artículo LIBRO-01 tiene 1 unidad disponible.",
+  "instance": "/v1/pedidos"
+}</pre>
+<h3>Resiliencia y trazas</h3>
+<p>Toda llamada síncrona necesita un tiempo límite. Los reintentos deben ser pocos, con espera exponencial y variación aleatoria, y solo en operaciones idempotentes.<sup><a href="#ref-28-es">[28]</a></sup> Un <em>circuit breaker</em> deja de llamar a un servicio que está fallando.<sup><a href="#ref-29-es">[29]</a></sup> La cabecera <code>traceparent</code> (W3C Trace Context)<sup><a href="#ref-30-es">[30]</a></sup> debe viajar también en los mensajes, para enlazar el pedido con todo lo que disparó.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="modernizar-es" aria-labelledby="h-modernizar-es">
+<h2 id="h-modernizar-es">Paso 10: modernizar sin reescribirlo todo</h2>
+<figure><img src="rc_images/PadroesApi-roteiro-es.svg" alt="Diagnóstico, fundación, piloto y expansión, en secuencia, cada una con un criterio de salida."><figcaption>Pasa de fase solo cuando se cumpla el criterio de salida.</figcaption></figure>
+<p>Los plazos se fijan después del diagnóstico. Para el piloto, elige un dominio con un dolor real y un riesgo controlado.</p>
+<p>La migración sigue el patrón <em>strangler fig</em>, una sustitución gradual:<sup><a href="#ref-31-es">[31]</a></sup> el gateway recibe todo el tráfico y desvía una ruta cada vez al servicio nuevo. Por ejemplo, primero la consulta de pedidos, después la creación. Si algo sale mal, la ruta vuelve al legado. Antes de desviar la escritura, define qué sistema es dueño de cada dato y cómo se mantienen sincronizados.</p>
+<h3>Riesgos</h3>
+<p>El mayor riesgo es adoptar demasiadas tecnologías antes de poder operarlas.</p>
+<div class="table-wrap"><table><thead><tr><th>Riesgo</th><th>Cómo reducirlo</th></tr></thead><tbody>
+<tr><td>Proliferación de patrones</td><td>Seguir la guía de decisión y registrar excepciones</td></tr>
+<tr><td>Eventos difíciles de rastrear</td><td>Catálogo, registro de esquemas y trazas</td></tr>
+<tr><td>Monolito distribuido</td><td>Fronteras por dominio y menos llamadas síncronas en cadena</td></tr>
+<tr><td>Migración parada a medias</td><td>Entregar por dominio y apagar lo antiguo en cada etapa</td></tr>
+<tr><td>Falta de conocimiento</td><td>Piloto con formación y plantillas listas</td></tr>
+</tbody></table></div>
+<h3>Métricas</h3>
+<p>Las metas se definen después de la línea base:</p>
+<ul>
+<li>tiempo para integrar un consumidor nuevo;</li>
+<li>latencia p95 y tasa de error por API;</li>
+<li>incidentes causados por integraciones;</li>
+<li>porcentaje de APIs y eventos con contrato y responsable.</li>
+</ul>
+<h3>Para empezar</h3>
+<ul>
+<li>Definir el patrocinador y el grupo de arquitectura responsable.</li>
+<li>Levantar el inventario de sistemas e integraciones.</li>
+<li>Validar los principios con los equipos.</li>
+<li>Elegir el dominio piloto.</li>
+</ul>
+<p>Empieza pequeño: un dominio, un contrato publicado, un evento bien monitorizado. La ganancia viene menos de la tecnología y más de un criterio que todos los equipos aplican igual.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="erros-es" aria-labelledby="h-erros-es">
+<h2 id="h-erros-es">Errores comunes</h2>
+<ul class="myths">
+<li><h3>“Cambiemos todo el REST”</h3><p>Cada patrón resuelve una interacción. Para los socios, REST sigue siendo la puerta de entrada.</p></li>
+<li><h3>Publicar el evento después del COMMIT</h3><p>Si el proceso cae entre ambos, el evento desaparece. Usa la tabla de salida.</p></li>
+<li><h3>Contar con entrega única</h3><p>Los mensajes y las peticiones se repiten. Guarda los identificadores ya procesados.</p></li>
+<li><h3>Reintentar sin límite</h3><p>Sin límite ni espera creciente, los reintentos añaden carga a un servicio que ya está fallando.</p></li>
+<li><h3>Encadenar llamadas síncronas</h3><p>Muchos servicios que solo funcionan juntos forman un monolito distribuido.</p></li>
+<li><h3>Adoptarlo todo a la vez</h3><p>Cada tecnología necesita responsable y soporte. Empieza por una.</p></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="revisao-es" aria-labelledby="h-revisao-es">
+<h2 id="h-revisao-es">Repaso rápido</h2>
+<div class="recap"><h3>Para recordar</h3><ul>
+<li>La interacción elige el patrón.</li>
+<li>El contrato antes del código.</li>
+<li>Lo que puede esperar va a una cola o a un evento.</li>
+<li>Repetir debe ser seguro.</li>
+<li>Migra una ruta cada vez.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>El cliente necesita ver cambiar el estado sin enviar nada. ¿Qué usas?</summary><p>SSE: un flujo solo del servidor, con reconexión automática.</p></details>
+<details><summary>¿Por qué importa la clave de idempotencia en un POST?</summary><p>Porque el cliente puede reenviar sin saber si el primer intento funcionó; la clave evita un segundo pedido.</p></details>
+<details><summary>¿Qué problema resuelve el transactional outbox?</summary><p>La pérdida del evento cuando hay un fallo entre grabar en la base de datos y publicar en el broker.</p></details>
+<details><summary>Tres servicios en serie, cada uno con 99% de disponibilidad y fallos independientes: ¿cuánto da el conjunto?</summary><p>0,99 × 0,99 × 0,99, alrededor de 97,0%.</p></details>
+</div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="referencias-es" aria-labelledby="h-referencias-es">
+<h2 id="h-referencias-es">Referencias</h2>
+<ol class="refs">
+<li id="ref-1-es">AWS, <strong>Availability (Reliability Pillar)</strong>, consultado el 29/12/2026, <a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html" rel="noopener">docs.aws.amazon.com</a>. Disponibilidad de dependencias en serie como producto. La página avisa de que se conserva solo como referencia histórica.</li>
+<li id="ref-2-es">OpenAPI Initiative, <strong>OpenAPI Specification v3.2.1</strong>, consultado el 29/12/2026, <a href="https://spec.openapis.org/oas/latest.html" rel="noopener">spec.openapis.org</a>. Descripción de APIs HTTP, webhooks incluidos.</li>
+<li id="ref-3-es">IETF, <strong>The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header-09)</strong>, consultado el 29/12/2026, <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">datatracker.ietf.org</a>. Borrador activo; aún no es una RFC.</li>
+<li id="ref-4-es">GraphQL Foundation, <strong>Performance</strong>, consultado el 29/12/2026, <a href="https://graphql.org/learn/performance/" rel="noopener">graphql.org</a>. El problema N+1 y la agrupación.</li>
+<li id="ref-5-es">GraphQL Foundation, <strong>Security</strong>, consultado el 29/12/2026, <a href="https://graphql.org/learn/security/" rel="noopener">graphql.org</a>. Límites de profundidad y complejidad.</li>
+<li id="ref-6-es">gRPC, <strong>Deadlines</strong>, consultado el 29/12/2026, <a href="https://grpc.io/docs/guides/deadlines/" rel="noopener">grpc.io</a>. Plazos en las llamadas.</li>
+<li id="ref-7-es">Protocol Buffers, <strong>Language Guide (proto 3)</strong>, consultado el 29/12/2026, <a href="https://protobuf.dev/programming-guides/proto3/" rel="noopener">protobuf.dev</a>. Numeración de campos y reserved.</li>
+<li id="ref-8-es">gRPC, <strong>Basics tutorial (gRPC-Web)</strong>, consultado el 29/12/2026, <a href="https://grpc.io/docs/platforms/web/basics/" rel="noopener">grpc.io</a>. gRPC desde el navegador.</li>
+<li id="ref-9-es">JSON-RPC Working Group, <strong>JSON-RPC 2.0 Specification</strong>, consultado el 29/12/2026, <a href="https://www.jsonrpc.org/specification" rel="noopener">www.jsonrpc.org</a>. Formato de petición y respuesta.</li>
+<li id="ref-10-es">Model Context Protocol, <strong>Overview (2025-06-18)</strong>, consultado el 29/12/2026, <a href="https://modelcontextprotocol.io/specification/2025-06-18/basic" rel="noopener">modelcontextprotocol.io</a>. El uso de JSON-RPC 2.0 en MCP.</li>
+<li id="ref-11-es">tRPC, <strong>Documentation</strong>, consultado el 29/12/2026, <a href="https://trpc.io/docs" rel="noopener">trpc.io</a>. APIs tipadas sin generación de código.</li>
+<li id="ref-12-es">W3C, <strong>SOAP Version 1.2 Part 1: Messaging Framework</strong>, consultado el 29/12/2026, <a href="https://www.w3.org/TR/soap12-part1/" rel="noopener">www.w3.org</a>. Estructura de los mensajes SOAP.</li>
+<li id="ref-13-es">W3C, <strong>Web Services Description Language (WSDL) Version 2.0</strong>, consultado el 29/12/2026, <a href="https://www.w3.org/TR/wsdl20/" rel="noopener">www.w3.org</a>. Descripción de servicios web.</li>
+<li id="ref-14-es">MDN Web Docs, <strong>Using server-sent events</strong>, consultado el 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events" rel="noopener">developer.mozilla.org</a>. Formato del flujo y límite de conexiones.</li>
+<li id="ref-15-es">WHATWG, <strong>HTML Standard, Server-sent events</strong>, consultado el 29/12/2026, <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" rel="noopener">html.spec.whatwg.org</a>. Reconexión y Last-Event-ID.</li>
+<li id="ref-16-es">IETF, <strong>RFC 6455: The WebSocket Protocol</strong>, consultado el 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc6455.html" rel="noopener">www.rfc-editor.org</a>. Apertura por HTTP y canal bidireccional.</li>
+<li id="ref-17-es">MDN Web Docs, <strong>Introduction to WebRTC protocols</strong>, consultado el 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols" rel="noopener">developer.mozilla.org</a>. STUN, TURN y SDP.</li>
+<li id="ref-18-es">Stripe, <strong>Receive events on your webhook endpoint</strong>, consultado el 29/12/2026, <a href="https://docs.stripe.com/webhooks" rel="noopener">docs.stripe.com</a>. Ejemplo real de firma, tolerancia y duplicados.</li>
+<li id="ref-19-es">RabbitMQ, <strong>Dead Letter Exchanges</strong>, consultado el 29/12/2026, <a href="https://www.rabbitmq.com/docs/dlx" rel="noopener">www.rabbitmq.com</a>. Mensajes rechazados o con intentos agotados.</li>
+<li id="ref-20-es">CNCF, <strong>CloudEvents specification</strong>, consultado el 29/12/2026, <a href="https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md" rel="noopener">github.com</a>. Atributos obligatorios del sobre.</li>
+<li id="ref-21-es">Apache Kafka, <strong>Design</strong>, consultado el 29/12/2026, <a href="https://kafka.apache.org/44/design/design/" rel="noopener">kafka.apache.org</a>. Particiones y garantías de entrega.</li>
+<li id="ref-22-es">AsyncAPI Initiative, <strong>AsyncAPI 3.0.0</strong>, consultado el 29/12/2026, <a href="https://www.asyncapi.com/docs/reference/specification/v3.0.0" rel="noopener">www.asyncapi.com</a>. Canales, mensajes y operaciones.</li>
+<li id="ref-23-es">OASIS, <strong>MQTT Version 5.0</strong>, consultado el 29/12/2026, <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" rel="noopener">docs.oasis-open.org</a>. Niveles de calidad de servicio.</li>
+<li id="ref-24-es">Microsoft Learn, <strong>Backends for Frontends pattern</strong>, consultado el 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends" rel="noopener">learn.microsoft.com</a>. Un back end por interfaz.</li>
+<li id="ref-25-es">Microsoft Learn, <strong>Anti-Corruption Layer pattern</strong>, consultado el 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer" rel="noopener">learn.microsoft.com</a>. Capa de traducción entre sistemas.</li>
+<li id="ref-26-es">microservices.io, <strong>Pattern: Transactional outbox</strong>, consultado el 29/12/2026, <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">microservices.io</a>. Guardar el evento en la misma transacción.</li>
+<li id="ref-27-es">IETF, <strong>RFC 9457: Problem Details for HTTP APIs</strong>, consultado el 29/12/2026, <a href="https://www.rfc-editor.org/rfc/rfc9457.html" rel="noopener">www.rfc-editor.org</a>. Formato estándar de error.</li>
+<li id="ref-28-es">AWS Builder Center, <strong>Timeouts, retries, and backoff with jitter</strong>, consultado el 29/12/2026, <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter" rel="noopener">builder.aws.com</a>. Tiempos límite y reintentos.</li>
+<li id="ref-29-es">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, consultado el 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Cortar las llamadas a un servicio que falla.</li>
+<li id="ref-30-es">W3C, <strong>Trace Context</strong>, consultado el 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. La cabecera traceparent.</li>
+<li id="ref-31-es">Martin Fowler, <strong>Strangler Fig Application</strong>, consultado el 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernización gradual.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+  </article>
+</div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Giovani Perotto Mesquita · Porto Alegre, RS</span>
+    <span><a href="projects.html" data-projects data-foot="0">Projetos</a> · <a href="resume.html" data-resume data-foot="1">Currículo</a> · <a href="contact.html" data-contact data-foot="2">Contato</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.lang [role="option"]'));
+    var titles = {"pt":"Além do REST: padrões de API · Giovani Perotto Mesquita","en":"Beyond REST: API patterns · Giovani Perotto Mesquita","it":"Oltre REST: pattern di API · Giovani Perotto Mesquita","es":"Más allá de REST: patrones de API · Giovani Perotto Mesquita"};
+    var foots = {"pt": ["Projetos", "Currículo", "Contato"], "en": ["Projects", "Resume", "Contact"], "it": ["Progetti", "Curriculum", "Contatti"], "es": ["Proyectos", "Currículum", "Contacto"]};
+    var langs = { pt: 'pt-BR', en: 'en', it: 'it', es: 'es' };
+    var bar = document.querySelector('.progress');
+    var article = document.querySelector('[role="tabpanel"]:not([hidden]) article');
+
+    function show(id, focus) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        if (on && focus) t.focus();
+      });
+      document.documentElement.lang = langs[id];
+      document.title = titles[id];
+      var suffix = id === 'pt' ? '' : '#' + id;
+      [['data-home', 'index.html'], ['data-about', 'about.html'], ['data-resume', 'resume.html'], ['data-projects', 'projects.html'], ['data-contact', 'contact.html']].forEach(function (p) {
+        document.querySelectorAll('[' + p[0] + ']').forEach(function (a) { a.href = p[1] + suffix; });
+      });
+      document.querySelectorAll('[data-foot]').forEach(function (a) { a.textContent = foots[id][+a.getAttribute('data-foot')]; });
+      article = document.querySelector('#' + id + ' article');
+      if (history.replaceState) history.replaceState(null, '', id === 'pt' ? location.pathname : '#' + id);
+      progress();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t.getAttribute('aria-controls')); });
+      t.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('aria-controls'), true); }
+      });
+    });
+
+    // barra de progresso de leitura
+    function progress() {
+      if (!article) return;
+      var r = article.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(Math.max(-r.top / total, 0), 1) : 1;
+      bar.style.width = (p * 100) + '%';
+    }
+    window.addEventListener('scroll', progress, { passive: true });
+    window.addEventListener('resize', progress);
+
+    // destaca a seção atual no índice
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          var panel = e.target.closest('[role="tabpanel"]');
+          panel.querySelectorAll('.toc a').forEach(function (a) {
+            if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-20% 0px -70% 0px' });
+      document.querySelectorAll('article section[id]').forEach(function (s) { io.observe(s); });
+    }
+
+    var h = (location.hash || '').replace('#', '');
+    var m = h.match(/^(?:.*-)?(en|it|es)$/);
+    if (m) {
+      show(m[1]);
+      if (h !== m[1]) { var el = document.getElementById(h); if (el) el.scrollIntoView(); if (history.replaceState) history.replaceState(null, '', '#' + h); }
+    } else progress();
+  })();
+</script>
+<script>
+  // seletor de idioma em combobox: abre a lista, sincroniza o botão e fecha
+  (function () {
+    var box = document.querySelector('.lang'); if (!box) return;
+    var btn = box.querySelector('.lang-current'), list = box.querySelector('.lang-list'), now = btn.querySelector('.lang-now');
+    var opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
+    var menu = {
+      pt: { index: 'Início', about: 'Sobre', resume: 'Currículo', projects: 'Projetos', contact: 'Contato' },
+      en: { index: 'Home', about: 'About', resume: 'Resume', projects: 'Projects', contact: 'Contact' },
+      it: { index: 'Home', about: 'Chi sono', resume: 'Curriculum', projects: 'Progetti', contact: 'Contatti' },
+      es: { index: 'Inicio', about: 'Sobre mí', resume: 'Currículum', projects: 'Proyectos', contact: 'Contacto' }
+    };
+    function translate(id) {
+      document.querySelectorAll('.nav ul a').forEach(function (l) {
+        var k = (l.getAttribute('href') || '').split('#')[0].replace('.html', '');
+        if (menu[id] && menu[id][k]) l.textContent = menu[id][k];
+      });
+      // links do menu para as páginas principais levam o idioma selecionado
+      var suf = id === 'pt' ? '' : '#' + id;
+      document.querySelectorAll('.nav a[href]').forEach(function (l) {
+        var m = l.getAttribute('href').match(/^(index|about|resume|projects|contact)\.html(#(pt|en|it|es))?$/);
+        if (m) l.setAttribute('href', m[1] + '.html' + suf);
+      });
+    }
+    function sync() {
+      var sel = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+      now.innerHTML = sel.querySelector('.flag').outerHTML + sel.getAttribute('data-code');
+      btn.setAttribute('aria-label', btn.getAttribute('data-label') + ': ' + sel.textContent.trim());
+      translate(sel.getAttribute('aria-controls'));
+      return sel;
+    }
+    function open() { list.hidden = false; btn.setAttribute('aria-expanded', 'true'); sync().focus(); }
+    function close(back) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+    btn.addEventListener('click', function () { if (list.hidden) open(); else close(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+      else if (e.key === 'Escape') close();
+    });
+    opts.forEach(function (o, i) {
+      o.addEventListener('click', function () { sync(); close(true); });
+      o.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (d) { e.preventDefault(); opts[(i + d + opts.length) % opts.length].focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if (e.key === 'Tab') close();
+      });
+    });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
+    new MutationObserver(sync).observe(list, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    sync();
+  })();
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b) return;
+  var code = document.getElementById(b.getAttribute('data-copy')), old = b.textContent;
+  function done() { b.textContent = b.getAttribute('data-done'); setTimeout(function () { b.textContent = old; }, 1500); }
+  function fallback() { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (x) {} }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(done, fallback); else fallback();
+});
+</script>
+</body>
+</html>
