@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>Montador de Regex</title>
+<style>
+:root{--bg:#FFF7EC;--surface:#FFFFFF;--ink:#2B1B3D;--text:#3E3350;--muted:#756986;--line:#F1E2CF;--accent:#0E8074;--accent-soft:#E2F6F2;--strong:#5B2A86;--gold:#FFB703;--gold-ink:#B35300;--gold-soft:#FFF1C9;--pink:#C2185B;--on-accent:#fff;--radius:14px;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+:root[data-theme=dark]{--bg:#1A1328;--surface:#241A36;--ink:#F7F0FF;--text:#E2D8F0;--muted:#A898C0;--line:#3A2D52;--accent:#5FD3C4;--accent-soft:#1D3A38;--strong:#C9A7F5;--gold:#FFC94D;--gold-ink:#FFC94D;--gold-soft:#3A2E12;--pink:#FF6F91;--on-accent:#102523}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Hanken Grotesk","Segoe UI","Helvetica Neue",Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:#5B2A86;color:#fff}
+header h1{font-size:20px;margin:0}
+header p{margin:0;font-size:13px;color:#FCE4F0}
+header .sp{flex:1}
+header .btn,header select{background:transparent;color:#fff;border-color:#ffffff66}
+header select option{color:#222;background:#fff}
+@media(min-width:701px){aside.card{position:sticky;top:10px;align-self:start;max-height:calc(100vh - 20px);overflow:auto}}
+h2{font-size:15px;color:var(--ink);margin:0 0 8px}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:12px 0 6px}
+main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:14px;padding:14px;max-width:1600px;margin:0 auto}
+@media(max-width:1100px){main{grid-template-columns:220px minmax(0,1fr)} #right{grid-column:1/-1}}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr);padding:8px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;min-width:0}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.btn,select,input[type=text],input[type=number],textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+.btn{cursor:pointer;font-weight:600;background:var(--surface)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{padding:2px 8px;font-size:13px}
+textarea{width:100%;resize:vertical;font-family:var(--mono);font-size:13px}
+input[type=text]{min-width:0;max-width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grow{flex:1 1 160px}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* paleta */
+.pal{display:flex;flex-direction:column;gap:5px}
+summary{cursor:pointer}
+summary h3{display:inline-block;margin:10px 0 6px}
+.pi{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:5px 8px;cursor:grab;font:inherit;user-select:none}
+.pi:hover{border-color:var(--accent)}
+.pi code{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+.grip{cursor:grab;touch-action:none;user-select:none;color:var(--muted);padding:2px 4px}
+@media(max-width:700px){.pal{flex-direction:row;flex-wrap:wrap}.pi{width:auto}}
+/* blocos */
+.seq{display:flex;flex-direction:column;gap:6px;min-height:40px;border-radius:10px}
+.seq.over{background:var(--accent-soft)}
+.hole{border:2px dashed var(--line);border-radius:10px;padding:10px;text-align:center;color:var(--muted);font-size:13px}
+.blk{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;background:var(--surface);padding:6px 8px}
+.blk.t-anc{border-left-color:var(--pink)} .blk.t-grp{border-left-color:var(--strong)} .blk.t-look,.blk.t-ref,.blk.t-raw{border-left-color:var(--gold-ink)}
+.blk.sel{box-shadow:0 0 0 2px var(--accent)}
+.blk.dragging{opacity:.35}
+.bh{display:flex;gap:6px;align-items:center}
+.bh b{flex:1;color:var(--ink);font-size:14px;min-width:0;overflow-wrap:anywhere}
+.bh .btn{padding:0 7px;font-size:13px;line-height:22px}
+.bc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;font-size:13px}
+.bc input[type=number]{width:70px}
+.bc select,.bc input{padding:3px 7px}
+.branch{margin-top:6px;border:1px dashed var(--line);border-radius:10px;padding:6px}
+.branch>.lbl{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.marker{height:4px;border-radius:2px;background:var(--gold);flex:none}
+.ghost{position:fixed;z-index:50;pointer-events:none;background:var(--strong);color:#fff;border-radius:9px;padding:6px 12px;font-weight:600;box-shadow:0 6px 20px #0004}
+body.drag{cursor:grabbing;user-select:none}
+.empty{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);margin-bottom:8px}
+/* resultado */
+.out{font:15px var(--mono);background:#1b1428;color:#f4eefc;border-radius:10px;padding:10px;overflow-wrap:anywhere;white-space:pre-wrap;min-height:40px}
+pre.code{font:13px var(--mono);background:#1b1428;color:#f4eefc;border-radius:10px;padding:10px;overflow:auto;max-height:420px;margin:8px 0;white-space:pre}
+.flags label{display:inline-flex;gap:4px;align-items:center;font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:2px solid var(--line);margin-bottom:10px}
+.tabs button{font:inherit;font-weight:600;background:none;border:0;color:var(--muted);padding:7px 11px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+#hl{font:13px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:8px;max-height:220px;overflow:auto;min-height:36px}
+mark{background:var(--gold-soft);color:var(--ink);border-bottom:2px solid var(--gold-ink);border-radius:3px}
+mark.alt{background:var(--accent-soft);border-bottom-color:var(--accent)}
+mark.zero{display:inline-block;width:3px;height:1em;vertical-align:middle;background:var(--pink);border:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-family:var(--mono)}
+th{font-family:inherit;color:var(--ink)}
+.tw{overflow:auto;max-height:260px}
+.ok{color:var(--accent);font-weight:700} .bad{color:var(--pink);font-weight:700}
+.msg{border-radius:9px;padding:7px 10px;font-size:13px;margin:6px 0}
+.msg.bad{background:var(--gold-soft);color:var(--ink)}
+.lib{list-style:none;margin:0;padding:0}
+.lib li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0}
+.lib li span{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.lib li small{display:block;font-family:var(--mono);color:var(--muted)}
+ol.expl li{margin:2px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:60}
+#toast.show{opacity:1}
+dialog{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--text);max-width:min(560px,94vw);width:100%}
+dialog::backdrop{background:#0007}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 data-i="title"></h1><p data-i="sub"></p></div>
+  <span class="sp"></span>
+  <label class="sr" for="lang" data-i="language"></label>
+  <select id="lang" class="btn"><option value="pt">BR PT</option><option value="en">GB EN</option><option value="it">IT IT</option><option value="es">ES ES</option></select>
+  <button id="bTheme" type="button" class="btn"></button>
+  <button id="bHelp" type="button" class="btn" data-i="help"></button>
+</header>
+<main>
+  <aside class="card"><h2 data-i="blocks"></h2><p class="note" data-i="palHint"></p><div id="palette"></div></aside>
+
+  <div class="col">
+    <section class="card">
+      <h2 data-i="fromEx"></h2>
+      <div class="row"><label class="sr" for="exText" data-i="fromEx"></label><input id="exText" type="text" class="grow" data-ph="exPh" autocomplete="off" spellcheck="false"><button id="bFromEx" type="button" class="btn pri" data-i="make"></button></div>
+      <div class="row note"><label><input type="checkbox" id="exWhole" checked> <span data-i="whole"></span></label><label><input type="checkbox" id="exVar"> <span data-i="varLen"></span></label></div>
+    </section>
+    <section class="card" id="builder">
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0" data-i="canvas"></h2><span style="flex:1"></span>
+        <button id="bUndo" type="button" class="btn sm" data-i="undo"></button>
+        <button id="bRedo" type="button" class="btn sm" data-i="redo"></button>
+        <button id="bNew" type="button" class="btn sm" data-i="neu"></button>
+      </div>
+      <div id="empty" class="empty"><p data-i="emptyMsg"></p><button id="bDemo" type="button" class="btn pri" data-i="demo"></button></div>
+      <div id="canvas"></div>
+    </section>
+  </div>
+
+  <div class="col" id="right">
+    <section class="card">
+      <h2 data-i="result"></h2>
+      <div id="out" class="out" aria-live="polite"></div>
+      <div id="errs" role="status"></div>
+      <div class="row flags" style="margin-top:8px">
+        <label><input type="checkbox" data-flag="g"> <span data-i="fg"></span></label>
+        <label><input type="checkbox" data-flag="i"> <span data-i="fi"></span></label>
+        <label><input type="checkbox" data-flag="m"> <span data-i="fm"></span></label>
+        <label><input type="checkbox" data-flag="s"> <span data-i="fs"></span></label>
+        <span style="flex:1"></span>
+        <button id="bCopy" type="button" class="btn sm" data-i="copy"></button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tb-test" data-tab="test" data-i="tTest"></button>
+        <button type="button" role="tab" id="tb-expl" data-tab="expl" data-i="tExpl"></button>
+        <button type="button" role="tab" id="tb-code" data-tab="code" data-i="tCode"></button>
+        <button type="button" role="tab" id="tb-lib" data-tab="lib" data-i="tLib"></button>
+      </div>
+      <div id="p-test" role="tabpanel" aria-labelledby="tb-test">
+        <label for="text" data-i="text"></label>
+        <textarea id="text" rows="5" spellcheck="false" data-ph="textPh"></textarea>
+        <div id="count" class="note" role="status"></div>
+        <div id="hl"></div>
+        <div class="tw" id="groups"></div>
+        <h3 data-i="replace"></h3>
+        <label class="sr" for="repl" data-i="replace"></label>
+        <input id="repl" type="text" style="width:100%" data-ph="replPh" autocomplete="off" spellcheck="false">
+        <div id="replOut" class="note" style="white-space:pre-wrap;font-family:var(--mono)"></div>
+        <h3 data-i="tests"></h3>
+        <p class="note" data-i="testsHint"></p>
+        <div id="tests"></div>
+        <button id="bAddTest" type="button" class="btn sm" data-i="addTest"></button>
+      </div>
+      <div id="p-expl" role="tabpanel" aria-labelledby="tb-expl" hidden><div id="expl"></div></div>
+      <div id="p-code" role="tabpanel" aria-labelledby="tb-code" hidden>
+        <div class="row"><label for="codeLang" data-i="lang"></label><select id="codeLang"></select><button id="bCopyCode" type="button" class="btn sm" data-i="copy"></button><button id="bSaveCode" type="button" class="btn sm" data-i="download"></button></div>
+        <div id="codeWarn"></div>
+        <pre class="code" id="code" tabindex="0"></pre>
+      </div>
+      <div id="p-lib" role="tabpanel" aria-labelledby="tb-lib" hidden>
+        <div class="row"><label class="sr" for="name" data-i="name"></label><input id="name" type="text" class="grow" data-ph="name" maxlength="80"><button id="bSave" type="button" class="btn pri" data-i="save"></button></div>
+        <label class="sr" for="desc" data-i="desc"></label>
+        <textarea id="desc" rows="2" data-ph="desc" maxlength="1000" style="margin-top:6px;font-family:inherit"></textarea>
+        <ul class="lib" id="libList"></ul>
+        <h3 data-i="io"></h3>
+        <label for="imp" data-i="impLbl"></label>
+        <textarea id="imp" rows="3" spellcheck="false" placeholder="/(\d{4})-(\d{2})/g"></textarea>
+        <div class="row" style="margin-top:6px">
+          <button id="bImpText" type="button" class="btn pri" data-i="impText"></button>
+          <button id="bImpFile" type="button" class="btn" data-i="impFile"></button>
+          <button id="bExpOne" type="button" class="btn" data-i="expOne"></button>
+          <button id="bExpAll" type="button" class="btn" data-i="expAll"></button>
+          <input id="file" type="file" accept=".json,.txt,.regex,application/json,text/plain" hidden>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="helpDlg" aria-labelledby="helpT">
+  <h2 id="helpT" data-i="help"></h2>
+  <ol id="helpList"></ol>
+  <p class="note" data-i="limits"></p>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="btn pri" id="bHelpClose" data-i="close"></button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ================= Textos [pt, en, it, es] ================= */
+const I18N = {
+title:['Montador de Regex','Regex Builder','Costruttore di Regex','Constructor de Regex'],
+sub:['Monte, teste e gere código de expressões regulares arrastando blocos','Build, test and generate regular expression code by dragging blocks','Crea, prova e genera codice di espressioni regolari trascinando blocchi','Crea, prueba y genera código de expresiones regulares arrastrando bloques'],
+language:['Idioma','Language','Lingua','Idioma'], help:['Como usar','How to use','Come si usa','Cómo usar'], close:['Fechar','Close','Chiudi','Cerrar'],
+dark:['Tema escuro','Dark theme','Tema scuro','Tema oscuro'], light:['Tema claro','Light theme','Tema chiaro','Tema claro'],
+blocks:['Blocos','Blocks','Blocchi','Bloques'],
+palHint:['Arraste para a montagem (no toque, puxe pelo ⠿) ou clique para acrescentar.','Drag into the builder (on touch, pull the ⠿) or click to add.','Trascina nella composizione (al tocco, tira ⠿) o fai clic per aggiungere.','Arrastra al montaje (al tacto, tira de ⠿) o haz clic para añadir.'],
+fromEx:['Começar de um exemplo de texto','Start from a sample text','Parti da un testo di esempio','Empezar desde un texto de ejemplo'],
+exPh:['Cole um exemplo, como PED-2024/0153','Paste a sample, like ORD-2024/0153','Incolla un esempio, come ORD-2024/0153','Pega un ejemplo, como PED-2024/0153'],
+make:['Criar blocos','Make blocks','Crea blocchi','Crear bloques'],
+whole:['o texto inteiro deve casar','the whole text must match','tutto il testo deve corrispondere','todo el texto debe coincidir'],
+varLen:['quantidades podem variar','lengths may vary','le quantità possono variare','las cantidades pueden variar'],
+canvas:['Sua expressão','Your expression','La tua espressione','Tu expresión'], undo:['Desfazer','Undo','Annulla','Deshacer'], redo:['Refazer','Redo','Ripeti','Rehacer'], neu:['Nova','New','Nuova','Nueva'],
+emptyMsg:['Arraste um bloco para cá, cole um exemplo acima ou carregue um exemplo pronto.','Drag a block here, paste a sample above or load a ready example.','Trascina qui un blocco, incolla un esempio sopra o carica un esempio pronto.','Arrastra un bloque aquí, pega un ejemplo arriba o carga un ejemplo listo.'],
+demo:['Carregar exemplo completo','Load a full example','Carica un esempio completo','Cargar un ejemplo completo'],
+drop:['solte blocos aqui','drop blocks here','rilascia i blocchi qui','suelta bloques aquí'],
+result:['Expressão gerada','Generated expression','Espressione generata','Expresión generada'],
+fg:['todas as ocorrências (g)','all matches (g)','tutte le occorrenze (g)','todas las coincidencias (g)'], fi:['ignorar maiúsculas (i)','ignore case (i)','ignora maiuscole (i)','ignorar mayúsculas (i)'], fm:['por linha (m)','per line (m)','per riga (m)','por línea (m)'], fs:['ponto pega quebra de linha (s)','dot matches newline (s)','il punto include l’a capo (s)','el punto incluye salto de línea (s)'],
+copy:['Copiar','Copy','Copia','Copiar'], copied:['Copiado.','Copied.','Copiato.','Copiado.'], download:['Baixar','Download','Scarica','Descargar'],
+tTest:['Simular','Simulate','Simula','Simular'], tExpl:['Explicação','Explanation','Spiegazione','Explicación'], tCode:['Código','Code','Codice','Código'], tLib:['Salvar e importar','Save and import','Salva e importa','Guardar e importar'],
+text:['Texto para testar','Text to test','Testo di prova','Texto de prueba'], textPh:['Escreva ou cole aqui o texto','Type or paste the text here','Scrivi o incolla qui il testo','Escribe o pega aquí el texto'],
+nMatch:['{n} ocorrência(s)','{n} match(es)','{n} occorrenza/e','{n} coincidencia(s)'], capped:['(mostrando as primeiras 500)','(showing the first 500)','(prime 500 mostrate)','(se muestran las primeras 500)'],
+timeout:['A expressão demorou demais e foi interrompida. Repetições dentro de repetições costumam causar isso.','The expression took too long and was stopped. Repetitions inside repetitions often cause this.','L’espressione ha impiegato troppo ed è stata interrotta. Spesso la causa sono ripetizioni dentro ripetizioni.','La expresión tardó demasiado y se detuvo. Suele deberse a repeticiones dentro de repeticiones.'],
+match:['Ocorrência','Match','Occorrenza','Coincidencia'], pos:['Posição','Position','Posizione','Posición'],
+replace:['Substituir por','Replace with','Sostituisci con','Reemplazar por'], replPh:['$1 ou $<nome> usam grupos','$1 or $<name> use groups','$1 o $<nome> usano i gruppi','$1 o $<nombre> usan grupos'],
+tests:['Casos de teste','Test cases','Casi di prova','Casos de prueba'],
+testsHint:['Guarde textos que devem ou não devem casar. Ao mudar a expressão, confira se tudo continua certo.','Keep texts that should or should not match. When you change the expression, check that everything still passes.','Conserva testi che devono o non devono corrispondere. Cambiando l’espressione, controlla che tutto resti corretto.','Guarda textos que deben o no deben coincidir. Al cambiar la expresión, comprueba que todo siga bien.'],
+addTest:['+ Caso de teste','+ Test case','+ Caso di prova','+ Caso de prueba'], should:['deve casar','should match','deve corrispondere','debe coincidir'], shouldNot:['não deve casar','should not match','non deve corrispondere','no debe coincidir'],
+pass:['✔ passou','✔ pass','✔ superato','✔ pasa'], fail:['✘ falhou','✘ fail','✘ fallito','✘ falla'], testText:['Texto do caso','Case text','Testo del caso','Texto del caso'],
+lang:['Linguagem','Language','Linguaggio','Lenguaje'], name:['Nome','Name','Nome','Nombre'], desc:['Para que serve (anotações)','What it is for (notes)','A cosa serve (note)','Para qué sirve (notas)'],
+save:['Salvar','Save','Salva','Guardar'], saved:['Salvo na biblioteca deste navegador.','Saved in this browser’s library.','Salvato nella libreria di questo browser.','Guardado en la biblioteca de este navegador.'],
+noSave:['O navegador não deixou gravar. Exporte para não perder.','The browser would not store it. Export to avoid losing it.','Il browser non ha permesso di salvare. Esporta per non perderlo.','El navegador no permitió guardar. Exporta para no perderlo.'],
+libEmpty:['Nenhuma expressão salva.','No saved expression.','Nessuna espressione salvata.','Ninguna expresión guardada.'],
+open:['Abrir','Open','Apri','Abrir'], dup:['Duplicar','Duplicate','Duplica','Duplicar'], del:['Excluir','Delete','Elimina','Eliminar'], delQ:['Excluir “{n}” da biblioteca?','Delete “{n}” from the library?','Eliminare “{n}” dalla libreria?','¿Eliminar “{n}” de la biblioteca?'], untitled:['Sem nome','Untitled','Senza nome','Sin nombre'],
+io:['Importar e exportar','Import and export','Importa ed esporta','Importar y exportar'], impLbl:['Cole uma expressão existente para virar blocos','Paste an existing expression to turn it into blocks','Incolla un’espressione esistente per trasformarla in blocchi','Pega una expresión existente para convertirla en bloques'],
+impText:['Importar texto','Import text','Importa testo','Importar texto'], impFile:['Importar arquivo','Import file','Importa file','Importar archivo'], expOne:['Exportar esta','Export this one','Esporta questa','Exportar esta'], expAll:['Exportar biblioteca','Export library','Esporta libreria','Exportar biblioteca'],
+imported:['Importado: {n} expressão(ões).','Imported: {n} expression(s).','Importate: {n} espressione/i.','Importadas: {n} expresión(es).'], badFile:['Não reconheci o arquivo ou o texto.','I did not recognise the file or the text.','Non riconosco il file o il testo.','No reconocí el archivo o el texto.'],
+up:['Mover para cima','Move up','Sposta su','Subir'], down:['Mover para baixo','Move down','Sposta giù','Bajar'], wrap:['Agrupar','Wrap in group','Raggruppa','Agrupar'], move:['Arrastar','Drag','Trascina','Arrastrar'],
+cChars:['Caracteres','Characters','Caratteri','Caracteres'], cText:['Texto e posição','Text and position','Testo e posizione','Texto y posición'], cGroups:['Grupos e condições','Groups and conditions','Gruppi e condizioni','Grupos y condiciones'], cReady:['Prontos (só o formato)','Ready-made (format only)','Pronti (solo formato)','Listos (solo formato)'],
+digit:['Dígito','Digit','Cifra','Dígito'], letter:['Letra (sem acento)','Letter (no accents)','Lettera (senza accenti)','Letra (sin acentos)'], uletter:['Letra (com acento)','Letter (with accents)','Lettera (con accenti)','Letra (con acentos)'], lower:['Minúscula','Lowercase','Minuscola','Minúscula'], upper:['Maiúscula','Uppercase','Maiuscola','Mayúscula'], alnum:['Letra ou dígito','Letter or digit','Lettera o cifra','Letra o dígito'], word:['Letra, dígito ou _','Letter, digit or _','Lettera, cifra o _','Letra, dígito o _'], space:['Espaço em branco','Whitespace','Spazio bianco','Espacio en blanco'], any:['Qualquer caractere','Any character','Qualsiasi carattere','Cualquier carácter'], nl:['Quebra de linha','Line break','A capo','Salto de línea'], tab:['Tabulação','Tab','Tabulazione','Tabulación'],
+set:['Um destes caracteres','One of these characters','Uno di questi caratteri','Uno de estos caracteres'], nset:['Qualquer menos estes','Anything but these','Tutto tranne questi','Cualquiera menos estos'],
+lit:['Texto exato','Exact text','Testo esatto','Texto exacto'], start:['Início','Start','Inizio','Inicio'], end:['Fim','End','Fine','Fin'], wordB:['Borda de palavra','Word boundary','Confine di parola','Borde de palabra'], notB:['Dentro de palavra','Inside a word','Dentro una parola','Dentro de palabra'],
+grp:['Grupo','Group','Gruppo','Grupo'], capg:['Capturar (guardar)','Capture (keep)','Cattura (conserva)','Capturar (guardar)'], alt:['Um OU outro','One OR the other','Uno O l’altro','Uno U otro'], ahead:['Se vier depois','If followed by','Se seguito da','Si le sigue'], nahead:['Se NÃO vier depois','If NOT followed by','Se NON seguito da','Si NO le sigue'], behind:['Se vier antes','If preceded by','Se preceduto da','Si le precede'], nbehind:['Se NÃO vier antes','If NOT preceded by','Se NON preceduto da','Si NO le precede'],
+ref:['Repetir um grupo','Repeat a group’s text','Ripeti il testo di un gruppo','Repetir el texto de un grupo'], raw:['Regex manual','Manual regex','Regex manuale','Regex manual'],
+not:['NÃO é: ','NOT: ','NON è: ','NO es: '], kind:['Tipo','Kind','Tipo','Tipo'], value:['Valor','Value','Valore','Valor'], negate:['inverter','negate','inverti','invertir'], setHint:['ex.: a-z0-9._-','e.g. a-z0-9._-','es. a-z0-9._-','ej.: a-z0-9._-'],
+times:['Repetição','Repeat','Ripetizione','Repetición'], q1:['exatamente 1 vez','exactly once','esattamente 1 volta','exactamente 1 vez'], qopt:['opcional','optional','facoltativo','opcional'], qplus:['1 ou mais','1 or more','1 o più','1 o más'], qstar:['0 ou mais','0 or more','0 o più','0 o más'], qn:['exatamente N','exactly N','esattamente N','exactamente N'], qrange:['de N até M','from N to M','da N a M','de N a M'], qmin:['N ou mais','N or more','N o più','N o más'], lazy:['o mínimo possível','as few as possible','il meno possibile','lo menos posible'],
+xn:['{n} vezes','{n} times','{n} volte','{n} veces'], xrange:['de {n} a {m} vezes','{n} to {m} times','da {n} a {m} volte','de {n} a {m} veces'], xmin:['{n} ou mais vezes','{n} or more times','{n} o più volte','{n} o más veces'],
+capNone:['só agrupa','group only','raggruppa soltanto','solo agrupa'], capNum:['captura numerada','numbered capture','cattura numerata','captura numerada'], capName:['captura com nome','named capture','cattura con nome','captura con nombre'], gName:['nome','name','nome','nombre'], note:['anotação','note','annotazione','anotación'],
+option:['Opção {n}','Option {n}','Opzione {n}','Opción {n}'], addOpt:['+ opção','+ option','+ opzione','+ opción'], rmOpt:['remover opção','remove option','rimuovi opzione','quitar opción'],
+eName:['Nome de grupo inválido ou repetido: use só letras sem acento e números, começando por letra.','Invalid or repeated group name: use unaccented letters and digits only, starting with a letter.','Nome di gruppo non valido o ripetuto: solo lettere senza accenti e cifre, iniziando con una lettera.','Nombre de grupo no válido o repetido: solo letras sin acento y números, empezando por letra.'],
+eRef:['“Repetir um grupo” aponta para um grupo que não existe antes dele.','“Repeat a group” points to a group that does not exist before it.','“Ripeti un gruppo” punta a un gruppo che non esiste prima.','“Repetir un grupo” apunta a un grupo que no existe antes.'],
+eSet:['Conjunto de caracteres vazio ou com intervalo invertido.','Empty character set or reversed range.','Insieme di caratteri vuoto o intervallo invertito.','Conjunto de caracteres vacío o rango invertido.'],
+eRange:['Na repetição, o máximo não pode ser menor que o mínimo.','In the repetition, the maximum cannot be below the minimum.','Nella ripetizione, il massimo non può essere inferiore al minimo.','En la repetición, el máximo no puede ser menor que el mínimo.'],
+eRegex:['O navegador não aceitou a expressão: {e}','The browser rejected the expression: {e}','Il browser ha rifiutato l’espressione: {e}','El navegador rechazó la expresión: {e}'],
+eParse:['Não entendi a expressão na posição {p} ({e}). Atômicos, possessivos, condicionais e classes POSIX não são suportados.','I could not read the expression at position {p} ({e}). Atomic groups, possessive quantifiers, conditionals and POSIX classes are not supported.','Non ho capito l’espressione alla posizione {p} ({e}). Gruppi atomici, quantificatori possessivi, condizionali e classi POSIX non sono supportati.','No entendí la expresión en la posición {p} ({e}). No se admiten grupos atómicos, cuantificadores posesivos, condicionales ni clases POSIX.'],
+wNo:['{l} não tem olhar à frente/atrás nem repetição de grupo (motor de tempo linear). Reescreva sem esses blocos.','{l} has no lookaround or backreferences (linear-time engine). Rewrite without those blocks.','{l} non ha lookaround né retroriferimenti (motore a tempo lineare). Riscrivi senza quei blocchi.','{l} no tiene lookaround ni retrorreferencias (motor de tiempo lineal). Reescribe sin esos bloques.'],
+wPyB:['O Python exige que o “se vier antes” tenha tamanho fixo.','Python requires “if preceded by” to have a fixed length.','Python richiede che “se preceduto da” abbia lunghezza fissa.','Python exige que “si le precede” tenga longitud fija.'],
+wUni:['Nesta linguagem, dígito (\\d), espaço e borda de palavra podem incluir outros alfabetos, ao contrário da simulação.','In this language, digit (\\d), whitespace and word boundary may include other scripts, unlike the simulation.','In questo linguaggio cifra (\\d), spazio e confine di parola possono includere altri alfabeti, a differenza della simulazione.','En este lenguaje, dígito (\\d), espacio y borde de palabra pueden incluir otros alfabetos, a diferencia de la simulación.'],
+simNote:['A simulação usa o motor JavaScript do navegador.','The simulation uses the browser’s JavaScript engine.','La simulazione usa il motore JavaScript del browser.','La simulación usa el motor JavaScript del navegador.'],
+limits:['A simulação usa JavaScript; outras linguagens têm pequenas diferenças (por exemplo, o que o ponto ignora). Os blocos prontos conferem o formato, não dígitos verificadores. Tudo fica só neste navegador.','The simulation uses JavaScript; other languages differ slightly (for example, what the dot skips). Ready-made blocks check the format, not check digits. Everything stays in this browser.','La simulazione usa JavaScript; altri linguaggi hanno piccole differenze (per esempio, cosa esclude il punto). I blocchi pronti controllano il formato, non le cifre di controllo. Tutto resta in questo browser.','La simulación usa JavaScript; otros lenguajes tienen pequeñas diferencias (por ejemplo, qué omite el punto). Los bloques listos comprueban el formato, no dígitos verificadores. Todo queda en este navegador.'],
+h1:['Comece colando um texto de exemplo, ou arraste blocos da esquerda.','Start by pasting a sample text, or drag blocks from the left.','Inizia incollando un testo di esempio, o trascina i blocchi da sinistra.','Empieza pegando un texto de ejemplo, o arrastra bloques de la izquierda.'],
+h2:['Ajuste em cada bloco quantas vezes ele se repete. Grupos aceitam blocos dentro.','Set on each block how many times it repeats. Groups take blocks inside.','Imposta in ogni blocco quante volte si ripete. I gruppi accettano blocchi all’interno.','Ajusta en cada bloque cuántas veces se repite. Los grupos admiten bloques dentro.'],
+h3:['Em “Simular”, escreva textos e veja o que casa; guarde casos de teste.','In “Simulate”, write texts and see what matches; keep test cases.','In “Simula”, scrivi testi e guarda cosa corrisponde; conserva casi di prova.','En “Simular”, escribe textos y mira qué coincide; guarda casos de prueba.'],
+h4:['Em “Código”, escolha a linguagem. Em “Salvar e importar”, guarde, exporte ou traga uma expressão pronta.','In “Code”, pick the language. In “Save and import”, store, export or bring in an existing expression.','In “Codice”, scegli il linguaggio. In “Salva e importa”, conserva, esporta o importa un’espressione.','En “Código”, elige el lenguaje. En “Guardar e importar”, guarda, exporta o trae una expresión.'],
+r_cpf:['CPF','CPF (Brazil)','CPF (Brasile)','CPF (Brasil)'], r_cnpj:['CNPJ','CNPJ (Brazil)','CNPJ (Brasile)','CNPJ (Brasil)'], r_cep:['CEP','Brazilian postcode','CAP brasiliano','Código postal (Brasil)'], r_tel:['Telefone (BR)','Phone (Brazil)','Telefono (Brasile)','Teléfono (Brasil)'], r_dmy:['Data dd/mm/aaaa','Date dd/mm/yyyy','Data gg/mm/aaaa','Fecha dd/mm/aaaa'], r_iso:['Data aaaa-mm-dd','Date yyyy-mm-dd','Data aaaa-mm-gg','Fecha aaaa-mm-dd'], r_time:['Hora 24h','24h time','Ora 24h','Hora 24h'], r_email:['E-mail','E-mail','E-mail','Correo'], r_url:['Endereço web','Web address','Indirizzo web','Dirección web'], r_ip:['IPv4','IPv4','IPv4','IPv4'], r_uuid:['UUID','UUID','UUID','UUID'], r_cor:['Cor hexadecimal','Hex colour','Colore esadecimale','Color hexadecimal'], r_placa:['Placa Mercosul','Mercosur plate','Targa Mercosur','Matrícula Mercosur'], r_int:['Número inteiro','Integer','Numero intero','Número entero'], r_brl:['Valor em R$','Amount in R$','Importo in R$','Importe en R$'], r_senha:['Senha forte','Strong password','Password robusta','Contraseña fuerte'],
+demoName:['Data com grupos','Date with groups','Data con gruppi','Fecha con grupos'], demoText:['Vence em 05/03/2027 e 31/12/2027.','Due on 05/03/2027 and 31/12/2027.','Scade il 05/03/2027 e il 31/12/2027.','Vence el 05/03/2027 y el 31/12/2027.'], day:['dia','day','giorno','dia'], month:['mes','month','mese','mes'], year:['ano','year','anno','anio']
+};
+const LI = {pt:0,en:1,it:2,es:3};
+let LG = 'pt';
+const t = (k,v)=>{ let s = I18N[k] ? I18N[k][LI[LG]] : k; if(v) Object.keys(v).forEach(x=>{ s = s.split('{'+x+'}').join(v[x]); }); return s; };
+
+/* ================= Utilidades ================= */
+const $ = q=>document.querySelector(q), $$ = q=>Array.from(document.querySelectorAll(q));
+function el(tag, attrs, kids){
+  const e = document.createElement(tag);
+  Object.keys(attrs||{}).forEach(k=>{ const v = attrs[k]; if(v===null || v===undefined || v===false) return;
+    if(k==='text') e.textContent = v; else if(k==='cls') e.className = v; else if(k.slice(0,2)==='on') e[k] = v; else if(k==='value' || k==='checked') e[k] = v; else e.setAttribute(k, v===true ? '' : v); });
+  (kids||[]).forEach(c=>{ if(c) e.append(c); });
+  return e;
+}
+const uid = ()=>Math.random().toString(36).slice(2,9);
+const lsGet = k=>{ try{ return localStorage.getItem('regexbuilder.'+k); }catch(e){ return null; } };
+const lsSet = (k,v)=>{ try{ localStorage.setItem('regexbuilder.'+k, v); return true; }catch(e){ return false; } };
+let toastT = 0;
+function toast(m){ const e = $('#toast'); e.textContent = m; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>e.classList.remove('show'), 3200); }
+function download(name, text, type){ const u = URL.createObjectURL(new Blob([text], {type:type||'text/plain'})); const a = el('a',{href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 4000); }
+async function copyText(s){ try{ await navigator.clipboard.writeText(s); }catch(e){ const ta = el('textarea',{value:s}); document.body.append(ta); ta.select(); try{ document.execCommand('copy'); }catch(x){} ta.remove(); } toast(t('copied')); }
+const slug = s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'regex';
+
+/* ================= Modelo de blocos ================= */
+const CLS = ['digit','letter','uletter','lower','upper','alnum','word','space','any','nl','tab'];
+const ANC = ['start','end','wordB','notB'];
+const LOOK = ['ahead','nahead','behind','nbehind'];
+const one = ()=>({min:1, max:1, lazy:false});
+function mk(type, extra){
+  const n = Object.assign({id:uid(), t:type}, extra);
+  if(type!=='anc' && type!=='look') n.q = n.q || one();
+  return n;
+}
+/* aceita qualquer JSON e devolve só blocos válidos */
+function normSeq(a, depth){
+  if(!Array.isArray(a) || depth>30) return [];
+  const out = [], s = (v,max)=>String(v===undefined || v===null ? '' : v).slice(0, max||2000), int = (v,d)=>Number.isInteger(v) && v>=0 && v<=100000 ? v : d;
+  a.slice(0,1000).forEach(x=>{
+    if(!x || typeof x!=='object') return;
+    const q = x.q && typeof x.q==='object' ? {min:int(x.q.min,1), max:x.q.max===null ? null : int(x.q.max,1), lazy:x.q.lazy===true} : one();
+    const branches = ()=>{ const b = Array.isArray(x.branches) ? x.branches.slice(0,100).map(y=>normSeq(y, depth+1)) : []; return b.length ? b : [[]]; };
+    if(x.t==='lit') out.push(mk('lit',{v:s(x.v), q}));
+    else if(x.t==='cls' && CLS.includes(x.k)) out.push(mk('cls',{k:x.k, neg:x.neg===true, q}));
+    else if(x.t==='set') out.push(mk('set',{v:s(x.v), neg:x.neg===true, q}));
+    else if(x.t==='anc' && ANC.includes(x.k)) out.push(mk('anc',{k:x.k}));
+    else if(x.t==='grp') out.push(mk('grp',{cap:['none','cap','name'].includes(x.cap) ? x.cap : 'none', name:s(x.name,40), note:s(x.note,120), branches:branches(), q}));
+    else if(x.t==='look' && LOOK.includes(x.k)) out.push(mk('look',{k:x.k, branches:branches()}));
+    else if(x.t==='ref') out.push(mk('ref',{v:s(x.v,40), q}));
+    else if(x.t==='raw') out.push(mk('raw',{v:s(x.v), q}));
+  });
+  return out;
+}
+function normDoc(o){
+  o = o && typeof o==='object' ? o : {};
+  const f = String(o.flags===undefined ? 'g' : o.flags);
+  return {id:/^[a-z0-9]{1,20}$/.test(o.id) ? o.id : uid(), name:String(o.name||'').slice(0,80), desc:String(o.desc||'').slice(0,1000), blocks:normSeq(o.blocks,0), flags:['g','i','m','s'].filter(x=>f.includes(x)).join(''),
+    text:String(o.text||'').slice(0,100000), repl:String(o.repl||'').slice(0,2000), tests:(Array.isArray(o.tests) ? o.tests : []).slice(0,200).map(x=>({s:String(x && x.s || '').slice(0,5000), ok:!(x && x.ok===false)}))};
+}
+
+/* ================= Leitor de regex -> blocos ================= */
+function parseRegex(src){
+  let i = 0, depth = 0;
+  const fail = e=>{ throw {pos:i+1, e}; };
+  function alt(){
+    const b = [seq()];
+    while(src[i]==='|'){ i++; b.push(seq()); }
+    return b;
+  }
+  function seq(){
+    const out = [];
+    while(i<src.length && src[i]!=='|' && src[i]!==')'){
+      const n = atom(); quant(n);
+      const prev = out[out.length-1], plain = x=>x && x.t==='lit' && x.q.min===1 && x.q.max===1;
+      if(plain(prev) && plain(n)) prev.v += n.v; else out.push(n);
+    }
+    return out;
+  }
+  function quant(n){
+    let min, max; const c = src[i];
+    if(c==='*'){ min = 0; max = null; i++; } else if(c==='+'){ min = 1; max = null; i++; } else if(c==='?'){ min = 0; max = 1; i++; }
+    else if(c==='{'){ const m = /^\{(\d{1,5})(,(\d{0,5}))?\}/.exec(src.slice(i)); if(!m) return; min = +m[1]; max = m[2] ? (m[3] ? +m[3] : null) : min; if(max!==null && max<min) fail('{n,m}'); i += m[0].length; }
+    else return;
+    if(!n.q) fail('quantifier');
+    n.q = {min, max, lazy:false};
+    if(src[i]==='?'){ n.q.lazy = true; i++; }
+    if(src[i]==='+' || src[i]==='*' || src[i]==='{' && /^\{\d/.test(src.slice(i))) fail(src[i]);
+  }
+  const lit = v=>mk('lit',{v});
+  function atom(){
+    const c = src[i];
+    if(c==='^'){ i++; return mk('anc',{k:'start'}); }
+    if(c==='$'){ i++; return mk('anc',{k:'end'}); }
+    if(c==='.'){ i++; return mk('cls',{k:'any', neg:false}); }
+    if(c==='[') return set();
+    if(c==='(') return group();
+    if(c==='\\') return escape();
+    if(c==='*' || c==='+' || c==='?' || c==='{' && /^\{\d+(,\d*)?\}/.test(src.slice(i))) fail(c);
+    const ch = String.fromCodePoint(src.codePointAt(i)); i += ch.length; return lit(ch);
+  }
+  function group(){
+    if(++depth>30) fail('(((');
+    i++;
+    let node;
+    const m = /^\?(:|=|!|<=|<!|P?<([A-Za-z]\w*)>|P=([A-Za-z]\w*)\))/.exec(src.slice(i));
+    if(src[i]==='?' && !m) fail('(?');
+    if(m){
+      i += m[0].length;
+      if(m[3]){ depth--; return mk('ref',{v:m[3]}); }
+      const look = {'=':'ahead','!':'nahead','<=':'behind','<!':'nbehind'}[m[1]];
+      node = look ? mk('look',{k:look}) : mk('grp',{cap:m[2] ? 'name' : 'none', name:m[2] || '', note:''});
+    } else node = mk('grp',{cap:'cap', name:'', note:''});
+    node.branches = alt();
+    if(src[i]!==')') fail(')');
+    i++; depth--;
+    return node;
+  }
+  function escChar(c){ return {n:'\n', t:'\t', r:'\r', f:'\f', v:'\v'}[c]; }
+  function hex(){
+    const m = /^(x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4}))/.exec(src.slice(i));
+    if(!m) return null;
+    i += m[0].length; return String.fromCharCode(parseInt(m[2]||m[3],16));
+  }
+  function escape(){
+    i++;
+    const c = src[i]; if(c===undefined) fail('\\');
+    const h = hex(); if(h!==null) return lit(h);
+    let m;
+    if((m = /^([pP])\{(L|Letter)\}/.exec(src.slice(i)))){ i += m[0].length; return mk('cls',{k:'uletter', neg:m[1]==='P'}); }
+    if((m = /^k<([A-Za-z]\w*)>/.exec(src.slice(i)))){ i += m[0].length; return mk('ref',{v:m[1]}); }
+    if((m = /^[1-9]\d?/.exec(src.slice(i)))){ i += m[0].length; return mk('ref',{v:m[0]}); }
+    i++;
+    const k = {d:'digit', w:'word', s:'space'}[c.toLowerCase()];
+    if(k) return mk('cls',{k, neg:c!==c.toLowerCase()});
+    if(c==='n') return mk('cls',{k:'nl', neg:false});
+    if(c==='t') return mk('cls',{k:'tab', neg:false});
+    if(c==='b' || c==='B') return mk('anc',{k:c==='b' ? 'wordB' : 'notB'});
+    if(c==='A') return mk('anc',{k:'start'});
+    if(c==='z' || c==='Z') return mk('anc',{k:'end'});
+    if(escChar(c)!==undefined) return lit(escChar(c));
+    if(/[A-Za-z0-9]/.test(c)) fail('\\'+c);
+    return lit(c);
+  }
+  function set(){
+    i++;
+    let neg = false, out = '', first = true;
+    if(src[i]==='^'){ neg = true; i++; }
+    const keep = ch=>ch==='\\' || ch==='-' ? '\\'+ch : ch;
+    while(i<src.length && (src[i]!==']' || first)){
+      if(src[i]==='[' && src[i+1]===':') fail('[:');
+      if(src[i]==='\\'){
+        i++;
+        const h = hex(); if(h!==null){ out += keep(h); first = false; continue; }
+        const c = src[i++]; if(c===undefined) fail('\\');
+        if('dwsDWS'.includes(c)) out += '\\'+c;
+        else if(escChar(c)!==undefined) out += escChar(c);
+        else if(c==='b') out += '\b';
+        else if(/[A-Za-z0-9]/.test(c)) fail('\\'+c);
+        else out += keep(c);
+      } else {
+        const c = String.fromCodePoint(src.codePointAt(i)); i += c.length;
+        /* hífen solto no começo ou no fim vale como o caractere */
+        out += c==='-' && (first || src[i]===']') ? '\\-' : c;
+      }
+      first = false;
+    }
+    if(src[i]!==']') fail(']');
+    i++;
+    const k = {'0-9':'digit', '\\d':'digit', 'A-Za-z':'letter', 'a-zA-Z':'letter', 'a-z':'lower', 'A-Z':'upper', 'A-Za-z0-9':'alnum', 'a-zA-Z0-9':'alnum', '\\w':'word', '\\s':'space'}[out];
+    return k ? mk('cls',{k, neg}) : mk('set',{v:out, neg});
+  }
+  const b = alt();
+  if(i<src.length) fail(src[i]);
+  return b.length>1 ? [mk('grp',{cap:'none', name:'', note:'', branches:b})] : b[0];
+}
+/* aceita "/padrão/flags" ou só o padrão */
+function parseInput(s){
+  s = s.replace(/^\s+|\s+$/g,'');
+  let flags = null;
+  const m = /^\/([\s\S]*)\/([a-z]*)$/.exec(s);
+  if(m){ s = m[1]; flags = m[2]; }
+  else { const f = /^\(\?([imsu]+)\)/.exec(s); if(f){ flags = 'g'+f[1]; s = s.slice(f[0].length); } }
+  return {blocks:parseRegex(s), flags};
+}
+
+/* ================= Gerador de padrão por dialeto ================= */
+/* o conteúdo de um conjunto: itens {a} ou {a,b} (intervalo) ou {c:'d'} */
+function setItems(v){
+  const tok = [];
+  for(let i=0;i<v.length;){
+    if(v[i]==='\\' && i+1<v.length){ const c = v[i+1]; tok.push('dwsDWS'.includes(c) ? {c} : {a:c==='n' ? '\n' : c==='t' ? '\t' : c}); i += 2; }
+    else { const ch = String.fromCodePoint(v.codePointAt(i)); tok.push({a:ch, dash:ch==='-'}); i += ch.length; }
+  }
+  const out = [];
+  for(let i=0;i<tok.length;i++){
+    if(tok[i].a!==undefined && tok[i+1] && tok[i+1].dash && tok[i+2] && tok[i+2].a!==undefined){ if(tok[i].a.codePointAt(0)>tok[i+2].a.codePointAt(0)) return null; out.push({a:tok[i].a, b:tok[i+2].a}); i += 2; }
+    else out.push(tok[i]);
+  }
+  return out;
+}
+const CTRL = {'\n':'\\n', '\t':'\\t', '\r':'\\r', '\f':'\\f', '\v':'\\v'};
+const ctl = c=>CTRL[c] || (c<' ' ? '\\x'+c.charCodeAt(0).toString(16).padStart(2,'0') : null);
+const escLit = s=>Array.from(s).map(c=>ctl(c) || ('^$\\.*+?()[]{}|'.includes(c) ? '\\'+c : c)).join('');
+const escSet = c=>ctl(c) || ('\\]^[-'.includes(c) ? '\\'+c : c);
+const PYLIKE = ['py','go','rust'];
+/* numera as capturas na ordem de abertura */
+function groupsOf(seq, out){
+  seq.forEach(n=>{ if(n.t==='grp' && n.cap!=='none') out.push(n); if(n.branches) n.branches.forEach(b=>groupsOf(b,out)); });
+  return out;
+}
+function walk(seq, fn){ seq.forEach(n=>{ fn(n); if(n.branches) n.branches.forEach(b=>walk(b,fn)); }); }
+function build(doc, flavor){
+  const groups = groupsOf(doc.blocks, []), m = doc.flags.includes('m');
+  const CLASS = {digit:['\\d','\\D'], word:['\\w','\\W'], space:['\\s','\\S'], letter:['[A-Za-z]','[^A-Za-z]'], lower:['[a-z]','[^a-z]'], upper:['[A-Z]','[^A-Z]'], alnum:['[A-Za-z0-9]','[^A-Za-z0-9]'], uletter:flavor==='py' ? ['[^\\W\\d_]','[\\W\\d_]'] : ['\\p{L}','\\P{L}'], nl:['\\n','[^\\n]'], tab:['\\t','[^\\t]']};
+  function anchor(k){
+    if(k==='wordB') return '\\b';
+    if(k==='notB') return '\\B';
+    if(flavor==='ruby' && !m) return k==='start' ? '\\A' : '\\z';
+    if(k==='start') return '^';
+    if(!m && flavor==='py') return '\\Z';
+    if(!m && ['java','net','pcre','icu'].includes(flavor)) return '\\z';
+    return '$';
+  }
+  function body(branches){ return branches.map(emitSeq).join('|'); }
+  function node(n){
+    let s = '', atom = true;
+    if(n.t==='lit'){ s = escLit(n.v); atom = Array.from(n.v).length===1; }
+    else if(n.t==='cls') s = n.k==='any' ? '.' : CLASS[n.k][n.neg ? 1 : 0];
+    else if(n.t==='set'){
+      const it = setItems(n.v);
+      s = it && it.length ? '['+(n.neg ? '^' : '')+it.map(x=>x.c ? '\\'+x.c : x.b!==undefined ? escSet(x.a)+'-'+escSet(x.b) : escSet(x.a)).join('')+']' : '';
+    }
+    else if(n.t==='anc') return anchor(n.k);
+    else if(n.t==='look') return ({ahead:'(?=', nahead:'(?!', behind:'(?<=', nbehind:'(?<!'})[n.k]+body(n.branches)+')';
+    else if(n.t==='grp'){
+      const b = body(n.branches);
+      if(n.cap==='name') s = (PYLIKE.includes(flavor) ? '(?P<' : '(?<')+n.name+'>'+b+')';
+      else if(n.cap==='cap') s = flavor==='ruby' && groups.some(g=>g.cap==='name') ? '(?<_'+(groups.indexOf(n)+1)+'>'+b+')' : '('+b+')';
+      else if(n.branches.length>1 || (n.q.min!==1 || n.q.max!==1)) s = '(?:'+b+')';
+      else s = b;
+    }
+    else if(n.t==='ref'){
+      const g = /^\d+$/.test(n.v) ? groups[+n.v-1] : groups.find(x=>x.name===n.v);
+      if(!g) s = '';
+      else if(g.cap==='name') s = flavor==='py' ? '(?P='+g.name+')' : '\\k<'+g.name+'>';
+      else if(flavor==='ruby' && groups.some(x=>x.cap==='name')) s = '\\k<_'+(groups.indexOf(g)+1)+'>';
+      else s = '\\'+((flavor==='net' ? groups.filter(x=>x.cap==='cap') : groups).indexOf(g)+1);
+    }
+    else if(n.t==='raw'){ s = n.v; atom = false; }
+    const q = n.q;
+    if(!s || (q.min===1 && q.max===1)) return s;
+    if(!atom) s = '(?:'+s+')';
+    const sym = q.min===0 && q.max===1 ? '?' : q.min===0 && q.max===null ? '*' : q.min===1 && q.max===null ? '+' : q.min===q.max ? '{'+q.min+'}' : '{'+q.min+','+(q.max===null ? '' : q.max)+'}';
+    return s+sym+(q.lazy && q.min!==q.max ? '?' : '');
+  }
+  function emitSeq(seq){
+    const p = seq.map(node);
+    for(let i=0;i<p.length-1;i++) if(/(^|[^\\])(\\\\)*\\\d+$/.test(p[i]) && /^\d/.test(p[i+1])) p[i] = '(?:'+p[i]+')';
+    return p.join('');
+  }
+  return emitSeq(doc.blocks);
+}
+function problems(doc){
+  const out = new Set(), names = new Set();
+  let seen = 0;
+  const groups = groupsOf(doc.blocks, []);
+  walk(doc.blocks, n=>{
+    if(n.q && n.q.max!==null && n.q.max<n.q.min) out.add('eRange');
+    if(n.t==='grp' && n.cap==='name'){ if(!/^[A-Za-z][A-Za-z0-9]*$/.test(n.name) || names.has(n.name)) out.add('eName'); names.add(n.name); }
+    if(n.t==='grp' && n.cap!=='none') seen++;
+    if(n.t==='set' && !(setItems(n.v)||[]).length) out.add('eSet');
+    if(n.t==='ref'){ const idx = /^\d+$/.test(n.v) ? +n.v-1 : groups.findIndex(g=>g.name===n.v); if(idx<0 || idx>=seen) out.add('eRef'); }
+  });
+  return Array.from(out);
+}
+const jsFlags = d=>{ const p = build(d,'js'); return d.flags+(/\\[pPk]/.test(p) ? 'u' : ''); };
+
+/* ================= Explicação em linguagem comum ================= */
+function quantText(q){
+  if(!q || (q.min===1 && q.max===1)) return '';
+  const s = q.min===0 && q.max===1 ? t('qopt') : q.min===0 && q.max===null ? t('qstar') : q.min===1 && q.max===null ? t('qplus') : q.min===q.max ? t('xn',{n:q.min}) : q.max===null ? t('xmin',{n:q.min}) : t('xrange',{n:q.min, m:q.max});
+  return s+(q.lazy && q.min!==q.max ? ', '+t('lazy') : '');
+}
+const shown = s=>s.replace(/\n/g,'⏎').replace(/\t/g,'⇥').replace(/ /g,'␣');
+function describe(n){
+  let s;
+  if(n.t==='lit') s = t('lit')+': “'+shown(n.v)+'”';
+  else if(n.t==='cls') s = (n.neg ? t('not') : '')+t(n.k);
+  else if(n.t==='set') s = t(n.neg ? 'nset' : 'set')+': '+shown(n.v);
+  else if(n.t==='anc') s = t({start:'start', end:'end', wordB:'wordB', notB:'notB'}[n.k]);
+  else if(n.t==='grp') s = (n.note ? n.note : n.branches.length>1 ? t('alt') : t('grp'))+(n.cap==='name' ? ' <'+n.name+'>' : n.cap==='cap' ? ' #'+(groupsOf(DOC.blocks,[]).indexOf(n)+1) : '');
+  else if(n.t==='look') s = t(n.k);
+  else if(n.t==='ref') s = t('ref')+' '+n.v;
+  else s = t('raw')+': '+n.v;
+  const q = quantText(n.q);
+  return q ? s+' — '+q : s;
+}
+function explain(seq){
+  return el('ol',{cls:'expl'}, seq.map(n=>el('li',{},[el('span',{text:describe(n)}), ...(n.branches ? n.branches.map((b,i)=>el('div',{},[n.branches.length>1 ? el('em',{text:t('option',{n:i+1})}) : null, explain(b)])) : [])])));
+}
+
+/* ================= Blocos prontos e paleta ================= */
+const READY = {
+  r_cpf:'\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}', r_cnpj:'\\d{2}\\.?\\d{3}\\.?\\d{3}/?\\d{4}-?\\d{2}', r_cep:'\\d{5}-?\\d{3}', r_tel:'(?:\\(\\d{2}\\) ?)?9?\\d{4}-?\\d{4}',
+  r_dmy:'(?:0[1-9]|[12]\\d|3[01])/(?:0[1-9]|1[0-2])/\\d{4}', r_iso:'\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])', r_time:'(?:[01]\\d|2[0-3]):[0-5]\\d',
+  r_email:'[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+', r_url:'https?://[^\\s/?#]+[^\\s]*', r_ip:'(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)',
+  r_uuid:'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', r_cor:'#(?:[0-9a-fA-F]{3}){1,2}', r_placa:'[A-Z]{3}\\d[A-Z]\\d{2}', r_int:'-?\\d+', r_brl:'R\\$ ?\\d{1,3}(?:\\.\\d{3})*,\\d{2}', r_senha:'(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}'
+};
+const PAL = [
+  ['cChars', CLS.map(k=>['cls:'+k, k]).concat([['set','set'],['nset','nset']])],
+  ['cText', [['lit','lit'],['anc:start','start'],['anc:end','end'],['anc:wordB','wordB'],['anc:notB','notB']]],
+  ['cGroups', [['grp','grp'],['cap','capg'],['alt','alt'],['look:ahead','ahead'],['look:nahead','nahead'],['look:behind','behind'],['look:nbehind','nbehind'],['ref','ref'],['raw','raw']]],
+  ['cReady', Object.keys(READY).map(k=>['ready:'+k, k])]
+];
+const SYM = {'cls:digit':'\\d','cls:letter':'A-z','cls:uletter':'\\p{L}','cls:lower':'a-z','cls:upper':'A-Z','cls:alnum':'A-z0-9','cls:word':'\\w','cls:space':'\\s','cls:any':'.','cls:nl':'\\n','cls:tab':'\\t',set:'[…]',nset:'[^…]',lit:'abc','anc:start':'^','anc:end':'$','anc:wordB':'\\b','anc:notB':'\\B',grp:'(?:)',cap:'( )',alt:'a|b','look:ahead':'(?=)','look:nahead':'(?!)','look:behind':'(?<=)','look:nbehind':'(?<!)',ref:'\\1',raw:'.*'};
+/* lê um trecho e devolve os ramos, sem um grupo sobrando em volta do "ou" */
+function branchesOf(re){
+  const p = parseRegex(re);
+  return p.length===1 && p[0].t==='grp' && p[0].cap==='none' && p[0].q.min===1 && p[0].q.max===1 ? p[0].branches : [p];
+}
+function fromKey(key){
+  const [a,b] = key.split(':');
+  if(a==='cls') return mk('cls',{k:b, neg:false});
+  if(a==='set' || a==='nset') return mk('set',{v:a==='set' ? 'abc' : '0-9', neg:a==='nset'});
+  if(a==='lit') return mk('lit',{v:'abc'});
+  if(a==='anc') return mk('anc',{k:b});
+  if(a==='grp' || a==='cap') return mk('grp',{cap:a==='cap' ? 'cap' : 'none', name:'', note:'', branches:[[]]});
+  if(a==='alt') return mk('grp',{cap:'none', name:'', note:'', branches:[[],[]]});
+  if(a==='look') return mk('look',{k:b, branches:[[]]});
+  if(a==='ref') return mk('ref',{v:'1'});
+  if(a==='raw') return mk('raw',{v:'[\\s\\S]'});
+  return mk('grp',{cap:'none', name:'', note:t(b), branches:branchesOf(READY[b])});
+}
+
+/* ================= Estado, histórico ================= */
+let DOC = normDoc({}), LIB = [], SEL = null, TAB = 'test', HIST = [], HPOS = -1, histT = 0;
+function snapshot(){
+  clearTimeout(histT);
+  const s = JSON.stringify(DOC);
+  if(HIST[HPOS]!==s){ HIST = HIST.slice(0,HPOS+1); HIST.push(s); if(HIST.length>100) HIST.shift(); HPOS = HIST.length-1; }
+  lsSet('draft', s); undoButtons();
+}
+function later(){ clearTimeout(histT); histT = setTimeout(snapshot, 500); }
+function undoButtons(){ $('#bUndo').disabled = HPOS<=0; $('#bRedo').disabled = HPOS>=HIST.length-1; }
+function travel(d){ if($('#bUndo').disabled && d<0) return; snapshotPending(); if(!HIST[HPOS+d]) return; HPOS += d; DOC = normDoc(JSON.parse(HIST[HPOS])); SEL = null; lsSet('draft', HIST[HPOS]); renderAll(); undoButtons(); }
+function snapshotPending(){ if(histT) snapshot(); histT = 0; }
+function structural(focus){ snapshot(); renderCanvas(); update(); if(focus){ const e = document.querySelector('.blk[data-id="'+focus+'"]'); if(e) e.focus(); } }
+function load(doc){ snapshotPending(); DOC = doc; SEL = null; snapshot(); renderAll(); }
+
+/* ---- operações na árvore ---- */
+function locate(id, seq){
+  seq = seq || DOC.blocks;
+  for(let i=0;i<seq.length;i++){
+    if(seq[i].id===id) return {seq, i, n:seq[i]};
+    for(const b of seq[i].branches || []){ const r = locate(id, b); if(r) return r; }
+  }
+  return null;
+}
+function addAtSelection(node){
+  const s = SEL && locate(SEL);
+  if(s && s.n.branches) s.n.branches[s.n.branches.length-1].push(node);
+  else if(s) s.seq.splice(s.i+1, 0, node);
+  else DOC.blocks.push(node);
+  if(!s || !s.n.branches) SEL = node.id;
+  structural(node.id);
+}
+
+/* ================= Montagem (blocos) ================= */
+let LISTS = [];
+function renderSeq(arr){
+  const idx = LISTS.push(arr)-1;
+  const box = el('div',{cls:'seq', 'data-l':idx});
+  if(!arr.length) box.append(el('div',{cls:'hole', text:t('drop')}));
+  arr.forEach(n=>box.append(renderBlock(n)));
+  return box;
+}
+function field(label, ctl){ return el('label',{},[el('span',{text:label+' '}), ctl]); }
+function select(opts, cur, onchange, label){ const s = el('select',{onchange:e=>onchange(e.target.value), 'aria-label':label}, opts.map(o=>el('option',{value:o[0], text:o[1]}))); s.value = cur; return s; }
+function textIn(n, key, label, extra){
+  return el('input',Object.assign({type:'text', value:n[key], 'aria-label':label, spellcheck:'false', autocomplete:'off', oninput:e=>{ n[key] = e.target.value; retitle(n); update(); later(); }}, extra));
+}
+function retitle(n){ const b = document.querySelector('.blk[data-id="'+n.id+'"] > .bh b'); if(b) b.textContent = describe(n); }
+function quantControls(n, box){
+  const q = n.q;
+  const kind = q.min===1 && q.max===1 ? '1' : q.min===0 && q.max===1 ? 'opt' : q.min===1 && q.max===null ? 'plus' : q.min===0 && q.max===null ? 'star' : q.min===q.max ? 'n' : q.max===null ? 'min' : 'range';
+  const chosen = n.qk && ['n','min','range'].includes(n.qk) && !['opt','plus','star'].includes(kind) ? n.qk : kind;
+  box.append(field(t('times'), select([['1',t('q1')],['opt',t('qopt')],['plus',t('qplus')],['star',t('qstar')],['n',t('qn')],['range',t('qrange')],['min',t('qmin')]], chosen, v=>{
+    const base = Math.max(2, q.min);
+    Object.assign(q, v==='1' ? {min:1,max:1} : v==='opt' ? {min:0,max:1} : v==='plus' ? {min:1,max:null} : v==='star' ? {min:0,max:null} : v==='n' ? {min:base,max:base} : v==='range' ? {min:1,max:base+1} : {min:base,max:null});
+    n.qk = v; structural(n.id);
+  }, t('times'))));
+  const num = (label, val, set)=>el('input',{type:'number', min:0, max:100000, value:val, 'aria-label':label, oninput:e=>{ const v = parseInt(e.target.value,10); if(v>=0 && v<=100000){ set(v); retitle(n); update(); later(); } }});
+  if(chosen==='n') box.append(num('N', q.min, v=>{ q.min = q.max = v; }));
+  if(chosen==='range') box.append(num('N', q.min, v=>{ q.min = v; }), num('M', q.max, v=>{ q.max = v; }));
+  if(chosen==='min') box.append(num('N', q.min, v=>{ q.min = v; }));
+  if(q.min!==q.max) box.append(el('label',{},[el('input',{type:'checkbox', checked:q.lazy, onchange:e=>{ q.lazy = e.target.checked; structural(n.id); }}), ' '+t('lazy')]));
+}
+function renderBlock(n){
+  const act = (sym, key, fn)=>el('button',{type:'button', cls:'btn', text:sym, title:t(key), 'aria-label':t(key), onclick:fn});
+  const move = d=>{ const r = locate(n.id), j = r.i+d; if(j<0 || j>=r.seq.length) return; r.seq.splice(r.i,1); r.seq.splice(j,0,n); structural(n.id); };
+  const card = el('div',{cls:'blk t-'+n.t+(SEL===n.id ? ' sel' : ''), 'data-id':n.id, tabindex:0});
+  card.onclick = e=>{ if(e.target.closest('.blk')!==card || e.target.closest('button,input,select,label')) return; SEL = SEL===n.id ? null : n.id; $$('.blk').forEach(b=>b.classList.toggle('sel', b.dataset.id===SEL)); };
+  card.onkeydown = e=>{
+    if(e.target!==card) return;
+    if(e.altKey && e.key==='ArrowUp'){ e.preventDefault(); move(-1); }
+    else if(e.altKey && e.key==='ArrowDown'){ e.preventDefault(); move(1); }
+    else if(e.key==='Delete'){ e.preventDefault(); const r = locate(n.id); r.seq.splice(r.i,1); SEL = null; structural(); }
+    else if(e.key==='Enter' || e.key===' '){ e.preventDefault(); card.click(); }
+  };
+  const grip = el('span',{cls:'grip', text:'⠿', title:t('move'), 'aria-hidden':'true'});
+  card.append(el('div',{cls:'bh'},[grip, el('b',{text:describe(n)}),
+    act('↑','up',()=>move(-1)), act('↓','down',()=>move(1)),
+    act('( )','wrap',()=>{ const r = locate(n.id), g = mk('grp',{cap:'none', name:'', note:'', branches:[[n]]}); r.seq[r.i] = g; SEL = g.id; structural(g.id); }),
+    act('⧉','dup',()=>{ const r = locate(n.id), c = normSeq([JSON.parse(JSON.stringify(n))],0)[0]; r.seq.splice(r.i+1,0,c); structural(c.id); }),
+    act('✕','del',()=>{ const r = locate(n.id); r.seq.splice(r.i,1); if(SEL===n.id) SEL = null; structural(); })]));
+  const bc = el('div',{cls:'bc'});
+  if(n.t==='lit') bc.append(field(t('value'), textIn(n,'v',t('value'))));
+  if(n.t==='cls'){ bc.append(select(CLS.map(k=>[k,t(k)]), n.k, v=>{ n.k = v; structural(n.id); }, t('kind'))); if(n.k!=='any') bc.append(el('label',{},[el('input',{type:'checkbox', checked:n.neg, onchange:e=>{ n.neg = e.target.checked; structural(n.id); }}), ' '+t('negate')])); }
+  if(n.t==='set') bc.append(field(t('value'), textIn(n,'v',t('value'),{placeholder:t('setHint')})), el('label',{},[el('input',{type:'checkbox', checked:n.neg, onchange:e=>{ n.neg = e.target.checked; structural(n.id); }}), ' '+t('negate')]));
+  if(n.t==='raw') bc.append(field(t('value'), textIn(n,'v',t('value'))));
+  if(n.t==='ref') bc.append(field('# / '+t('gName'), textIn(n,'v',t('grp'),{size:8})));
+  if(n.t==='look') bc.append(select(LOOK.map(k=>[k,t(k)]), n.k, v=>{ n.k = v; structural(n.id); }, t('kind')));
+  if(n.t==='grp'){
+    bc.append(select([['none',t('capNone')],['cap',t('capNum')],['name',t('capName')]], n.cap, v=>{ n.cap = v; if(v==='name' && !n.name) n.name = 'g'+(groupsOf(DOC.blocks,[]).indexOf(n)+1); structural(n.id); }, t('kind')));
+    if(n.cap==='name') bc.append(textIn(n,'name',t('gName'),{placeholder:t('gName'), size:10}));
+    bc.append(textIn(n,'note',t('note'),{placeholder:t('note'), size:14}));
+  }
+  if(n.q) quantControls(n, bc);
+  if(bc.childNodes.length) card.append(bc);
+  if(n.branches){
+    n.branches.forEach((b,i)=>{
+      const many = n.branches.length>1;
+      card.append(el('div',{cls:'branch'},[many ? el('div',{cls:'lbl'},[el('span',{text:t('option',{n:i+1})}), el('button',{type:'button', cls:'btn sm', text:'✕', 'aria-label':t('rmOpt'), title:t('rmOpt'), onclick:()=>{ n.branches.splice(i,1); structural(n.id); }})]) : null, renderSeq(b)]));
+    });
+    card.append(el('button',{type:'button', cls:'btn sm', text:t('addOpt'), style:'margin-top:6px', onclick:()=>{ n.branches.push([]); structural(n.id); }}));
+  }
+  return card;
+}
+function renderCanvas(){
+  LISTS = [];
+  const c = $('#canvas'); c.textContent = '';
+  c.append(renderSeq(DOC.blocks));
+  $('#empty').hidden = DOC.blocks.length>0;
+}
+function renderPalette(){
+  const box = $('#palette'); box.textContent = '';
+  /* em tela estreita só a primeira categoria começa aberta, para a montagem ficar perto */
+  const narrow = matchMedia('(max-width:700px)').matches;
+  PAL.forEach(([cat, items], c)=>{
+    box.append(el('details',{open:!narrow || c===0},[el('summary',{},[el('h3',{text:t(cat)})]), el('div',{cls:'pal'}, items.map(([key, label])=>el('button',{type:'button', cls:'pi', 'data-key':key, onclick:()=>{ if(!suppressClick) addAtSelection(fromKey(key)); }},[el('span',{cls:'grip', text:'⠿', 'aria-hidden':'true'}), el('span',{text:t(label)}), SYM[key] ? el('code',{text:SYM[key]}) : null])))]));
+  });
+}
+
+/* ================= Arrastar e soltar (mouse, toque e caneta) ================= */
+let DRAG = null, suppressClick = false;
+function dragDown(e){
+  if(e.button) return;
+  suppressClick = false;
+  const grip = e.target.closest('.grip'), pi = e.target.closest('.pi'), head = e.target.closest('.bh');
+  let src = null;
+  if(pi && (e.pointerType==='mouse' || grip)) src = {key:pi.dataset.key, label:pi.children[1].textContent};
+  else if(head && !e.target.closest('button') && (e.pointerType==='mouse' || grip)){ const card = head.parentElement; src = {id:card.dataset.id, label:head.querySelector('b').textContent}; }
+  if(!src) return;
+  if(grip || head) e.preventDefault();
+  DRAG = Object.assign(src, {x:e.clientX, y:e.clientY, active:false, target:null});
+}
+function dragMove(e){
+  if(!DRAG) return;
+  if(!DRAG.active){
+    if(Math.hypot(e.clientX-DRAG.x, e.clientY-DRAG.y)<6) return;
+    DRAG.active = true; document.body.classList.add('drag');
+    DRAG.ghost = el('div',{cls:'ghost', text:DRAG.label}); document.body.append(DRAG.ghost);
+    DRAG.marker = el('div',{cls:'marker'});
+    if(DRAG.id) document.querySelector('.blk[data-id="'+DRAG.id+'"]').classList.add('dragging');
+  }
+  DRAG.ghost.style.left = e.clientX+12+'px'; DRAG.ghost.style.top = e.clientY+8+'px';
+  if(e.clientY<60) scrollBy(0,-14); else if(e.clientY>innerHeight-60) scrollBy(0,14);
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  let box = under && under.closest('.seq');
+  if(!box && under && under.closest('#builder')) box = document.querySelector('#canvas > .seq');
+  if(box && DRAG.id && box.closest('.blk[data-id="'+DRAG.id+'"]')) box = null;
+  $$('.seq.over').forEach(s=>s.classList.remove('over'));
+  DRAG.marker.remove(); DRAG.target = null;
+  if(!box) return;
+  box.classList.add('over');
+  const kids = Array.from(box.children).filter(c=>c.classList.contains('blk'));
+  let k = kids.findIndex(c=>{ const r = c.getBoundingClientRect(); return e.clientY<r.top+Math.min(r.height/2, 40); });
+  if(k<0) k = kids.length;
+  box.insertBefore(DRAG.marker, kids[k] || null);
+  DRAG.target = {list:+box.dataset.l, index:k};
+}
+function dragEnd(drop){
+  if(!DRAG) return;
+  const d = DRAG; DRAG = null;
+  if(!d.active) return;
+  suppressClick = true; setTimeout(()=>{ suppressClick = false; }, 50);
+  d.ghost.remove(); d.marker.remove(); document.body.classList.remove('drag');
+  $$('.seq.over').forEach(s=>s.classList.remove('over'));
+  $$('.blk.dragging').forEach(s=>s.classList.remove('dragging'));
+  if(!drop || !d.target) return;
+  const list = LISTS[d.target.list]; let idx = d.target.index, node;
+  if(d.id){
+    const r = locate(d.id); node = r.n;
+    if(r.seq===list && r.i<idx) idx--;
+    r.seq.splice(r.i,1);
+  } else node = fromKey(d.key);
+  list.splice(idx, 0, node);
+  SEL = node.branches ? null : node.id;
+  structural(node.id);
+}
+
+/* ================= Resultado, simulação ================= */
+const WORKER = `onmessage = e=>{ const d = e.data, out = {id:d.id};
+  try{
+    const all = d.flags.includes('g'), re = new RegExp(d.src, all ? d.flags : d.flags+'g'), list = []; let m;
+    while((m = re.exec(d.text))){
+      list.push({i:m.index, s:m[0], g:m.slice(1)});
+      if(m[0]==='') re.lastIndex += re.unicode && d.text.codePointAt(re.lastIndex)>0xffff ? 2 : 1;
+      if(!all || list.length>=500) break;
+    }
+    out.list = list;
+    out.repl = d.repl ? d.text.replace(new RegExp(d.src, d.flags), d.repl) : '';
+    const one = new RegExp(d.src, d.flags.replace('g',''));
+    out.tests = d.tests.map(s=>one.test(s));
+  }catch(x){ out.error = x.message; }
+  postMessage(out); };`;
+let worker = null, job = 0, jobT = 0, runT = 0;
+function newWorker(){
+  try{ const u = URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'})); worker = new Worker(u); worker.onmessage = e=>{ if(e.data.id===job){ clearTimeout(jobT); showRun(e.data); } }; }
+  catch(e){ worker = null; }
+}
+function run(){
+  clearTimeout(runT);
+  runT = setTimeout(()=>{
+    if(!worker) newWorker();
+    const bad = problems(DOC).length || !DOC.blocks.length, src = bad ? '' : build(DOC,'js');
+    job++; clearTimeout(jobT);
+    if(bad || !src){ showRun({list:null}); return; }
+    try{ new RegExp(src, jsFlags(DOC)); }catch(e){ showRun({list:null}); return; }
+    if(!worker){ showRun({list:null, error:'Worker'}); return; }
+    worker.postMessage({id:job, src, flags:jsFlags(DOC), text:DOC.text, repl:DOC.repl, tests:DOC.tests.map(x=>x.s)});
+    jobT = setTimeout(()=>{ worker.terminate(); worker = null; showRun({list:null, slow:true}); }, 1500);
+  }, 120);
+}
+function showRun(r){
+  const hl = $('#hl'), gr = $('#groups'), cnt = $('#count');
+  hl.textContent = ''; gr.textContent = ''; $('#replOut').textContent = r.repl || '';
+  cnt.textContent = r.slow ? t('timeout') : r.error ? r.error : r.list ? t('nMatch',{n:r.list.length})+(r.list.length>=500 ? ' '+t('capped') : '') : '';
+  cnt.className = r.slow || r.error ? 'msg bad' : 'note';
+  let at = 0;
+  (r.list || []).forEach((m,k)=>{
+    if(m.i>at) hl.append(DOC.text.slice(at, m.i));
+    hl.append(m.s ? el('mark',{text:m.s, cls:k%2 ? 'alt' : ''}) : el('mark',{cls:'zero'}));
+    at = m.i+m.s.length;
+  });
+  hl.append(DOC.text.slice(at));
+  if(r.list && r.list.length){
+    const groups = groupsOf(DOC.blocks, []);
+    gr.append(el('table',{},[el('thead',{},[el('tr',{},[el('th',{text:t('match')}), el('th',{text:t('pos')}), ...groups.map((g,i)=>el('th',{text:g.cap==='name' ? g.name : '$'+(i+1)}))])]),
+      el('tbody',{}, r.list.slice(0,100).map(m=>el('tr',{},[el('td',{text:shown(m.s)}), el('td',{text:String(m.i)}), ...groups.map((g,i)=>el('td',{text:m.g[i]===undefined ? '—' : shown(m.g[i])}))])))]));
+  }
+  $$('.tres').forEach((e,i)=>{
+    const c = DOC.tests[i], got = r.tests && r.tests[i];
+    e.textContent = !r.tests || !c ? '…' : got===c.ok ? t('pass') : t('fail');
+    e.className = 'tres '+(!r.tests ? '' : got===c.ok ? 'ok' : 'bad');
+  });
+}
+function renderTests(){
+  const box = $('#tests'); box.textContent = '';
+  DOC.tests.forEach((c,i)=>{
+    box.append(el('div',{cls:'row', style:'margin-bottom:6px'},[
+      el('input',{type:'text', cls:'grow', value:c.s, 'aria-label':t('testText'), spellcheck:'false', oninput:e=>{ c.s = e.target.value; run(); later(); }}),
+      select([['1',t('should')],['0',t('shouldNot')]], c.ok ? '1' : '0', v=>{ c.ok = v==='1'; snapshot(); run(); }, t('tests')),
+      el('span',{cls:'tres', role:'status'}),
+      el('button',{type:'button', cls:'btn sm', text:'✕', 'aria-label':t('del'), title:t('del'), onclick:()=>{ DOC.tests.splice(i,1); snapshot(); renderTests(); run(); }})]));
+  });
+}
+function update(){
+  const probs = problems(DOC), box = $('#errs'); box.textContent = '';
+  probs.forEach(p=>box.append(el('div',{cls:'msg bad', text:t(p)})));
+  const src = DOC.blocks.length ? build(DOC,'js') : '';
+  if(!probs.length && src){ try{ new RegExp(src, jsFlags(DOC)); }catch(e){ box.append(el('div',{cls:'msg bad', text:t('eRegex',{e:e.message})})); } }
+  $('#out').textContent = src ? literal(src, jsFlags(DOC)) : '';
+  $('#empty').hidden = DOC.blocks.length>0;
+  renderTab(); run();
+}
+function renderTab(){
+  if(TAB==='expl'){ const x = $('#expl'); x.textContent = ''; if(DOC.blocks.length) x.append(explain(DOC.blocks)); }
+  if(TAB==='code') renderCode();
+}
+function setTab(k){
+  TAB = k;
+  $$('[data-tab]').forEach(b=>{ const on = b.dataset.tab===k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; $('#p-'+b.dataset.tab).hidden = !on; });
+  renderTab();
+}
+
+/* ================= Código por linguagem ================= */
+const literal = (src, flags)=>'/'+(src.replace(/\\.|\//g, x=>x==='/' ? '\\/' : x) || '(?:)')+'/'+flags;
+const jq = s=>JSON.stringify(s);
+/* converte $1 e $<nome> para a sintaxe de cada linguagem */
+function replFor(repl, style, groups){
+  return repl.split(/(\$\$|\$\d+|\$<[A-Za-z]\w*>)/).map((p,i)=>{
+    const bs = ['java','num','swift'].includes(style);
+    if(i%2===0) return style==='py' || style==='ruby' ? p.replace(/\\/g,'\\\\') : bs ? p.replace(/[\\$]/g,'\\$&') : p.replace(/\$/g,'$$$$');
+    if(p==='$$') return style==='py' || style==='ruby' ? '$' : bs ? '\\$' : '$$';
+    const named = p[1]==='<', name = named ? p.slice(2,-1) : p.slice(1);
+    const num = named ? groups.findIndex(g=>g.name===name)+1 : +name;
+    if(style==='py') return '\\g<'+name+'>';
+    if(style==='ruby'){ const g = groups[num-1]; return named ? '\\k<'+name+'>' : g && groups.some(x=>x.cap==='name') ? '\\k<'+(g.cap==='name' ? g.name : '_'+num)+'>' : '\\'+name; }
+    /* .NET numera primeiro os grupos sem nome */
+    if(style==='net' && !named){ const g = groups[num-1]; if(g) return g.cap==='name' ? '${'+g.name+'}' : '${'+(groups.filter(x=>x.cap==='cap').indexOf(g)+1)+'}'; }
+    if(style==='brace') return '${'+name+'}';
+    if(style==='num') return '${'+num+'}';
+    if(style==='swift') return '$'+num;
+    return named ? '${'+name+'}' : '$'+name;
+  }).join('');
+}
+const phpStr = s=>"'"+s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";
+const rustStr = s=>{ let h = '#'; while(s.includes('"'+h)) h += '#'; return 'r'+h+'"'+s+'"'+h; };
+const swiftStr = s=>{ let h = '#'; while(s.includes('"'+h) || s.includes('\\'+h)) h += '#'; return h+'"'+s+'"'+h; };
+const psOne = s=>"'"+s.replace(/['\u2018\u2019]/g,'$&$&')+"'";
+const psStr = s=>/[\r\n]/.test(s) ? '('+s.split(/(\r\n|\n|\r)/).map((p,i)=>i%2 ? '"'+p.replace(/\r/g,'`r').replace(/\n/g,'`n')+'"' : psOne(p)).join(' + ')+')' : psOne(s);
+const multi = (s, plain)=>/[\r\n]/.test(s) ? '"'+s.replace(/[\\"$#]/g,'\\$&').replace(/\r/g,'\\r').replace(/\n/g,'\\n')+'"' : plain(s);
+const pyStr = s=>{ const q = s.includes('"') && !s.includes("'") ? "'" : '"'; return 'r'+q+(q==='"' ? s.replace(/\\.|"/g, x=>x==='"' ? '\\x22' : x) : s)+q; };
+const ktStr = s=>jq(s).replace(/\$/g,'\\$');
+const LANGS = {
+  js:{n:'JavaScript', f:'js', ext:'js'}, ts:{n:'TypeScript', f:'js', ext:'ts'}, python:{n:'Python', f:'py', ext:'py'}, java:{n:'Java', f:'java', ext:'java'}, csharp:{n:'C# (.NET)', f:'net', ext:'cs'},
+  php:{n:'PHP', f:'pcre', ext:'php'}, go:{n:'Go', f:'go', ext:'go'}, rust:{n:'Rust', f:'rust', ext:'rs'}, ruby:{n:'Ruby', f:'ruby', ext:'rb'}, kotlin:{n:'Kotlin', f:'java', ext:'kt'}, swift:{n:'Swift', f:'icu', ext:'swift'}, ps:{n:'PowerShell', f:'net', ext:'ps1'}
+};
+function genCode(id, doc){
+  const L = LANGS[id], f = doc.flags, all = f.includes('g'), I = f.includes('i'), M = f.includes('m'), S = f.includes('s');
+  const p = build(doc, L.f), text = doc.text || 'abc', repl = doc.repl, groups = groupsOf(doc.blocks, []);
+  const names = groups.filter(g=>g.cap==='name').map(g=>g.name);
+  const uni = /\\[pP]\{/.test(p) || /[^\x00-\x7f]/.test(p);
+  if(id==='js' || id==='ts'){
+    const type = id==='ts' ? ': string' : '';
+    return 'const regex = '+literal(p, jsFlags(doc))+';\nconst text'+type+' = '+jq(text)+';\n\n'+(all ? 'for (const match of text.matchAll(regex)) {\n  console.log(match[0], match.index, match.slice(1));\n}\n' : 'const match = text.match(regex);\nif (match) console.log(match[0], match.index, match.slice(1));\n')+(repl ? '\nconsole.log(text.replace(regex, '+jq(repl)+'));\n' : '');
+  }
+  if(id==='python'){
+    const flags = [I && 're.IGNORECASE', M && 're.MULTILINE', S && 're.DOTALL', !uni && !/[^\x00-\x7f]/.test(p) && !/\[\^\\W/.test(p) && 're.ASCII'].filter(Boolean);
+    return 'import re\n\nregex = re.compile('+pyStr(p)+(flags.length ? ', '+flags.join(' | ') : '')+')\ntext = '+jq(text)+'\n\n'+(all ? 'for match in regex.finditer(text):\n    print(match.group(0), match.start(), match.groups())\n' : 'match = regex.search(text)\nif match:\n    print(match.group(0), match.start(), match.groups())\n')+(repl ? '\nprint(regex.sub('+jq(replFor(repl,'py',groups))+', text'+(all ? '' : ', count=1')+'))\n' : '');
+  }
+  if(id==='java'){
+    const flags = [I && 'Pattern.CASE_INSENSITIVE', I && uni && 'Pattern.UNICODE_CASE', M && 'Pattern.MULTILINE', S && 'Pattern.DOTALL'].filter(Boolean);
+    return 'import java.util.regex.Matcher;\nimport java.util.regex.Pattern;\n\npublic class Main {\n    public static void main(String[] args) {\n        Pattern regex = Pattern.compile('+jq(p)+(flags.length ? ', '+flags.join(' | ') : '')+');\n        String text = '+jq(text)+';\n\n        Matcher m = regex.matcher(text);\n        '+(all ? 'while' : 'if')+' (m.find()) {\n            System.out.println(m.group() + " @ " + m.start());\n            for (int i = 1; i <= m.groupCount(); i++) System.out.println("  " + i + ": " + m.group(i));\n        }\n'+(repl ? '        System.out.println(regex.matcher(text).'+(all ? 'replaceAll' : 'replaceFirst')+'('+jq(replFor(repl,'java',groups))+'));\n' : '')+'    }\n}\n';
+  }
+  if(id==='csharp'){
+    const opts = [I && 'RegexOptions.IgnoreCase', M && 'RegexOptions.Multiline', S && 'RegexOptions.Singleline'].filter(Boolean);
+    const v = s=>'@"'+s.replace(/"/g,'""')+'"';
+    return 'using System;\nusing System.Text.RegularExpressions;\n\nvar regex = new Regex('+v(p)+', '+(opts.length ? opts.join(' | ') : 'RegexOptions.None')+', TimeSpan.FromSeconds(1));\nvar text = '+jq(text)+';\n\n'+(all ? 'foreach (Match m in regex.Matches(text))\n{' : 'var m = regex.Match(text);\nif (m.Success)\n{')+'\n    Console.WriteLine($"{m.Value} @ {m.Index}");\n    foreach (var name in regex.GetGroupNames())\n        if (name != "0") Console.WriteLine($"  {name}: {m.Groups[name].Value}");\n}\n'+(repl ? 'Console.WriteLine(regex.Replace(text, '+v(replFor(repl,'net',groups))+(all ? '' : ', 1')+'));\n' : '');
+  }
+  if(id==='php'){
+    const flags = (I?'i':'')+(M?'m':'')+(S?'s':'')+'u';
+    const src = p.replace(/\\.|~/g, x=>x==='~' ? '\\~' : x);
+    return '<?php\n$regex = '+phpStr('~'+src+'~'+flags)+';\n$text = '+multi(text, phpStr)+';\n\n'+(all ? 'preg_match_all($regex, $text, $matches, PREG_SET_ORDER);\nforeach ($matches as $m) {\n    print_r($m);\n}\n' : 'if (preg_match($regex, $text, $m)) {\n    print_r($m);\n}\n')+(repl ? 'echo preg_replace($regex, '+multi(replFor(repl,'num',groups), phpStr)+', $text'+(all ? '' : ', 1')+'), PHP_EOL;\n' : '');
+  }
+  if(id==='go'){
+    const inl = (I?'i':'')+(M?'m':'')+(S?'s':''), src = (inl ? '(?'+inl+')' : '')+p, lit = src.includes('`') ? jq(src) : '`'+src+'`';
+    return 'package main\n\nimport (\n\t"fmt"\n\t"regexp"\n)\n\nfunc main() {\n\tre := regexp.MustCompile('+lit+')\n\ttext := '+jq(text)+'\n\n'+(all ? '\tfor _, m := range re.FindAllStringSubmatch(text, -1) {\n\t\tfmt.Printf("%q\\n", m)\n\t}\n' : '\tfmt.Printf("%q\\n", re.FindStringSubmatch(text))\n')+(repl ? '\tfmt.Println(re.ReplaceAllString(text, '+jq(replFor(repl,'brace',groups))+'))\n' : '')+'}\n';
+  }
+  if(id==='rust'){
+    const inl = (I?'i':'')+(M?'m':'')+(S?'s':''), src = (inl ? '(?'+inl+')' : '')+p;
+    return '// Cargo.toml: regex = "1"\nuse regex::Regex;\n\nfn main() {\n    let re = Regex::new('+rustStr(src)+').unwrap();\n    let text = '+(/[\r\n]/.test(text) ? jq(text).replace(/\\u([0-9a-f]{4})/g,'\\u{$1}') : rustStr(text))+';\n\n'+(all ? '    for caps in re.captures_iter(text) {\n        println!("{:?}", caps);\n    }\n' : '    if let Some(caps) = re.captures(text) {\n        println!("{:?}", caps);\n    }\n')+(repl ? '    println!("{}", re.'+(all ? 'replace_all' : 'replace')+'(text, '+rustStr(replFor(repl,'brace',groups))+'));\n' : '')+'}\n';
+  }
+  if(id==='ruby'){
+    const flags = (I?'i':'')+(S?'m':''), src = p.replace(/\\.|[\/#]/g, x=>x.length===1 ? '\\'+x : x), rs = s=>"'"+s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";
+    return 'regex = /'+src+'/'+flags+'\ntext = '+multi(text, rs)+'\n\n'+(all ? 'text.scan(regex) do\n  m = Regexp.last_match\n  puts "#{m[0]} @ #{m.begin(0)} #{m.captures.inspect}"\nend\n' : 'm = regex.match(text)\nputs "#{m[0]} @ #{m.begin(0)} #{m.captures.inspect}" if m\n')+(repl ? 'puts text.'+(all ? 'gsub' : 'sub')+'(regex, '+multi(replFor(repl,'ruby',groups), rs)+')\n' : '');
+  }
+  if(id==='kotlin'){
+    const opts = [I && 'RegexOption.IGNORE_CASE', M && 'RegexOption.MULTILINE', S && 'RegexOption.DOT_MATCHES_ALL'].filter(Boolean);
+    return 'fun main() {\n    val regex = Regex('+ktStr(p)+(opts.length ? ', setOf('+opts.join(', ')+')' : '')+')\n    val text = '+ktStr(text)+'\n\n'+(all ? '    for (m in regex.findAll(text)) {\n        println("${m.value} @ ${m.range.first} ${m.groupValues.drop(1)}")\n    }\n' : '    regex.find(text)?.let { m ->\n        println("${m.value} @ ${m.range.first} ${m.groupValues.drop(1)}")\n    }\n')+(repl ? '    println(regex.'+(all ? 'replace' : 'replaceFirst')+'(text, '+ktStr(replFor(repl,'java',groups))+'))\n' : '')+'}\n';
+  }
+  if(id==='swift'){
+    const opts = [I && '.caseInsensitive', M && '.anchorsMatchLines', S && '.dotMatchesLineSeparators'].filter(Boolean);
+    const q = s=>jq(s).replace(/\\u([0-9a-f]{4})/g,'\\u{$1}');
+    return 'import Foundation\n\nlet regex = try! NSRegularExpression(pattern: '+swiftStr(p)+', options: ['+opts.join(', ')+'])\nlet text = '+q(text)+'\nlet range = NSRange(text.startIndex..., in: text)\n\n'+(all ? 'for m in regex.matches(in: text, range: range) {' : 'if let m = regex.firstMatch(in: text, range: range) {')+'\n    for i in 0..<m.numberOfRanges {\n        if let r = Range(m.range(at: i), in: text) { print(i, text[r]) }\n    }\n}\n'+(repl ? 'print(regex.stringByReplacingMatches(in: text, range: '+(all ? 'range' : 'regex.rangeOfFirstMatch(in: text, range: range)')+', withTemplate: '+q(replFor(repl,'swift',groups))+'))\n' : '');
+  }
+  const opts = [I && 'IgnoreCase', M && 'Multiline', S && 'Singleline'].filter(Boolean);
+  return '$regex = [regex]::new('+psStr(p)+(opts.length ? ", [System.Text.RegularExpressions.RegexOptions]'"+opts.join(', ')+"'" : '')+')\n$text = '+psStr(text)+'\n\n'+(all ? 'foreach ($m in $regex.Matches($text)) {' : '$m = $regex.Match($text)\nif ($m.Success) {')+'\n    "$($m.Value) @ $($m.Index)"\n    foreach ($name in $regex.GetGroupNames()) { if ($name -ne "0") { "  ${name}: $($m.Groups[$name].Value)" } }\n}\n'+(repl ? '$regex.Replace($text, '+psStr(replFor(repl,'net',groups))+(all ? '' : ', 1')+')\n' : '');
+}
+function renderCode(){
+  const id = $('#codeLang').value || 'js', warn = $('#codeWarn'), L = LANGS[id];
+  warn.textContent = '';
+  const add = m=>warn.append(el('div',{cls:'msg bad', text:m}));
+  if(!DOC.blocks.length || problems(DOC).length){ $('#code').textContent = ''; return; }
+  let look = false, ref = false, behind = false;
+  walk(DOC.blocks, n=>{ if(n.t==='look'){ look = true; if(n.k.includes('behind')) behind = true; } if(n.t==='ref') ref = true; });
+  if((id==='go' || id==='rust') && (look || ref)){ add(t('wNo',{l:L.n})); $('#code').textContent = ''; return; }
+  if(id==='python' && behind) add(t('wPyB'));
+  if(['csharp','ps','rust','swift'].includes(id) && /\\[dswbDSWB]/.test(build(DOC,L.f))) add(t('wUni'));
+  $('#code').textContent = genCode(id, DOC);
+}
+
+/* ================= Biblioteca, importação e exportação ================= */
+function renderLib(){
+  const ul = $('#libList'); ul.textContent = '';
+  if(!LIB.length) ul.append(el('li',{cls:'note', text:t('libEmpty')}));
+  LIB.forEach(d=>{
+    ul.append(el('li',{},[el('span',{},[el('b',{text:d.name || t('untitled')}), el('small',{text:literal(build(d,'js'), d.flags).slice(0,90)})]),
+      el('button',{type:'button', cls:'btn sm', text:t('open'), onclick:()=>load(normDoc(JSON.parse(JSON.stringify(d))))}),
+      el('button',{type:'button', cls:'btn sm', text:t('dup'), onclick:()=>{ const c = normDoc(JSON.parse(JSON.stringify(d))); c.id = uid(); c.name = (d.name || t('untitled'))+' (2)'; LIB.push(c); storeLib(); renderLib(); }}),
+      el('button',{type:'button', cls:'btn sm', text:t('del'), onclick:e=>{ const b = e.currentTarget; if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = t('delQ',{n:d.name || t('untitled')}); return; } LIB = LIB.filter(x=>x!==d); storeLib(); renderLib(); }})]));
+  });
+}
+const storeLib = ()=>lsSet('lib', JSON.stringify(LIB));
+const exportData = items=>JSON.stringify({app:'regexbuilder', version:1, items:items.map(d=>Object.assign({pattern:build(d,'js')}, d))}, null, 2);
+function importText(s){
+  s = s.replace(/^\uFEFF/,'');
+  if(!s.trim()) return;
+  if(/^\s*\{\s*"app"\s*:\s*"regexbuilder"/.test(s)){
+    let o; try{ o = JSON.parse(s); }catch(e){ toast(t('badFile')); return; }
+    const items = (Array.isArray(o.items) ? o.items : []).slice(0,500).map(normDoc);
+    if(!items.length){ toast(t('badFile')); return; }
+    items.forEach(d=>{ const i = LIB.findIndex(x=>x.id===d.id); if(i>=0 && JSON.stringify(LIB[i])!==JSON.stringify(d)) d.id = uid(); if(!LIB.some(x=>x.id===d.id)) LIB.push(d); });
+    storeLib(); renderLib(); load(normDoc(JSON.parse(JSON.stringify(items[0])))); toast(t('imported',{n:items.length}));
+    return;
+  }
+  try{
+    const r = parseInput(s.slice(0,20000));
+    const d = normDoc({blocks:r.blocks, flags:r.flags===null ? DOC.flags : r.flags, text:DOC.text, tests:DOC.tests});
+    load(d); $('#imp').value = ''; toast(t('imported',{n:1}));
+  }catch(e){ if(!e || !e.pos) throw e; toast(t('eParse',{p:e.pos, e:e.e})); }
+}
+async function importFile(f){ if(!f) return; if(f.size>5*1024*1024){ toast(t('badFile')); return; } importText(await f.text()); }
+
+/* ---- a partir de um exemplo ---- */
+function fromExample(sample, whole, variable){
+  const kind = c=>/\d/.test(c) ? 'digit' : /[A-Z]/.test(c) ? 'upper' : /[a-z]/.test(c) ? 'lower' : /\p{L}/u.test(c) ? 'uletter' : /\s/.test(c) ? 'space' : 'lit';
+  const parts = sample.match(/\p{L}+|\d+|\s+|[^\p{L}\d\s]+/gu) || [];
+  const out = parts.map(p=>{
+    let k = kind(p[0]);
+    if(/^\p{L}/u.test(p)){ const ks = new Set(Array.from(p).map(kind)); k = ks.has('uletter') ? 'uletter' : ks.size>1 ? 'letter' : k; }
+    if(k==='lit') return mk('lit',{v:p});
+    const len = Array.from(p).length;
+    return mk('cls',{k, neg:false, q:variable ? {min:1,max:null,lazy:false} : {min:len,max:len,lazy:false}});
+  });
+  if(whole && out.length){ out.unshift(mk('anc',{k:'start'})); out.push(mk('anc',{k:'end'})); }
+  return out;
+}
+function demoDoc(){
+  const g = (name, re)=>mk('grp',{cap:'name', name:t(name), note:'', branches:branchesOf(re)});
+  return normDoc({name:t('demoName'), flags:'g', blocks:[mk('anc',{k:'wordB'}), g('day','0[1-9]|[12]\\d|3[01]'), mk('lit',{v:'/'}), g('month','0[1-9]|1[0-2]'), mk('lit',{v:'/'}), g('year','\\d{4}'), mk('anc',{k:'wordB'})],
+    text:t('demoText'), repl:'$<'+t('year')+'>-$<'+t('month')+'>-$<'+t('day')+'>', tests:[{s:'05/03/2027', ok:true},{s:'32/03/2027', ok:false},{s:'5/3/27', ok:false}]});
+}
+
+/* ================= Interface ================= */
+function renderAll(){
+  $$('[data-flag]').forEach(c=>{ c.checked = DOC.flags.includes(c.dataset.flag); });
+  $('#text').value = DOC.text; $('#repl').value = DOC.repl; $('#name').value = DOC.name; $('#desc').value = DOC.desc;
+  renderCanvas(); renderTests(); update();
+}
+function applyLang(lg){
+  LG = lg; lsSet('lang', lg);
+  document.documentElement.lang = lg==='pt' ? 'pt-BR' : lg;
+  document.title = t('title');
+  $$('[data-i]').forEach(e=>{ e.textContent = t(e.dataset.i); });
+  $$('[data-ph]').forEach(e=>{ e.placeholder = t(e.dataset.ph); });
+  $('#lang').value = lg;
+  themeLabel();
+  const hl = $('#helpList'); hl.textContent = ''; ['h1','h2','h3','h4'].forEach(k=>hl.append(el('li',{text:t(k)})));
+  renderPalette(); renderLib(); renderAll();
+}
+function themeLabel(){ $('#bTheme').textContent = t(document.documentElement.dataset.theme==='dark' ? 'light' : 'dark'); }
+function bind(){
+  document.addEventListener('pointerdown', dragDown);
+  document.addEventListener('pointermove', dragMove);
+  document.addEventListener('pointerup', ()=>dragEnd(true));
+  document.addEventListener('pointercancel', ()=>dragEnd(false));
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape') dragEnd(false);
+    if((e.ctrlKey||e.metaKey) && !e.target.closest('input,textarea')){ const k = e.key.toLowerCase(); if(k==='z'){ e.preventDefault(); travel(e.shiftKey ? 1 : -1); } else if(k==='y'){ e.preventDefault(); travel(1); } }
+  });
+  /* colar fora de um campo: a expressão colada vira blocos */
+  document.addEventListener('paste', e=>{ if(e.target.closest && e.target.closest('input,textarea')) return; const s = e.clipboardData && e.clipboardData.getData('text'); if(s){ e.preventDefault(); importText(s); } });
+  addEventListener('dragover', e=>{ if(e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
+  addEventListener('drop', e=>{ if(e.dataTransfer && e.dataTransfer.files.length){ e.preventDefault(); importFile(e.dataTransfer.files[0]); } });
+  $('#lang').onchange = e=>applyLang(e.target.value);
+  $('#bTheme').onclick = ()=>{ const d = document.documentElement; d.dataset.theme = d.dataset.theme==='dark' ? 'light' : 'dark'; lsSet('theme', d.dataset.theme); themeLabel(); };
+  $('#bHelp').onclick = ()=>$('#helpDlg').showModal();
+  $('#bHelpClose').onclick = ()=>$('#helpDlg').close();
+  $('#bUndo').onclick = ()=>travel(-1);
+  $('#bRedo').onclick = ()=>travel(1);
+  $('#bNew').onclick = ()=>load(normDoc({}));
+  $('#bDemo').onclick = ()=>load(demoDoc());
+  const make = ()=>{ const s = $('#exText').value; if(!s) return; load(normDoc({blocks:fromExample(s, $('#exWhole').checked, $('#exVar').checked), flags:'g', text:s, tests:[{s, ok:true}]})); };
+  $('#bFromEx').onclick = make;
+  $('#exText').onkeydown = e=>{ if(e.key==='Enter') make(); };
+  $$('[data-flag]').forEach(c=>c.onchange = ()=>{ DOC.flags = $$('[data-flag]').filter(x=>x.checked).map(x=>x.dataset.flag).join(''); snapshot(); renderLib(); update(); });
+  $('#bCopy').onclick = ()=>copyText($('#out').textContent);
+  const tabs = $$('[data-tab]');
+  tabs.forEach((b,i)=>{ b.onclick = ()=>setTab(b.dataset.tab); b.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(d){ const n = tabs[(i+d+tabs.length)%tabs.length]; setTab(n.dataset.tab); n.focus(); } }; });
+  $('#text').oninput = e=>{ DOC.text = e.target.value; run(); renderTab(); later(); };
+  $('#repl').oninput = e=>{ DOC.repl = e.target.value; run(); later(); };
+  $('#name').oninput = e=>{ DOC.name = e.target.value; later(); };
+  $('#desc').oninput = e=>{ DOC.desc = e.target.value; later(); };
+  $('#bAddTest').onclick = ()=>{ DOC.tests.push({s:'', ok:true}); snapshot(); renderTests(); run(); const i = $$('#tests input'); i[i.length-1].focus(); };
+  const sel = $('#codeLang'); Object.keys(LANGS).forEach(k=>sel.append(el('option',{value:k, text:LANGS[k].n})));
+  sel.onchange = ()=>{ lsSet('code', sel.value); renderCode(); };
+  if(LANGS[lsGet('code')]) sel.value = lsGet('code');
+  $('#bCopyCode').onclick = ()=>copyText($('#code').textContent);
+  $('#bSaveCode').onclick = ()=>{ if($('#code').textContent) download((sel.value==='java' ? 'Main' : slug(DOC.name))+'.'+LANGS[sel.value].ext, $('#code').textContent); };
+  $('#bSave').onclick = ()=>{
+    const c = normDoc(JSON.parse(JSON.stringify(DOC))), i = LIB.findIndex(x=>x.id===c.id);
+    if(i>=0) LIB[i] = c; else LIB.push(c);
+    toast(t(storeLib() ? 'saved' : 'noSave')); renderLib(); snapshot();
+  };
+  $('#bImpText').onclick = ()=>importText($('#imp').value);
+  $('#bImpFile').onclick = ()=>$('#file').click();
+  $('#file').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; importFile(f); };
+  $('#bExpOne').onclick = ()=>download(slug(DOC.name)+'.regex.json', exportData([DOC]), 'application/json');
+  $('#bExpAll').onclick = ()=>download('regex-library.json', exportData(LIB), 'application/json');
+  addEventListener('pagehide', ()=>lsSet('draft', JSON.stringify(DOC)));
+}
+(function init(){
+  document.documentElement.dataset.theme = lsGet('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const h = location.hash.slice(1), want = LI[h]!==undefined ? h : (lsGet('lang') || (navigator.language || 'pt').slice(0,2).toLowerCase());
+  try{ const l = JSON.parse(lsGet('lib') || '[]'); if(Array.isArray(l)) LIB = l.map(normDoc); }catch(e){}
+  try{ const d = JSON.parse(lsGet('draft') || 'null'); if(d) DOC = normDoc(d); }catch(e){}
+  bind();
+  setTab('test');
+  applyLang(LI[want]!==undefined ? want : 'pt');
+  snapshot();
+})();
+</script>
+</body>
+</html>

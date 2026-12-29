@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Montador de Regex: manual · Giovani Perotto Mesquita</title>
+<meta name="description" content="Manual do Montador de Regex, app em um único arquivo HTML para criar expressões regulares arrastando blocos, simular, guardar casos de teste, gerar código em várias linguagens e importar ou exportar.">
+<meta name="author" content="Giovani Perotto Mesquita">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta alegre: roxo e magenta vibrantes, amarelo-girassol, verde-água e coral */
+    --bg: #FFF7EC;
+    --surface: #FFFFFF;
+    --ink: #2B1B3D;
+    --text: #3E3350;
+    --muted: #756986;
+    --line: #F1E2CF;
+    --accent: #0E8074;
+    --accent-soft: #E2F6F2;
+    --accent-strong: #5B2A86;
+    --navy: #5B2A86;
+    --navy-deep: #C2185B;
+    --on-navy: #FFFFFF;
+    --on-navy-muted: #FCE4F0;
+    --gold: #FFB703;
+    --gold-ink: #B35300;
+    --gold-soft: #FFF1C9;
+    --coral: #FF6B6B;
+    --sky: #3A86FF;
+    --mint: #2A9D8F;
+    --pink: #EF476F;
+    --sans: "Hanken Grotesk", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1A1328; --surface: #241A36; --ink: #F7F0FF; --text: #E2D8F0; --muted: #A898C0;
+      --line: #3A2D52; --accent: #5FD3C4; --accent-soft: #1D3A38; --accent-strong: #C9A7F5;
+      --navy: #3D1A5C; --navy-deep: #7A1240; --gold: #FFC94D; --gold-ink: #FFC94D; --gold-soft: #3A2E12;
+      --coral: #FF8A8A; --sky: #6FA8FF; --mint: #4CC3B3; --pink: #FF6F91;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* navegação */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
+    border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 1rem; }
+  .brand { font-family: var(--serif); font-weight: 600; color: var(--accent-strong); text-decoration: none; font-size: 1.05rem; }
+  .nav ul { list-style: none; display: flex; gap: 1.4rem; margin: 0; padding: 0; }
+  .nav ul a { color: var(--muted); text-decoration: none; font-size: 0.93rem; font-weight: 500; }
+  .nav ul a:hover, .nav ul a[aria-current="page"] { color: var(--ink); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang { position: relative; }
+  .lang button { font: inherit; cursor: pointer; }
+  .lang .flag { width: 18px; height: 12px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .lang-current { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem 0.3rem 0.55rem; }
+  .lang-current:hover { border-color: var(--muted); }
+  .lang-now { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .lang .chev { width: 12px; height: 12px; color: var(--muted); transition: transform .15s ease; }
+  .lang-current[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .lang-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10.5rem; padding: 0.3rem; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .lang-list[hidden] { display: none; }
+  .lang-list [role="option"] { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; }
+  .lang-list [role="option"]:hover, .lang-list [role="option"]:focus-visible { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+  .lang-list [role="option"][aria-selected="true"] { color: var(--accent-strong); font-weight: 600; }
+  .lang-list [role="option"][aria-selected="true"]::after { content: "✓"; margin-left: auto; }
+  @media (max-width: 480px) { .lang-now { font-size: 0; gap: 0; } }
+  [hidden] { display: none !important; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: linear-gradient(90deg, var(--coral), var(--gold), var(--mint)); }
+
+  /* abertura */
+  .hero-band {
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(255,255,255,.07), transparent 60%),
+      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 100%);
+    border-top: 4px solid var(--gold); color: var(--on-navy);
+  }
+  .hero { padding: 3.5rem 0 3.5rem; max-width: 820px; }
+  .crumb { margin: 0 0 1.4rem; font-size: 0.92rem; }
+  .crumb a { color: var(--on-navy-muted); text-decoration: none; }
+  .crumb a:hover { color: var(--gold); }
+  .eyebrow { color: var(--gold); font-weight: 600; font-size: 1rem; margin: 0 0 0.7rem; }
+  h1 { font-family: var(--serif); font-weight: 600; color: var(--on-navy); font-size: clamp(2.3rem, 5.5vw, 3.8rem); line-height: 1.05; letter-spacing: -0.025em; margin: 0; }
+  .dek { font-family: var(--serif); font-style: italic; font-size: clamp(1.1rem, 2.2vw, 1.35rem); color: var(--on-navy-muted); margin: 1.1rem 0 1.6rem; max-width: 58ch; }
+  .byline { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 0.92rem; color: var(--on-navy-muted); }
+  .byline strong { color: var(--on-navy); font-weight: 600; }
+  .byline .credit { margin-left: auto; font-style: italic; }
+
+  /* layout do artigo */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem; padding: 3rem 0 4rem; align-items: start; }
+  .toc { position: sticky; top: 82px; font-size: 0.92rem; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .toc h2 { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 0 0 0.7rem; border: 0; padding: 0; }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; border-left: 2px solid var(--line); }
+  .toc li { counter-increment: toc; }
+  .toc a { display: block; padding: 0.3rem 0 0.3rem 1rem; margin-left: -2px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; line-height: 1.35; }
+  .toc a::before { content: counter(toc) ". "; color: var(--gold-ink); font-weight: 600; }
+  .toc a:hover { color: var(--ink); }
+  .toc a[aria-current="true"] { color: var(--accent-strong); border-left-color: var(--gold); font-weight: 600; }
+
+  article { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: var(--radius); padding: 3rem clamp(1.25rem, 4vw, 3.5rem); min-width: 0; }
+  article section + section { margin-top: 3.2rem; }
+  article h2 { font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: clamp(1.5rem, 2.8vw, 1.9rem); letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 1.1rem; padding-left: 0.9rem; border-left: 3px solid var(--gold); }
+  article h3 { font-family: var(--sans); font-size: 1.1rem; font-weight: 600; color: var(--ink); margin: 2rem 0 0.8rem; }
+  article p, article li { font-family: var(--serif); font-size: 1.12rem; line-height: 1.7; color: var(--text); }
+  article p { margin: 0 0 1.1rem; max-width: 68ch; }
+  article ul, article ol { margin: 0 0 1.1rem; padding-left: 1.4rem; max-width: 68ch; }
+  article li { margin-bottom: 0.3rem; }
+  article strong { color: var(--ink); }
+  sup a { font-family: var(--sans); font-size: 0.72rem; font-weight: 700; text-decoration: none; padding: 0 0.15em; }
+
+  figure { margin: 2rem 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #FFF7EC; }
+  figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--muted); text-align: center; font-family: var(--sans); line-height: 1.5; }
+
+  blockquote { margin: 1.5rem 0; padding: 1.2rem 1.5rem; background: var(--accent-soft); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; }
+  blockquote p { font-size: 1.05rem; margin: 0 0 0.8rem; }
+  blockquote p:last-child { margin-bottom: 0; }
+  blockquote.pull p { font-size: clamp(1.15rem, 2.3vw, 1.35rem); font-style: italic; line-height: 1.45; color: var(--ink); }
+  blockquote cite { font-family: var(--sans); font-size: 0.88rem; font-style: normal; color: var(--muted); }
+
+  /* tabelas */
+  .table-wrap { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  thead th { background: var(--gold-soft); color: var(--ink); font-weight: 600; }
+  tbody th { color: var(--ink); font-weight: 600; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  td code, th code { font-size: 0.9em; }
+
+  /* mitos */
+  .myths { list-style: none; padding: 0; margin: 1.5rem 0; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  .myths li { margin: 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-top: 4px solid var(--coral); border-radius: 10px; }
+  .myths li:nth-child(4n+2) { border-top-color: var(--sky); }
+  .myths li:nth-child(4n+3) { border-top-color: var(--mint); }
+  .myths li:nth-child(4n+4) { border-top-color: var(--gold); }
+  .myths h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .myths p { margin: 0; font-size: 1rem; line-height: 1.6; }
+
+  /* para fixar */
+  .recap { margin: 1.8rem 0 0; padding: 1.1rem 1.4rem; background: var(--gold-soft); border-left: 4px solid var(--mint); border-radius: 0 10px 10px 0; }
+  .recap h3 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: .05em; text-transform: uppercase; color: var(--gold-ink); }
+  .recap ul { margin: 0; padding-left: 1.2rem; }
+  .recap li { font-family: var(--sans); font-size: 0.98rem; line-height: 1.55; margin-bottom: 0.25rem; }
+
+  /* revisão rápida */
+  .quiz { display: grid; gap: 0.7rem; margin: 1.5rem 0; }
+  .quiz details { border: 1px solid var(--line); border-left: 4px solid var(--sky); border-radius: 0 10px 10px 0; padding: 0.8rem 1.1rem; }
+  .quiz details:nth-child(3n+2) { border-left-color: var(--pink); }
+  .quiz details:nth-child(3n+3) { border-left-color: var(--mint); }
+  .quiz summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); line-height: 1.45; }
+  .quiz details[open] summary { margin-bottom: 0.5rem; }
+  .quiz p { margin: 0; font-size: 1.02rem; }
+
+  .refs { font-family: var(--sans); padding-left: 1.4rem; margin: 0; }
+  .refs li { font-family: var(--sans); font-size: 0.92rem; line-height: 1.55; margin-bottom: 0.7rem; word-break: break-word; }
+  .refs li:target { background: var(--gold-soft); border-radius: 6px; }
+
+  .back { display: inline-block; margin-top: 1rem; font-family: var(--sans); font-size: 0.85rem; text-decoration: none; }
+
+  footer { background: var(--navy-deep); color: var(--on-navy-muted); border-top: 3px solid var(--gold); padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom, 0px)); font-size: 0.88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  footer a { color: var(--on-navy); text-decoration: none; }
+  footer a:hover { color: var(--gold); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+  }
+  @media (max-width: 760px) {
+    .myths { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .nav ul { display: none; }
+    .hero { padding: 2.5rem 0; }
+    .wrap { padding: 0 1rem; }
+    article p, article li { font-size: 1.05rem; }
+    th, td { padding: 0.6rem 0.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    .nav, .toc, footer, .back, .crumb { display: none !important; }
+    body { background: #fff; }
+    .hero-band { background: none; color: #111; border: 0; }
+    .hero-band h1 { color: #5B2A86; }
+    .dek, .byline, .byline strong { color: #333; }
+    .layout { display: block; padding: 0; }
+    article { border: 0; padding: 0; }
+    .table-wrap { overflow: visible; }
+    figure, blockquote, .myths li, .recap, .quiz details, tr { break-inside: avoid; }
+  }
+
+  /* blocos de código (Gherkin) */
+  pre.code { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: #2B1B3D; color: #F7F0FF; border-radius: 10px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.92rem; line-height: 1.6; tab-size: 2; }
+  pre.code code { font-family: inherit; white-space: pre; }
+  pre.code .k { color: #FFB703; font-weight: 700; }
+  pre.code .s { color: #5FD3C4; font-weight: 700; }
+  pre.code .c { color: #A898C0; }
+  pre.code .p { color: #C9A7F5; }
+  article code { font-family: Consolas, "Courier New", monospace; font-size: 0.92em; }
+  article :not(pre) > code { background: var(--accent-soft); color: var(--ink); padding: 0.05em 0.35em; border-radius: 4px; }
+
+  /* fórmulas */
+  pre.formula { margin: 1.2rem 0 1.5rem; padding: 1rem 1.2rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 0.95rem; line-height: 1.5; }
+
+  /* glossário */
+  dl.glossary { margin: 1.2rem 0; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  dl.glossary dt, dl.glossary dd { margin: 0; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 0.95rem; line-height: 1.5; }
+  dl.glossary dt { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--gold-soft) 60%, var(--surface)); }
+  dl.glossary dd { color: var(--text); }
+  dl.glossary dt:nth-last-of-type(1), dl.glossary dd:last-of-type { border-bottom: 0; }
+  @media (max-width: 720px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dt { border-bottom: 0; padding-bottom: 0.2rem; } }
+
+  /* figuras geradas pelo PlantUML e código recolhível */
+  figure.puml img { width: auto; max-width: 100%; margin: 0 auto; background: #FFFFFF; padding: 12px; }
+  details.codebox { margin: 1rem 0 1.5rem; border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 1rem; }
+  details.codebox summary { cursor: pointer; font-family: var(--sans); font-weight: 600; color: var(--ink); }
+  details.codebox pre.code { max-height: 480px; overflow: auto; }
+
+  /* nota de atenção */
+  aside.note { margin: 1.2rem 0 1.5rem; padding: 0.8rem 1.1rem; background: var(--gold-soft); color: var(--ink); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; }
+  aside.note p { margin: 0; }
+
+  /* link para o simulador e teclas */
+  .launch { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-weight: 600; font-size: 1rem; background: var(--accent-strong); color: var(--surface); text-decoration: none; padding: 0.65rem 1.2rem; border-radius: 10px; }
+  .launch:hover { background: var(--navy-deep); color: #FFFFFF; }
+  kbd { font-family: var(--sans); font-size: 0.85em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; white-space: nowrap; }
+  .promptbox { position: relative; margin: 1rem 0 1.6rem; }
+  .promptbox pre.code { margin: 0; padding-top: 2.6rem; max-height: 420px; overflow: auto; }
+  .promptbox pre.code code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .promptbox .copy { position: absolute; top: 8px; right: 14px; z-index: 1; font: 600 0.8rem var(--sans); color: #2B1B3D; background: #FFB703; border: 0; border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+  /* figura larga rola de lado em telas pequenas (CLAUDE.md, seção 6) */
+  @media (max-width: 720px) { figure { overflow-x: auto; } figure img { width: 680px; max-width: none; } figure figcaption { position: sticky; left: 0; max-width: calc(100vw - 3rem); } }
+  /* endereços longos em código quebram linha em vez de alargar a página */
+  article p code, article li code, article td code { overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .table-wrap table.wide { min-width: 640px; } }
+  .syntax td:first-child { min-width: 14rem; } .syntax td:first-child code { overflow-wrap: normal; word-break: keep-all; }
+  @media (max-width: 720px) { .syntax td:first-child { min-width: 11rem; } }
+</style>
+</head>
+<body id="top">
+
+<nav class="nav" aria-label="Navegação do site">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-home>Giovani Perotto Mesquita</a>
+    <div class="nav-right">
+      <ul>
+        <li><a href="index.html" data-home>Início</a></li>
+        <li><a href="about.html" data-about>Sobre</a></li>
+        <li><a href="resume.html" data-resume>Currículo</a></li>
+        <li><a href="projects.html" data-projects aria-current="page">Projetos</a></li>
+        <li><a href="contact.html" data-contact>Contato</a></li>
+      </ul>
+      <div class="lang">
+        <button type="button" class="lang-current" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" data-label="Idioma / Language / Lingua" aria-label="Idioma / Language / Lingua: Português"><span class="lang-now"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg>PT</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="lang-list" id="lang-list" role="listbox" aria-label="Idioma / Language / Lingua" hidden>
+          <button type="button" role="option" id="tab-pt" aria-controls="pt" aria-selected="true" lang="pt-BR" data-code="PT"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FEDF00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.8 6.3c2.1-.6 4.5-.2 6.4 1" stroke="#fff" stroke-width=".7" fill="none"/></svg><span>Português</span></button>
+          <button type="button" role="option" id="tab-en" aria-controls="en" aria-selected="false" lang="en" tabindex="-1" data-code="EN"><svg class="flag" viewBox="0 0 19 10" aria-hidden="true"><rect width="19" height="10" fill="#B22234"/><rect y="0.769" width="19" height="0.769" fill="#fff"/><rect y="2.308" width="19" height="0.769" fill="#fff"/><rect y="3.846" width="19" height="0.769" fill="#fff"/><rect y="5.385" width="19" height="0.769" fill="#fff"/><rect y="6.923" width="19" height="0.769" fill="#fff"/><rect y="8.462" width="19" height="0.769" fill="#fff"/><rect width="7.6" height="5.385" fill="#3C3B6E"/></svg><span>English</span></button>
+          <button type="button" role="option" id="tab-it" aria-controls="it" aria-selected="false" lang="it" tabindex="-1" data-code="IT"><svg class="flag" viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg><span>Italiano</span></button>
+          <button type="button" role="option" id="tab-es" aria-controls="es" aria-selected="false" lang="es" tabindex="-1" data-code="ES"><svg class="flag" viewBox="0 0 750 500" aria-hidden="true"><rect width="750" height="500" fill="#AA151B"/><rect y="125" width="750" height="250" fill="#F1BF00"/></svg><span>Español</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</nav>
+
+
+<!-- ===================== PT ===================== -->
+<div id="pt" role="tabpanel" aria-labelledby="tab-pt" lang="pt-BR">
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html" data-projects>← Projetos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Montador de Regex: manual</h1>
+      <p class="dek">Como criar, testar e levar para o seu programa uma expressão regular, arrastando blocos, mesmo sem nunca ter escrito uma.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado em <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Revisado e formatado usando Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-pt">
+    <h2 id="toc-pt">Índice</h2>
+    <ol>
+      <li><a href="#intro-pt">O que é o Montador de Regex</a></li>
+      <li><a href="#conceitos-pt">Glossário em linguagem simples</a></li>
+      <li><a href="#tela-pt">A tela, em partes</a></li>
+      <li><a href="#exemplo-pt">Roteiro 1: começar de um exemplo</a></li>
+      <li><a href="#arrastar-pt">Roteiro 2: montar arrastando</a></li>
+      <li><a href="#simular-pt">Roteiro 3: simular, substituir e guardar casos de teste</a></li>
+      <li><a href="#prontos-pt">Blocos prontos</a></li>
+      <li><a href="#codigo-pt">Levar para o programa: o código</a></li>
+      <li><a href="#salvar-pt">Salvar, importar e exportar</a></li>
+      <li><a href="#erros-pt">Erros comuns</a></li>
+      <li><a href="#limites-pt">Limites e privacidade</a></li>
+      <li><a href="#revisao-pt">Revisão rápida</a></li>
+      <li><a href="#referencias-pt">Referências</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-pt" aria-labelledby="h-intro-pt">
+<h2 id="h-intro-pt">O que é o Montador de Regex</h2>
+<p>Uma expressão regular (ou <em>regex</em>) é um padrão que descreve um formato de texto: “três letras maiúsculas, um hífen e quatro dígitos”. Programas usam esse padrão para conferir um campo, achar trechos em um arquivo ou trocar um formato por outro.<sup><a href="#ref-1-pt">[1]</a></sup> O problema é a escrita: <code>^[A-Z]{3}-\d{4}$</code> não diz muito a quem está começando.</p>
+<p>No Montador de Regex você não precisa escrever esses símbolos. Cada pedaço do padrão é um bloco com nome em português; você arrasta, ajusta e o app escreve a expressão, mostra o que ela encontra e gera o código.</p>
+<p><a class="launch" href="regex-builder.html">Abrir o Montador de Regex <span aria-hidden="true">→</span></a></p>
+<p>É um único arquivo HTML, sem instalação. A interface está em português, inglês, italiano e espanhol; o idioma é escolhido no canto superior direito.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="conceitos-pt" aria-labelledby="h-conceitos-pt">
+<h2 id="h-conceitos-pt">Glossário em linguagem simples</h2>
+<dl class="glossary">
+<dt>Ocorrência (match)</dt><dd>Cada trecho do texto que cabe no padrão.</dd>
+<dt>Repetição (quantificador)</dt><dd>Quantas vezes o pedaço anterior pode aparecer: uma, opcional, várias.</dd>
+<dt>Âncora</dt><dd>Não consome letra nenhuma; marca um lugar, como o início ou o fim do texto.</dd>
+<dt>Grupo</dt><dd>Vários pedaços tratados como um só. Um grupo de captura também guarda o trecho encontrado, para usar depois.</dd>
+<dt>Flag (opção)</dt><dd>Um ajuste que vale para a expressão inteira, como ignorar maiúsculas.</dd>
+</dl>
+<p>Você não precisa decorar os símbolos, mas vale reconhecê-los na caixa <strong>Expressão gerada</strong>:<sup><a href="#ref-1-pt">[1]</a></sup></p>
+<div class="table-wrap"><table><thead><tr><th>Símbolo</th><th>Bloco no app</th><th>Significado</th></tr></thead><tbody>
+<tr><td><code>\d</code></td><td>Dígito</td><td>um número de 0 a 9</td></tr>
+<tr><td><code>[A-Z]</code></td><td>Maiúscula</td><td>uma letra de A a Z, sem acento</td></tr>
+<tr><td><code>.</code></td><td>Qualquer caractere</td><td>quase qualquer coisa</td></tr>
+<tr><td><code>{3}</code></td><td>exatamente N</td><td>o pedaço anterior, três vezes</td></tr>
+<tr><td><code>+</code> <code>*</code> <code>?</code></td><td>1 ou mais, 0 ou mais, opcional</td><td>repetições abertas</td></tr>
+<tr><td><code>^</code> <code>$</code></td><td>Início, Fim</td><td>começo e final do texto</td></tr>
+<tr><td><code>|</code></td><td>Um OU outro</td><td>alternativas</td></tr>
+<tr><td><code>( )</code></td><td>Capturar (guardar)</td><td>grupo que guarda o trecho</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="tela-pt" aria-labelledby="h-tela-pt">
+<h2 id="h-tela-pt">A tela, em partes</h2>
+<ul>
+<li><strong>Blocos</strong> (esquerda): as peças, em quatro categorias. Clique acrescenta; arrastar coloca onde você quiser. No toque, puxe pelo ícone de seis pontos <span aria-hidden="true">⠿</span>.</li>
+<li><strong>Começar de um exemplo de texto</strong>: cole um texto e deixe o app propor os blocos.</li>
+<li><strong>Sua expressão</strong>: os blocos em ordem, lidos de cima para baixo. Cada cartão tem botões para subir, descer, agrupar, duplicar e excluir.</li>
+<li><strong>Expressão gerada</strong> (direita): o resultado, as opções e o botão <strong>Copiar</strong>.</li>
+<li>Abas <strong>Simular</strong>, <strong>Explicação</strong>, <strong>Código</strong> e <strong>Salvar e importar</strong>.</li>
+</ul>
+<p>O app abre vazio. Para ver algo pronto, clique em <strong>Carregar exemplo completo</strong>.</p>
+<figure><img src="rc_images/RegexBuilder-tela.png" alt="Tela inicial do Montador de Regex: paleta de blocos à esquerda, montagem vazia no centro com o botão Carregar exemplo completo, e à direita a expressão gerada e a aba Simular."><figcaption>O app como abre: nada montado ainda.</figcaption></figure>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="exemplo-pt" aria-labelledby="h-exemplo-pt">
+<h2 id="h-exemplo-pt">Roteiro 1: começar de um exemplo</h2>
+<p>O caminho mais curto: você tem um código de pedido, como <code>PED-2024/0153</code>, e quer achar outros iguais.</p>
+<ol>
+<li>Em <strong>Começar de um exemplo de texto</strong>, digite <code>PED-2024/0153</code> e clique em <strong>Criar blocos</strong>.</li>
+<li>Veja a expressão: <code>/^[A-Z]{3}-\d{4}\/\d{4}$/g</code>. O app pôs o exemplo na aba <strong>Simular</strong> e criou um caso de teste que passa.</li>
+<li>Em <strong>Texto para testar</strong>, escreva <code>Pedidos PED-2025/0007 e PED-2026/1199.</code> O resultado é <strong>zero</strong> ocorrências.</li>
+<li>Por quê? A opção <strong>o texto inteiro deve casar</strong> pôs um <code>^</code> no começo e um <code>$</code> no fim: serve para validar um campo, não para procurar no meio de uma frase.</li>
+<li>Desmarque a opção e clique em <strong>Criar blocos</strong> de novo. Isso refaz os blocos e volta o texto de teste para o exemplo. Escreva a frase outra vez: agora são duas ocorrências.</li>
+</ol>
+<p>Marcando <strong>quantidades podem variar</strong>, o app troca “exatamente 3” por “1 ou mais”, e o resultado passa a ser <code>[A-Z]+-\d+\/\d+</code>. Use quando os tamanhos mudam de um código para outro.</p>
+<figure><img src="rc_images/RegexBuilder-exemplo.png" alt="Blocos criados a partir do exemplo PED-2024/0153, sem início nem fim, encontrando as duas ocorrências na frase de teste."><figcaption>Sem as âncoras, a expressão encontra os dois pedidos da frase.</figcaption></figure>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="arrastar-pt" aria-labelledby="h-arrastar-pt">
+<h2 id="h-arrastar-pt">Roteiro 2: montar arrastando</h2>
+<p>Agora do zero, para uma etiqueta no formato <code>ABC-1234</code>.</p>
+<ol>
+<li>Clique em <strong>Nova</strong>.</li>
+<li>Arraste <strong>Início</strong> (categoria Texto e posição) para a área <strong>Sua expressão</strong>.</li>
+<li>Arraste <strong>Maiúscula</strong> para baixo dele. Em <strong>Repetição</strong>, escolha <strong>exatamente N</strong> e digite <code>3</code>.</li>
+<li>Arraste <strong>Texto exato</strong> e digite <code>-</code> em <strong>Valor</strong>. O app cuida de escapar os símbolos que têm significado especial.</li>
+<li>Arraste <strong>Dígito</strong>, escolha <strong>exatamente N</strong> e digite <code>4</code>.</li>
+<li>Arraste <strong>Fim</strong>. A expressão é <code>/^[A-Z]{3}-\d{4}$/g</code>.</li>
+<li>Em <strong>Simular</strong>, teste <code>ABC-1234</code> (uma ocorrência) e <code>AB-1234</code> (nenhuma).</li>
+</ol>
+<p>Errou? Use <strong>Desfazer</strong> (Ctrl+Z). Pelo teclado, com um bloco selecionado, Alt+↑ e Alt+↓ movem e Delete exclui. Para juntar blocos, use o botão <code>( )</code> do cartão.</p>
+<figure><img src="rc_images/RegexBuilder-arrastar.png" alt="Cinco blocos montados: Início, Maiúscula 3 vezes, texto exato hífen, Dígito 4 vezes e Fim; na simulação, ABC-1234 com uma ocorrência."><figcaption>A etiqueta pronta, testada à direita.</figcaption></figure>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="simular-pt" aria-labelledby="h-simular-pt">
+<h2 id="h-simular-pt">Roteiro 3: simular, substituir e guardar casos de teste</h2>
+<ol>
+<li>Clique em <strong>Nova</strong> e em <strong>Carregar exemplo completo</strong>: é uma data <code>dd/mm/aaaa</code> com grupos chamados <code>dia</code>, <code>mes</code> e <code>ano</code>.</li>
+<li>Na aba <strong>Simular</strong>, o texto <code>Vence em 05/03/2027 e 31/12/2027.</code> tem duas ocorrências, destacadas e listadas em uma tabela, grupo por grupo.</li>
+<li>Em <strong>Substituir por</strong> está <code>$&lt;ano&gt;-$&lt;mes&gt;-$&lt;dia&gt;</code>. <code>$&lt;nome&gt;</code> insere o que o grupo com aquele nome capturou:<sup><a href="#ref-6-pt">[6]</a></sup> o resultado é <code>Vence em 2027-03-05 e 2027-12-31.</code></li>
+<li>Em <strong>Casos de teste</strong>, os três já passam. Clique em <strong>+ Caso de teste</strong> e digite <code>10-10-2027</code>. Ele aparece como <strong>✘ falhou</strong>, porque está marcado como “deve casar” e usa hífen.</li>
+<li>Troque para <strong>não deve casar</strong>: passa. Ou seja, o teste registra a sua intenção.</li>
+</ol>
+<p>Guarde sempre ao menos um texto que <em>não</em> deve casar. É ele que mostra quando a expressão ficou permissiva demais.</p>
+<figure><img src="rc_images/RegexBuilder-testes.png" alt="Aba Simular com a data: duas ocorrências, tabela com os grupos dia, mes e ano, substituição para aaaa-mm-dd e casos de teste aprovados."><figcaption>Ocorrências, substituição e casos de teste.</figcaption></figure>
+<p>A aba <strong>Explicação</strong> descreve a mesma expressão em frases, bloco por bloco: útil para conferir ou mostrar a alguém.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="prontos-pt" aria-labelledby="h-prontos-pt">
+<h2 id="h-prontos-pt">Blocos prontos</h2>
+<p>A categoria <strong>Prontos (só o formato)</strong> traz CPF, CNPJ, CEP, telefone, datas, hora, e-mail, endereço web, IPv4, UUID, cor hexadecimal, placa Mercosul, número inteiro, valor em R$ e senha forte. Depois de inseridos, são blocos comuns: dá para abrir e mudar.</p>
+<p><strong>Atenção:</strong> eles conferem o <em>formato</em>. Um CPF com dígitos verificadores errados passa, e uma data como 31/02 também. Essa conferência precisa ser feita no seu programa.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="codigo-pt" aria-labelledby="h-codigo-pt">
+<h2 id="h-codigo-pt">Levar para o programa: o código</h2>
+<ol>
+<li>Abra a aba <strong>Código</strong> e escolha a linguagem: JavaScript, TypeScript, Python, Java, C# (.NET), PHP, Go, Rust, Ruby, Kotlin, Swift ou PowerShell.</li>
+<li>Clique em <strong>Copiar</strong> ou <strong>Baixar</strong>.</li>
+</ol>
+<figure><img src="rc_images/RegexBuilder-codigo.png" alt="Aba Código com Python selecionado: re.compile com grupos nomeados, laço de ocorrências e substituição."><figcaption>O exemplo da data em Python.</figcaption></figure>
+<p>Regex não é igual em todo lugar, e o app ajusta o que consegue. Alguns pontos:</p>
+<div class="table-wrap"><table><thead><tr><th>Linguagem</th><th>O que muda</th></tr></thead><tbody>
+<tr><td>Python</td><td>Grupo nomeado é <code>(?P&lt;nome&gt;…)</code>; o “se vier antes” precisa de tamanho fixo; <code>$</code> também casa antes de uma quebra de linha final, por isso o app usa <code>\Z</code>; <code>\d</code> aceita dígitos de outros alfabetos, a menos que se use <code>re.ASCII</code>.<sup><a href="#ref-2-pt">[2]</a></sup></td></tr>
+<tr><td>Rust</td><td>Não há olhar à frente ou atrás nem repetição de grupo capturado; em troca, o tempo de busca tem limite garantido.<sup><a href="#ref-3-pt">[3]</a></sup></td></tr>
+<tr><td>Go</td><td>Tempo linear no tamanho do texto, com a sintaxe RE2,<sup><a href="#ref-4-pt">[4]</a></sup> que também não tem esses dois recursos.<sup><a href="#ref-5-pt">[5]</a></sup> O app avisa em vez de gerar código.</td></tr>
+<tr><td>C# (.NET)</td><td>Os grupos com nome são numerados depois dos sem nome.<sup><a href="#ref-7-pt">[7]</a></sup></td></tr>
+<tr><td>Ruby</td><td>Havendo grupos nomeados, os parênteses sem nome deixam de capturar.<sup><a href="#ref-8-pt">[8]</a></sup></td></tr>
+<tr><td>Java</td><td>Nomes de grupo só com letras sem acento e dígitos, começando por letra.<sup><a href="#ref-9-pt">[9]</a></sup> O app exige o mesmo em todas as linguagens.</td></tr>
+</tbody></table></div>
+<p>A simulação usa o motor JavaScript do navegador. Antes de usar em produção, rode os seus casos de teste também na linguagem de destino.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="salvar-pt" aria-labelledby="h-salvar-pt">
+<h2 id="h-salvar-pt">Salvar, importar e exportar</h2>
+<p>Na aba <strong>Salvar e importar</strong>:</p>
+<ul>
+<li>Dê um nome, anote para que serve e clique em <strong>Salvar</strong>. A biblioteca fica no armazenamento deste navegador; cada item pode ser aberto, duplicado ou excluído (a exclusão pede um segundo clique).</li>
+<li><strong>Exportar esta</strong> gera um arquivo <code>.regex.json</code>; <strong>Exportar biblioteca</strong> gera <code>regex-library.json</code>. Para trazer de volta, use <strong>Importar arquivo</strong> ou arraste o arquivo para a página.</li>
+<li>Já tem uma expressão pronta, como <code>/(\d{4})-(\d{2})/g</code>? Cole no campo de texto e clique em <strong>Importar texto</strong>: ela vira blocos, que você pode ler e alterar.</li>
+</ul>
+<figure><img src="rc_images/RegexBuilder-salvar.png" alt="Aba Salvar e importar com a expressão da data guardada na biblioteca e os botões de importar e exportar."><figcaption>A biblioteca depois de salvar o exemplo.</figcaption></figure>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="erros-pt" aria-labelledby="h-erros-pt">
+<h2 id="h-erros-pt">Erros comuns</h2>
+<ul class="myths">
+<li><h3>“Não encontra nada dentro da frase”</h3><p>Há um bloco Início ou Fim. Eles servem para validar o texto inteiro; para procurar, retire-os.</p></li>
+<li><h3>“Só acha a primeira”</h3><p>Ligue a opção <strong>todas as ocorrências (g)</strong>.</p></li>
+<li><h3>“Ana” não encontra “ANA”</h3><p>Ligue <strong>ignorar maiúsculas (i)</strong>.</p></li>
+<li><h3>“Ação” é cortada no meio</h3><p><strong>Letra (sem acento)</strong> não inclui ç nem vogais acentuadas. Use <strong>Letra (com acento)</strong>.</p></li>
+<li><h3>Pegou texto demais</h3><p>Repetições abertas pegam o máximo possível. Marque <strong>o mínimo possível</strong> ou troque “Qualquer caractere” por algo mais restrito.<sup><a href="#ref-1-pt">[1]</a></sup></p></li>
+<li><h3>“A expressão demorou demais”</h3><p>Repetições dentro de repetições, como <code>(a+)+$</code>, podem fazer o tempo crescer exponencialmente com o texto. Em servidor, isso vira um ataque conhecido como ReDoS.<sup><a href="#ref-10-pt">[10]</a></sup> O app interrompe a busca após 1,5 segundo; o seu programa pode não fazer isso.</p></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="limites-pt" aria-labelledby="h-limites-pt">
+<h2 id="h-limites-pt">Limites e privacidade</h2>
+<ul>
+<li>Nada é enviado pela rede: o texto de teste e a biblioteca ficam no navegador. Limpar os dados do navegador apaga a biblioteca; exporte o que importa.</li>
+<li>A simulação mostra até 500 ocorrências.</li>
+<li>A importação de texto não aceita grupos atômicos, quantificadores possessivos, condicionais nem classes POSIX; o app informa a posição.</li>
+<li>O código gerado foi executado em testes para JavaScript, TypeScript, Python, Java, C# e PowerShell. Para PHP, Go, Rust, Ruby, Kotlin e Swift, foi escrito pelas regras de cada linguagem, sem execução.</li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="revisao-pt" aria-labelledby="h-revisao-pt">
+<h2 id="h-revisao-pt">Revisão rápida</h2>
+<div class="recap"><h3>Para lembrar</h3><ul>
+<li>Início e Fim validam o texto inteiro; sem eles, a expressão procura.</li>
+<li>Guarde textos que devem e que não devem casar.</li>
+<li>Bloco pronto confere formato, não validade.</li>
+<li>Teste de novo na linguagem de destino.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>Como exigir exatamente quatro dígitos?</summary><p>Bloco Dígito com repetição “exatamente N” igual a 4; para o texto inteiro, acrescente Início e Fim.</p></details>
+<details><summary>Para que serve um grupo nomeado?</summary><p>Para guardar um trecho e usá-lo pelo nome, na tabela, na substituição (<code>$&lt;nome&gt;</code>) e no código.</p></details>
+<details><summary>Por que o app não gera código Go para uma senha forte?</summary><p>O bloco usa olhar à frente, que a sintaxe RE2 não tem.</p></details>
+</div>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+
+<section id="referencias-pt" aria-labelledby="h-referencias-pt">
+<h2 id="h-referencias-pt">Referências</h2>
+<ol class="refs">
+<li id="ref-1-pt">MDN Web Docs, <strong>Regular expressions - JavaScript</strong>, acesso em 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions" rel="noopener">developer.mozilla.org</a>. Guia da sintaxe, das flags e dos grupos no JavaScript.</li>
+<li id="ref-2-pt">Python Software Foundation, <strong>re — Regular expression operations</strong>, acesso em 29/12/2026, <a href="https://docs.python.org/3/library/re.html" rel="noopener">docs.python.org</a>. Módulo de expressões regulares do Python.</li>
+<li id="ref-3-pt">docs.rs, <strong>regex - Rust</strong>, acesso em 29/12/2026, <a href="https://docs.rs/regex/latest/regex/" rel="noopener">docs.rs</a>. Biblioteca regex do Rust e suas garantias.</li>
+<li id="ref-4-pt">Go Packages, <strong>regexp package</strong>, acesso em 29/12/2026, <a href="https://pkg.go.dev/regexp" rel="noopener">pkg.go.dev</a>. Pacote de expressões regulares do Go.</li>
+<li id="ref-5-pt">Google, RE2 Wiki, <strong>Syntax</strong>, acesso em 29/12/2026, <a href="https://github.com/google/re2/wiki/Syntax" rel="noopener">github.com</a>. O que a sintaxe RE2 aceita e o que não aceita.</li>
+<li id="ref-6-pt">MDN Web Docs, <strong>String.prototype.replace()</strong>, acesso em 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace" rel="noopener">developer.mozilla.org</a>. Padrões especiais do texto de substituição, como $&lt;Name&gt;.</li>
+<li id="ref-7-pt">Microsoft Learn, <strong>Grouping Constructs in Regular Expressions - .NET</strong>, acesso em 29/12/2026, <a href="https://learn.microsoft.com/en-us/dotnet/standard/base-types/grouping-constructs-in-regular-expressions" rel="noopener">learn.microsoft.com</a>. Como o .NET numera grupos com e sem nome.</li>
+<li id="ref-8-pt">Ruby documentation, <strong>class Regexp</strong>, acesso em 29/12/2026, <a href="https://docs.ruby-lang.org/en/master/Regexp.html" rel="noopener">docs.ruby-lang.org</a>. Capturas nomeadas no Ruby.</li>
+<li id="ref-9-pt">Oracle, <strong>Pattern (Java SE 17 &amp; JDK 17)</strong>, acesso em 29/12/2026, <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/regex/Pattern.html" rel="noopener">docs.oracle.com</a>. Regras de nomes de grupo no Java.</li>
+<li id="ref-10-pt">OWASP Foundation, <strong>Regular expression Denial of Service - ReDoS</strong>, acesso em 29/12/2026, <a href="https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS" rel="noopener">community.owasp.org</a>. Expressões que levam tempo exponencial e o ataque que as explora.</li>
+</ol>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== EN ===================== -->
+<div id="en" role="tabpanel" aria-labelledby="tab-en" lang="en" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#en" data-projects>← Projects</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Regex Builder: manual</h1>
+      <p class="dek">How to create a regular expression, test it and take it into your program by dragging blocks, even if you have never written one.</p>
+      <div class="byline">
+        <span>By <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Published on <time datetime="2026-12-29">29 December 2026</time></span>
+        <span class="credit">Reviewed and formatted using Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-en">
+    <h2 id="toc-en">Contents</h2>
+    <ol>
+      <li><a href="#intro-en">What Regex Builder is</a></li>
+      <li><a href="#conceitos-en">Glossary in plain language</a></li>
+      <li><a href="#tela-en">The screen, in parts</a></li>
+      <li><a href="#exemplo-en">Walkthrough 1: start from a sample</a></li>
+      <li><a href="#arrastar-en">Walkthrough 2: build by dragging</a></li>
+      <li><a href="#simular-en">Walkthrough 3: simulate, replace and keep test cases</a></li>
+      <li><a href="#prontos-en">Ready-made blocks</a></li>
+      <li><a href="#codigo-en">Into your program: the code</a></li>
+      <li><a href="#salvar-en">Save, import and export</a></li>
+      <li><a href="#erros-en">Common mistakes</a></li>
+      <li><a href="#limites-en">Limits and privacy</a></li>
+      <li><a href="#revisao-en">Quick review</a></li>
+      <li><a href="#referencias-en">References</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-en" aria-labelledby="h-intro-en">
+<h2 id="h-intro-en">What Regex Builder is</h2>
+<p>A regular expression (or <em>regex</em>) is a pattern that describes a shape of text: “three uppercase letters, a hyphen and four digits”. Programs use it to check a field, find pieces of a file or swap one format for another.<sup><a href="#ref-1-en">[1]</a></sup> The hard part is writing it: <code>^[A-Z]{3}-\d{4}$</code> says little to a beginner.</p>
+<p>In Regex Builder you do not need to type those symbols. Each piece of the pattern is a block with a plain name; you drag and adjust, and the app writes the expression, shows what it finds and generates code.</p>
+<p><a class="launch" href="regex-builder.html#en">Open Regex Builder <span aria-hidden="true">→</span></a></p>
+<p>It is a single HTML file with nothing to install. The interface is available in Portuguese, English, Italian and Spanish; pick the language in the top right corner.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="conceitos-en" aria-labelledby="h-conceitos-en">
+<h2 id="h-conceitos-en">Glossary in plain language</h2>
+<dl class="glossary">
+<dt>Match</dt><dd>Each piece of the text that fits the pattern.</dd>
+<dt>Repetition (quantifier)</dt><dd>How many times the previous piece may appear: once, optional, several.</dd>
+<dt>Anchor</dt><dd>It consumes no character; it marks a place, such as the start or end of the text.</dd>
+<dt>Group</dt><dd>Several pieces treated as one. A capturing group also keeps what it found, for later use.</dd>
+<dt>Flag (option)</dt><dd>A setting for the whole expression, such as ignoring case.</dd>
+</dl>
+<p>You do not have to memorise the symbols, but it helps to recognise them in the <strong>Generated expression</strong> box:<sup><a href="#ref-1-en">[1]</a></sup></p>
+<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Block in the app</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>\d</code></td><td>Digit</td><td>a number from 0 to 9</td></tr>
+<tr><td><code>[A-Z]</code></td><td>Uppercase</td><td>a letter from A to Z, no accents</td></tr>
+<tr><td><code>.</code></td><td>Any character</td><td>almost anything</td></tr>
+<tr><td><code>{3}</code></td><td>exactly N</td><td>the previous piece, three times</td></tr>
+<tr><td><code>+</code> <code>*</code> <code>?</code></td><td>1 or more, 0 or more, optional</td><td>open repetitions</td></tr>
+<tr><td><code>^</code> <code>$</code></td><td>Start, End</td><td>beginning and end of the text</td></tr>
+<tr><td><code>|</code></td><td>One OR the other</td><td>alternatives</td></tr>
+<tr><td><code>( )</code></td><td>Capture (keep)</td><td>a group that keeps what it found</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="tela-en" aria-labelledby="h-tela-en">
+<h2 id="h-tela-en">The screen, in parts</h2>
+<ul>
+<li><strong>Blocks</strong> (left): the pieces, in four categories. Clicking adds one; dragging puts it where you want. On touch screens, pull the six-dot icon <span aria-hidden="true">⠿</span>.</li>
+<li><strong>Start from a sample text</strong>: paste a text and let the app propose the blocks.</li>
+<li><strong>Your expression</strong>: the blocks in order, read from top to bottom. Each card has buttons to move up, move down, group, duplicate and delete.</li>
+<li><strong>Generated expression</strong> (right): the result, the options and the <strong>Copy</strong> button.</li>
+<li>Tabs <strong>Simulate</strong>, <strong>Explanation</strong>, <strong>Code</strong> and <strong>Save and import</strong>.</li>
+</ul>
+<p>The app opens empty. To see something ready, click <strong>Load a full example</strong>.</p>
+<figure><img src="rc_images/RegexBuilder-tela-en.png" alt="Start screen of Regex Builder: block palette on the left, empty builder in the middle with the Load a full example button, generated expression and Simulate tab on the right."><figcaption>The app as it opens: nothing built yet.</figcaption></figure>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="exemplo-en" aria-labelledby="h-exemplo-en">
+<h2 id="h-exemplo-en">Walkthrough 1: start from a sample</h2>
+<p>The shortest route: you have an order code such as <code>ORD-2024/0153</code> and want to find others like it.</p>
+<ol>
+<li>Under <strong>Start from a sample text</strong>, type <code>ORD-2024/0153</code> and click <strong>Make blocks</strong>.</li>
+<li>Look at the expression: <code>/^[A-Z]{3}-\d{4}\/\d{4}$/g</code>. The app put the sample in the <strong>Simulate</strong> tab and created a test case that passes.</li>
+<li>In <strong>Text to test</strong>, type <code>Orders ORD-2025/0007 and ORD-2026/1199.</code> The result is <strong>zero</strong> matches.</li>
+<li>Why? The option <strong>the whole text must match</strong> added <code>^</code> at the start and <code>$</code> at the end: good for validating a field, not for searching inside a sentence.</li>
+<li>Untick the option and click <strong>Make blocks</strong> again. This rebuilds the blocks and resets the test text to the sample. Type the sentence once more: now there are two matches.</li>
+</ol>
+<p>With <strong>lengths may vary</strong> ticked, the app turns “exactly 3” into “1 or more”, giving <code>[A-Z]+-\d+\/\d+</code>. Use it when sizes change from one code to another.</p>
+<figure><img src="rc_images/RegexBuilder-exemplo-en.png" alt="Blocks created from the sample ORD-2024/0153, without start or end, finding both matches in the test sentence."><figcaption>Without anchors, the expression finds both orders in the sentence.</figcaption></figure>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="arrastar-en" aria-labelledby="h-arrastar-en">
+<h2 id="h-arrastar-en">Walkthrough 2: build by dragging</h2>
+<p>Now from scratch, for a label shaped like <code>ABC-1234</code>.</p>
+<ol>
+<li>Click <strong>New</strong>.</li>
+<li>Drag <strong>Start</strong> (Text and position category) into <strong>Your expression</strong>.</li>
+<li>Drag <strong>Uppercase</strong> below it. Under <strong>Repeat</strong>, choose <strong>exactly N</strong> and type <code>3</code>.</li>
+<li>Drag <strong>Exact text</strong> and type <code>-</code> in <strong>Value</strong>. The app takes care of escaping symbols with a special meaning.</li>
+<li>Drag <strong>Digit</strong>, choose <strong>exactly N</strong> and type <code>4</code>.</li>
+<li>Drag <strong>End</strong>. The expression is <code>/^[A-Z]{3}-\d{4}$/g</code>.</li>
+<li>In <strong>Simulate</strong>, try <code>ABC-1234</code> (one match) and <code>AB-1234</code> (none).</li>
+</ol>
+<p>Made a mistake? Use <strong>Undo</strong> (Ctrl+Z). From the keyboard, with a block selected, Alt+↑ and Alt+↓ move it and Delete removes it. To bundle blocks, use the card’s <code>( )</code> button.</p>
+<figure><img src="rc_images/RegexBuilder-arrastar-en.png" alt="Five blocks: Start, Uppercase 3 times, exact text hyphen, Digit 4 times and End; the simulation shows one match for ABC-1234."><figcaption>The finished label, tested on the right.</figcaption></figure>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="simular-en" aria-labelledby="h-simular-en">
+<h2 id="h-simular-en">Walkthrough 3: simulate, replace and keep test cases</h2>
+<ol>
+<li>Click <strong>New</strong> and then <strong>Load a full example</strong>: a <code>dd/mm/yyyy</code> date with groups named <code>day</code>, <code>month</code> and <code>year</code>.</li>
+<li>In the <strong>Simulate</strong> tab, the text <code>Due on 05/03/2027 and 31/12/2027.</code> has two matches, highlighted and listed in a table, group by group.</li>
+<li><strong>Replace with</strong> holds <code>$&lt;year&gt;-$&lt;month&gt;-$&lt;day&gt;</code>. <code>$&lt;name&gt;</code> inserts what the group with that name captured:<sup><a href="#ref-6-en">[6]</a></sup> the result is <code>Due on 2027-03-05 and 2027-12-31.</code></li>
+<li>Under <strong>Test cases</strong>, the three already pass. Click <strong>+ Test case</strong> and type <code>10-10-2027</code>. It shows <strong>✘ fail</strong>, because it is marked “should match” and uses hyphens.</li>
+<li>Switch it to <strong>should not match</strong>: it passes. The test records your intention.</li>
+</ol>
+<p>Always keep at least one text that should <em>not</em> match. It is what tells you the expression became too loose.</p>
+<figure><img src="rc_images/RegexBuilder-testes-en.png" alt="Simulate tab with the date: two matches, table with the day, month and year groups, replacement to yyyy-mm-dd and passing test cases."><figcaption>Matches, replacement and test cases.</figcaption></figure>
+<p>The <strong>Explanation</strong> tab describes the same expression in sentences, block by block: handy to check it or show it to someone.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="prontos-en" aria-labelledby="h-prontos-en">
+<h2 id="h-prontos-en">Ready-made blocks</h2>
+<p>The <strong>Ready-made (format only)</strong> category offers CPF and CNPJ (Brazilian tax IDs), Brazilian postcode and phone, dates, time, e-mail, web address, IPv4, UUID, hex colour, Mercosur plate, integer, amount in R$ and strong password. Once inserted they are ordinary blocks you can open and change.</p>
+<p><strong>Careful:</strong> they check the <em>format</em>. A CPF with wrong check digits passes, and so does a date like 31/02. That check belongs in your program.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="codigo-en" aria-labelledby="h-codigo-en">
+<h2 id="h-codigo-en">Into your program: the code</h2>
+<ol>
+<li>Open the <strong>Code</strong> tab and pick the language: JavaScript, TypeScript, Python, Java, C# (.NET), PHP, Go, Rust, Ruby, Kotlin, Swift or PowerShell.</li>
+<li>Click <strong>Copy</strong> or <strong>Download</strong>.</li>
+</ol>
+<figure><img src="rc_images/RegexBuilder-codigo-en.png" alt="Code tab with Python selected: re.compile with named groups, a loop over matches and a replacement."><figcaption>The date example in Python.</figcaption></figure>
+<p>Regex is not the same everywhere, and the app adjusts what it can. Some points:</p>
+<div class="table-wrap"><table><thead><tr><th>Language</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Python</td><td>A named group is <code>(?P&lt;name&gt;…)</code>; “if preceded by” needs a fixed length; <code>$</code> also matches before a final newline, so the app uses <code>\Z</code>; <code>\d</code> accepts digits from other scripts unless <code>re.ASCII</code> is used.<sup><a href="#ref-2-en">[2]</a></sup></td></tr>
+<tr><td>Rust</td><td>No lookaround and no backreferences; in exchange, search time has a guaranteed bound.<sup><a href="#ref-3-en">[3]</a></sup></td></tr>
+<tr><td>Go</td><td>Time linear in the size of the text, with RE2 syntax,<sup><a href="#ref-4-en">[4]</a></sup> which also lacks those two features.<sup><a href="#ref-5-en">[5]</a></sup> The app warns instead of generating code.</td></tr>
+<tr><td>C# (.NET)</td><td>Named groups are numbered after unnamed ones.<sup><a href="#ref-7-en">[7]</a></sup></td></tr>
+<tr><td>Ruby</td><td>When there are named groups, unnamed parentheses no longer capture.<sup><a href="#ref-8-en">[8]</a></sup></td></tr>
+<tr><td>Java</td><td>Group names take only unaccented letters and digits, starting with a letter.<sup><a href="#ref-9-en">[9]</a></sup> The app requires the same for every language.</td></tr>
+</tbody></table></div>
+<p>The simulation uses the browser’s JavaScript engine. Before production use, run your test cases in the target language too.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="salvar-en" aria-labelledby="h-salvar-en">
+<h2 id="h-salvar-en">Save, import and export</h2>
+<p>In the <strong>Save and import</strong> tab:</p>
+<ul>
+<li>Give it a name, note what it is for and click <strong>Save</strong>. The library lives in this browser’s storage; each item can be opened, duplicated or deleted (deleting asks for a second click).</li>
+<li><strong>Export this one</strong> produces a <code>.regex.json</code> file; <strong>Export library</strong> produces <code>regex-library.json</code>. To bring them back, use <strong>Import file</strong> or drag the file onto the page.</li>
+<li>Already have an expression such as <code>/(\d{4})-(\d{2})/g</code>? Paste it in the text box and click <strong>Import text</strong>: it becomes blocks you can read and change.</li>
+</ul>
+<figure><img src="rc_images/RegexBuilder-salvar-en.png" alt="Save and import tab with the date expression stored in the library and the import and export buttons."><figcaption>The library after saving the example.</figcaption></figure>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="erros-en" aria-labelledby="h-erros-en">
+<h2 id="h-erros-en">Common mistakes</h2>
+<ul class="myths">
+<li><h3>“It finds nothing inside a sentence”</h3><p>There is a Start or End block. They validate the whole text; to search, remove them.</p></li>
+<li><h3>“It only finds the first one”</h3><p>Turn on <strong>all matches (g)</strong>.</p></li>
+<li><h3>“Ana” does not find “ANA”</h3><p>Turn on <strong>ignore case (i)</strong>.</p></li>
+<li><h3>Accented words are cut in half</h3><p><strong>Letter (no accents)</strong> excludes ç and accented vowels. Use <strong>Letter (with accents)</strong>.</p></li>
+<li><h3>It grabbed too much</h3><p>Open repetitions take as much as they can. Tick <strong>as few as possible</strong> or swap “Any character” for something narrower.<sup><a href="#ref-1-en">[1]</a></sup></p></li>
+<li><h3>“The expression took too long”</h3><p>Repetitions inside repetitions, such as <code>(a+)+$</code>, can make the time grow exponentially with the text. On a server this becomes an attack known as ReDoS.<sup><a href="#ref-10-en">[10]</a></sup> The app stops the search after 1.5 seconds; your program may not.</p></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="limites-en" aria-labelledby="h-limites-en">
+<h2 id="h-limites-en">Limits and privacy</h2>
+<ul>
+<li>Nothing is sent over the network: the test text and the library stay in the browser. Clearing browser data erases the library; export what matters.</li>
+<li>The simulation shows up to 500 matches.</li>
+<li>Text import does not accept atomic groups, possessive quantifiers, conditionals or POSIX classes; the app reports the position.</li>
+<li>Generated code was run in tests for JavaScript, TypeScript, Python, Java, C# and PowerShell. For PHP, Go, Rust, Ruby, Kotlin and Swift it was written from each language’s rules, without running it.</li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="revisao-en" aria-labelledby="h-revisao-en">
+<h2 id="h-revisao-en">Quick review</h2>
+<div class="recap"><h3>Remember</h3><ul>
+<li>Start and End validate the whole text; without them the expression searches.</li>
+<li>Keep texts that should and that should not match.</li>
+<li>A ready-made block checks format, not validity.</li>
+<li>Test again in the target language.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>How do you require exactly four digits?</summary><p>A Digit block with repetition “exactly N” set to 4; for the whole text, add Start and End.</p></details>
+<details><summary>What is a named group for?</summary><p>To keep a piece and use it by name in the table, in the replacement (<code>$&lt;name&gt;</code>) and in code.</p></details>
+<details><summary>Why does the app not generate Go code for a strong password?</summary><p>The block uses lookahead, which RE2 syntax does not have.</p></details>
+</div>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+
+<section id="referencias-en" aria-labelledby="h-referencias-en">
+<h2 id="h-referencias-en">References</h2>
+<ol class="refs">
+<li id="ref-1-en">MDN Web Docs, <strong>Regular expressions - JavaScript</strong>, accessed 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions" rel="noopener">developer.mozilla.org</a>. Guide to syntax, flags and groups in JavaScript.</li>
+<li id="ref-2-en">Python Software Foundation, <strong>re — Regular expression operations</strong>, accessed 29/12/2026, <a href="https://docs.python.org/3/library/re.html" rel="noopener">docs.python.org</a>. Python’s regular expression module.</li>
+<li id="ref-3-en">docs.rs, <strong>regex - Rust</strong>, accessed 29/12/2026, <a href="https://docs.rs/regex/latest/regex/" rel="noopener">docs.rs</a>. Rust’s regex crate and its guarantees.</li>
+<li id="ref-4-en">Go Packages, <strong>regexp package</strong>, accessed 29/12/2026, <a href="https://pkg.go.dev/regexp" rel="noopener">pkg.go.dev</a>. Go’s regular expression package.</li>
+<li id="ref-5-en">Google, RE2 Wiki, <strong>Syntax</strong>, accessed 29/12/2026, <a href="https://github.com/google/re2/wiki/Syntax" rel="noopener">github.com</a>. What RE2 syntax supports and what it does not.</li>
+<li id="ref-6-en">MDN Web Docs, <strong>String.prototype.replace()</strong>, accessed 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace" rel="noopener">developer.mozilla.org</a>. Special patterns in the replacement text, such as $&lt;Name&gt;.</li>
+<li id="ref-7-en">Microsoft Learn, <strong>Grouping Constructs in Regular Expressions - .NET</strong>, accessed 29/12/2026, <a href="https://learn.microsoft.com/en-us/dotnet/standard/base-types/grouping-constructs-in-regular-expressions" rel="noopener">learn.microsoft.com</a>. How .NET numbers named and unnamed groups.</li>
+<li id="ref-8-en">Ruby documentation, <strong>class Regexp</strong>, accessed 29/12/2026, <a href="https://docs.ruby-lang.org/en/master/Regexp.html" rel="noopener">docs.ruby-lang.org</a>. Named captures in Ruby.</li>
+<li id="ref-9-en">Oracle, <strong>Pattern (Java SE 17 &amp; JDK 17)</strong>, accessed 29/12/2026, <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/regex/Pattern.html" rel="noopener">docs.oracle.com</a>. Rules for group names in Java.</li>
+<li id="ref-10-en">OWASP Foundation, <strong>Regular expression Denial of Service - ReDoS</strong>, accessed 29/12/2026, <a href="https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS" rel="noopener">community.owasp.org</a>. Expressions that take exponential time and the attack that exploits them.</li>
+</ol>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== IT ===================== -->
+<div id="it" role="tabpanel" aria-labelledby="tab-it" lang="it" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#it" data-projects>← Progetti</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Costruttore di Regex: manuale</h1>
+      <p class="dek">Come creare un’espressione regolare, provarla e portarla nel tuo programma trascinando blocchi, anche se non ne hai mai scritta una.</p>
+      <div class="byline">
+        <span>Di <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Pubblicato il <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Rivisto e formattato con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-it">
+    <h2 id="toc-it">Indice</h2>
+    <ol>
+      <li><a href="#intro-it">Che cos’è il Costruttore di Regex</a></li>
+      <li><a href="#conceitos-it">Glossario in parole semplici</a></li>
+      <li><a href="#tela-it">Lo schermo, parte per parte</a></li>
+      <li><a href="#exemplo-it">Percorso 1: partire da un esempio</a></li>
+      <li><a href="#arrastar-it">Percorso 2: comporre trascinando</a></li>
+      <li><a href="#simular-it">Percorso 3: simulare, sostituire e conservare casi di prova</a></li>
+      <li><a href="#prontos-it">Blocchi pronti</a></li>
+      <li><a href="#codigo-it">Nel programma: il codice</a></li>
+      <li><a href="#salvar-it">Salvare, importare ed esportare</a></li>
+      <li><a href="#erros-it">Errori comuni</a></li>
+      <li><a href="#limites-it">Limiti e riservatezza</a></li>
+      <li><a href="#revisao-it">Ripasso veloce</a></li>
+      <li><a href="#referencias-it">Riferimenti</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-it" aria-labelledby="h-intro-it">
+<h2 id="h-intro-it">Che cos’è il Costruttore di Regex</h2>
+<p>Un’espressione regolare (o <em>regex</em>) è uno schema che descrive una forma di testo: “tre lettere maiuscole, un trattino e quattro cifre”. I programmi la usano per controllare un campo, trovare parti di un file o sostituire un formato con un altro.<sup><a href="#ref-1-it">[1]</a></sup> Il difficile è scriverla: <code>^[A-Z]{3}-\d{4}$</code> dice poco a chi comincia.</p>
+<p>Nel Costruttore di Regex non serve digitare quei simboli. Ogni parte dello schema è un blocco con un nome comprensibile; lo trascini e lo regoli, e l’app scrive l’espressione, mostra cosa trova e genera il codice.</p>
+<p><a class="launch" href="regex-builder.html#it">Apri il Costruttore di Regex <span aria-hidden="true">→</span></a></p>
+<p>È un unico file HTML, senza installazione. L’interfaccia è in portoghese, inglese, italiano e spagnolo; la lingua si sceglie in alto a destra.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="conceitos-it" aria-labelledby="h-conceitos-it">
+<h2 id="h-conceitos-it">Glossario in parole semplici</h2>
+<dl class="glossary">
+<dt>Occorrenza (match)</dt><dd>Ogni parte del testo che rientra nello schema.</dd>
+<dt>Ripetizione (quantificatore)</dt><dd>Quante volte può comparire la parte precedente: una, facoltativa, molte.</dd>
+<dt>Ancora</dt><dd>Non consuma caratteri; segna un punto, come l’inizio o la fine del testo.</dd>
+<dt>Gruppo</dt><dd>Più parti trattate come una sola. Un gruppo di cattura conserva anche ciò che ha trovato, per usarlo dopo.</dd>
+<dt>Flag (opzione)</dt><dd>Un’impostazione valida per tutta l’espressione, come ignorare le maiuscole.</dd>
+</dl>
+<p>Non devi imparare a memoria i simboli, ma conviene riconoscerli nel riquadro <strong>Espressione generata</strong>:<sup><a href="#ref-1-it">[1]</a></sup></p>
+<div class="table-wrap"><table><thead><tr><th>Simbolo</th><th>Blocco nell’app</th><th>Significato</th></tr></thead><tbody>
+<tr><td><code>\d</code></td><td>Cifra</td><td>un numero da 0 a 9</td></tr>
+<tr><td><code>[A-Z]</code></td><td>Maiuscola</td><td>una lettera da A a Z, senza accenti</td></tr>
+<tr><td><code>.</code></td><td>Qualsiasi carattere</td><td>quasi qualunque cosa</td></tr>
+<tr><td><code>{3}</code></td><td>esattamente N</td><td>la parte precedente, tre volte</td></tr>
+<tr><td><code>+</code> <code>*</code> <code>?</code></td><td>1 o più, 0 o più, facoltativo</td><td>ripetizioni aperte</td></tr>
+<tr><td><code>^</code> <code>$</code></td><td>Inizio, Fine</td><td>principio e termine del testo</td></tr>
+<tr><td><code>|</code></td><td>Uno O l’altro</td><td>alternative</td></tr>
+<tr><td><code>( )</code></td><td>Cattura (conserva)</td><td>gruppo che conserva quanto trovato</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="tela-it" aria-labelledby="h-tela-it">
+<h2 id="h-tela-it">Lo schermo, parte per parte</h2>
+<ul>
+<li><strong>Blocchi</strong> (a sinistra): i pezzi, in quattro categorie. Il clic aggiunge; trascinando li metti dove vuoi. Al tocco, tira l’icona a sei punti <span aria-hidden="true">⠿</span>.</li>
+<li><strong>Parti da un testo di esempio</strong>: incolla un testo e lascia che l’app proponga i blocchi.</li>
+<li><strong>La tua espressione</strong>: i blocchi in ordine, letti dall’alto in basso. Ogni scheda ha pulsanti per salire, scendere, raggruppare, duplicare ed eliminare.</li>
+<li><strong>Espressione generata</strong> (a destra): il risultato, le opzioni e il pulsante <strong>Copia</strong>.</li>
+<li>Schede <strong>Simula</strong>, <strong>Spiegazione</strong>, <strong>Codice</strong> e <strong>Salva e importa</strong>.</li>
+</ul>
+<p>L’app si apre vuota. Per vedere qualcosa di pronto, fai clic su <strong>Carica un esempio completo</strong>.</p>
+<figure><img src="rc_images/RegexBuilder-tela-it.png" alt="Schermata iniziale del Costruttore di Regex: blocchi a sinistra, composizione vuota al centro con il pulsante Carica un esempio completo, espressione generata e scheda Simula a destra."><figcaption>L’app come si apre: ancora niente di composto.</figcaption></figure>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="exemplo-it" aria-labelledby="h-exemplo-it">
+<h2 id="h-exemplo-it">Percorso 1: partire da un esempio</h2>
+<p>La via più breve: hai un codice d’ordine come <code>ORD-2024/0153</code> e vuoi trovarne altri uguali.</p>
+<ol>
+<li>In <strong>Parti da un testo di esempio</strong>, scrivi <code>ORD-2024/0153</code> e fai clic su <strong>Crea blocchi</strong>.</li>
+<li>Guarda l’espressione: <code>/^[A-Z]{3}-\d{4}\/\d{4}$/g</code>. L’app ha messo l’esempio nella scheda <strong>Simula</strong> e ha creato un caso di prova che è superato.</li>
+<li>In <strong>Testo di prova</strong>, scrivi <code>Ordini ORD-2025/0007 e ORD-2026/1199.</code> Il risultato è <strong>zero</strong> occorrenze.</li>
+<li>Perché? L’opzione <strong>tutto il testo deve corrispondere</strong> ha aggiunto <code>^</code> all’inizio e <code>$</code> alla fine: serve a convalidare un campo, non a cercare dentro una frase.</li>
+<li>Togli la spunta e fai di nuovo clic su <strong>Crea blocchi</strong>. I blocchi vengono rifatti e il testo di prova torna all’esempio. Riscrivi la frase: ora le occorrenze sono due.</li>
+</ol>
+<p>Con <strong>le quantità possono variare</strong>, l’app trasforma “esattamente 3” in “1 o più” e ottieni <code>[A-Z]+-\d+\/\d+</code>. Usala quando le lunghezze cambiano da un codice all’altro.</p>
+<figure><img src="rc_images/RegexBuilder-exemplo-it.png" alt="Blocchi creati dall’esempio ORD-2024/0153, senza inizio né fine, che trovano le due occorrenze nella frase di prova."><figcaption>Senza ancore, l’espressione trova entrambi gli ordini della frase.</figcaption></figure>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="arrastar-it" aria-labelledby="h-arrastar-it">
+<h2 id="h-arrastar-it">Percorso 2: comporre trascinando</h2>
+<p>Ora da zero, per un’etichetta del tipo <code>ABC-1234</code>.</p>
+<ol>
+<li>Fai clic su <strong>Nuova</strong>.</li>
+<li>Trascina <strong>Inizio</strong> (categoria Testo e posizione) in <strong>La tua espressione</strong>.</li>
+<li>Trascina <strong>Maiuscola</strong> sotto. In <strong>Ripetizione</strong>, scegli <strong>esattamente N</strong> e scrivi <code>3</code>.</li>
+<li>Trascina <strong>Testo esatto</strong> e scrivi <code>-</code> in <strong>Valore</strong>. L’app si occupa di neutralizzare i simboli con significato speciale.</li>
+<li>Trascina <strong>Cifra</strong>, scegli <strong>esattamente N</strong> e scrivi <code>4</code>.</li>
+<li>Trascina <strong>Fine</strong>. L’espressione è <code>/^[A-Z]{3}-\d{4}$/g</code>.</li>
+<li>In <strong>Simula</strong>, prova <code>ABC-1234</code> (un’occorrenza) e <code>AB-1234</code> (nessuna).</li>
+</ol>
+<p>Hai sbagliato? Usa <strong>Annulla</strong> (Ctrl+Z). Da tastiera, con un blocco selezionato, Alt+↑ e Alt+↓ lo spostano e Canc lo elimina. Per unire blocchi, usa il pulsante <code>( )</code> della scheda.</p>
+<figure><img src="rc_images/RegexBuilder-arrastar-it.png" alt="Cinque blocchi: Inizio, Maiuscola 3 volte, testo esatto trattino, Cifra 4 volte e Fine; la simulazione mostra un’occorrenza per ABC-1234."><figcaption>L’etichetta pronta, provata a destra.</figcaption></figure>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="simular-it" aria-labelledby="h-simular-it">
+<h2 id="h-simular-it">Percorso 3: simulare, sostituire e conservare casi di prova</h2>
+<ol>
+<li>Fai clic su <strong>Nuova</strong> e poi su <strong>Carica un esempio completo</strong>: una data <code>gg/mm/aaaa</code> con i gruppi <code>giorno</code>, <code>mese</code> e <code>anno</code>.</li>
+<li>Nella scheda <strong>Simula</strong>, il testo <code>Scade il 05/03/2027 e il 31/12/2027.</code> ha due occorrenze, evidenziate ed elencate in una tabella, gruppo per gruppo.</li>
+<li>In <strong>Sostituisci con</strong> c’è <code>$&lt;anno&gt;-$&lt;mese&gt;-$&lt;giorno&gt;</code>. <code>$&lt;nome&gt;</code> inserisce ciò che ha catturato il gruppo con quel nome:<sup><a href="#ref-6-it">[6]</a></sup> il risultato è <code>Scade il 2027-03-05 e il 2027-12-31.</code></li>
+<li>In <strong>Casi di prova</strong>, i tre sono già superati. Fai clic su <strong>+ Caso di prova</strong> e scrivi <code>10-10-2027</code>. Compare <strong>✘ fallito</strong>, perché è segnato “deve corrispondere” e usa trattini.</li>
+<li>Cambia in <strong>non deve corrispondere</strong>: è superato. Il caso registra la tua intenzione.</li>
+</ol>
+<p>Conserva sempre almeno un testo che <em>non</em> deve corrispondere. È quello che ti avvisa quando l’espressione è diventata troppo permissiva.</p>
+<figure><img src="rc_images/RegexBuilder-testes-it.png" alt="Scheda Simula con la data: due occorrenze, tabella con i gruppi giorno, mese e anno, sostituzione in aaaa-mm-gg e casi di prova superati."><figcaption>Occorrenze, sostituzione e casi di prova.</figcaption></figure>
+<p>La scheda <strong>Spiegazione</strong> descrive la stessa espressione a parole, blocco per blocco: utile per controllarla o mostrarla a qualcuno.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="prontos-it" aria-labelledby="h-prontos-it">
+<h2 id="h-prontos-it">Blocchi pronti</h2>
+<p>La categoria <strong>Pronti (solo formato)</strong> offre CPF e CNPJ (codici fiscali brasiliani), CAP e telefono brasiliani, date, ora, e-mail, indirizzo web, IPv4, UUID, colore esadecimale, targa Mercosur, numero intero, importo in R$ e password robusta. Una volta inseriti sono blocchi normali, da aprire e modificare.</p>
+<p><strong>Attenzione:</strong> controllano il <em>formato</em>. Un CPF con cifre di controllo errate passa, e anche una data come 31/02. Quel controllo spetta al tuo programma.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="codigo-it" aria-labelledby="h-codigo-it">
+<h2 id="h-codigo-it">Nel programma: il codice</h2>
+<ol>
+<li>Apri la scheda <strong>Codice</strong> e scegli il linguaggio: JavaScript, TypeScript, Python, Java, C# (.NET), PHP, Go, Rust, Ruby, Kotlin, Swift o PowerShell.</li>
+<li>Fai clic su <strong>Copia</strong> o <strong>Scarica</strong>.</li>
+</ol>
+<figure><img src="rc_images/RegexBuilder-codigo-it.png" alt="Scheda Codice con Python selezionato: re.compile con gruppi nominati, ciclo sulle occorrenze e sostituzione."><figcaption>L’esempio della data in Python.</figcaption></figure>
+<p>Le regex non sono uguali ovunque e l’app adatta quello che può. Alcuni punti:</p>
+<div class="table-wrap"><table><thead><tr><th>Linguaggio</th><th>Cosa cambia</th></tr></thead><tbody>
+<tr><td>Python</td><td>Il gruppo nominato è <code>(?P&lt;nome&gt;…)</code>; “se preceduto da” richiede lunghezza fissa; <code>$</code> corrisponde anche prima di un a capo finale, perciò l’app usa <code>\Z</code>; <code>\d</code> accetta cifre di altri alfabeti, salvo usare <code>re.ASCII</code>.<sup><a href="#ref-2-it">[2]</a></sup></td></tr>
+<tr><td>Rust</td><td>Niente lookaround né retroriferimenti; in cambio, il tempo di ricerca ha un limite garantito.<sup><a href="#ref-3-it">[3]</a></sup></td></tr>
+<tr><td>Go</td><td>Tempo lineare rispetto alla lunghezza del testo, con sintassi RE2,<sup><a href="#ref-4-it">[4]</a></sup> che pure non ha quelle due funzioni.<sup><a href="#ref-5-it">[5]</a></sup> L’app avvisa invece di generare il codice.</td></tr>
+<tr><td>C# (.NET)</td><td>I gruppi nominati sono numerati dopo quelli senza nome.<sup><a href="#ref-7-it">[7]</a></sup></td></tr>
+<tr><td>Ruby</td><td>Se ci sono gruppi nominati, le parentesi senza nome non catturano più.<sup><a href="#ref-8-it">[8]</a></sup></td></tr>
+<tr><td>Java</td><td>I nomi dei gruppi ammettono solo lettere senza accenti e cifre, iniziando con una lettera.<sup><a href="#ref-9-it">[9]</a></sup> L’app richiede lo stesso per tutti i linguaggi.</td></tr>
+</tbody></table></div>
+<p>La simulazione usa il motore JavaScript del browser. Prima di usarla in produzione, esegui i casi di prova anche nel linguaggio di destinazione.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="salvar-it" aria-labelledby="h-salvar-it">
+<h2 id="h-salvar-it">Salvare, importare ed esportare</h2>
+<p>Nella scheda <strong>Salva e importa</strong>:</p>
+<ul>
+<li>Dai un nome, annota a cosa serve e fai clic su <strong>Salva</strong>. La libreria sta nella memoria di questo browser; ogni voce si può aprire, duplicare o eliminare (l’eliminazione chiede un secondo clic).</li>
+<li><strong>Esporta questa</strong> crea un file <code>.regex.json</code>; <strong>Esporta libreria</strong> crea <code>regex-library.json</code>. Per recuperarli, usa <strong>Importa file</strong> o trascina il file sulla pagina.</li>
+<li>Hai già un’espressione come <code>/(\d{4})-(\d{2})/g</code>? Incollala nel campo di testo e fai clic su <strong>Importa testo</strong>: diventa blocchi da leggere e modificare.</li>
+</ul>
+<figure><img src="rc_images/RegexBuilder-salvar-it.png" alt="Scheda Salva e importa con l’espressione della data conservata nella libreria e i pulsanti di importazione ed esportazione."><figcaption>La libreria dopo aver salvato l’esempio.</figcaption></figure>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="erros-it" aria-labelledby="h-erros-it">
+<h2 id="h-erros-it">Errori comuni</h2>
+<ul class="myths">
+<li><h3>“Non trova nulla dentro la frase”</h3><p>C’è un blocco Inizio o Fine. Servono a convalidare tutto il testo; per cercare, toglili.</p></li>
+<li><h3>“Trova solo la prima”</h3><p>Attiva <strong>tutte le occorrenze (g)</strong>.</p></li>
+<li><h3>“Ana” non trova “ANA”</h3><p>Attiva <strong>ignora maiuscole (i)</strong>.</p></li>
+<li><h3>Le parole accentate si spezzano</h3><p><strong>Lettera (senza accenti)</strong> esclude ç e vocali accentate. Usa <strong>Lettera (con accenti)</strong>.</p></li>
+<li><h3>Ha preso troppo testo</h3><p>Le ripetizioni aperte prendono il più possibile. Spunta <strong>il meno possibile</strong> o sostituisci “Qualsiasi carattere” con qualcosa di più ristretto.<sup><a href="#ref-1-it">[1]</a></sup></p></li>
+<li><h3>“L’espressione ha impiegato troppo”</h3><p>Ripetizioni dentro ripetizioni, come <code>(a+)+$</code>, possono far crescere il tempo in modo esponenziale con il testo. Su un server diventa un attacco noto come ReDoS.<sup><a href="#ref-10-it">[10]</a></sup> L’app interrompe la ricerca dopo 1,5 secondi; il tuo programma potrebbe non farlo.</p></li>
+</ul>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="limites-it" aria-labelledby="h-limites-it">
+<h2 id="h-limites-it">Limiti e riservatezza</h2>
+<ul>
+<li>Nulla viene inviato in rete: il testo di prova e la libreria restano nel browser. Cancellando i dati del browser si perde la libreria; esporta ciò che conta.</li>
+<li>La simulazione mostra fino a 500 occorrenze.</li>
+<li>L’importazione da testo non accetta gruppi atomici, quantificatori possessivi, condizionali né classi POSIX; l’app indica la posizione.</li>
+<li>Il codice generato è stato eseguito in prova per JavaScript, TypeScript, Python, Java, C# e PowerShell. Per PHP, Go, Rust, Ruby, Kotlin e Swift è stato scritto secondo le regole di ciascun linguaggio, senza eseguirlo.</li>
+</ul>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="revisao-it" aria-labelledby="h-revisao-it">
+<h2 id="h-revisao-it">Ripasso veloce</h2>
+<div class="recap"><h3>Da ricordare</h3><ul>
+<li>Inizio e Fine convalidano tutto il testo; senza, l’espressione cerca.</li>
+<li>Conserva testi che devono e che non devono corrispondere.</li>
+<li>Un blocco pronto controlla il formato, non la validità.</li>
+<li>Riprova nel linguaggio di destinazione.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>Come si impongono esattamente quattro cifre?</summary><p>Blocco Cifra con ripetizione “esattamente N” uguale a 4; per tutto il testo, aggiungi Inizio e Fine.</p></details>
+<details><summary>A cosa serve un gruppo nominato?</summary><p>A conservare una parte e usarla per nome nella tabella, nella sostituzione (<code>$&lt;nome&gt;</code>) e nel codice.</p></details>
+<details><summary>Perché l’app non genera codice Go per una password robusta?</summary><p>Il blocco usa il lookahead, che la sintassi RE2 non ha.</p></details>
+</div>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+
+<section id="referencias-it" aria-labelledby="h-referencias-it">
+<h2 id="h-referencias-it">Riferimenti</h2>
+<ol class="refs">
+<li id="ref-1-it">MDN Web Docs, <strong>Regular expressions - JavaScript</strong>, consultato il 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions" rel="noopener">developer.mozilla.org</a>. Guida a sintassi, flag e gruppi in JavaScript.</li>
+<li id="ref-2-it">Python Software Foundation, <strong>re — Regular expression operations</strong>, consultato il 29/12/2026, <a href="https://docs.python.org/3/library/re.html" rel="noopener">docs.python.org</a>. Il modulo delle espressioni regolari di Python.</li>
+<li id="ref-3-it">docs.rs, <strong>regex - Rust</strong>, consultato il 29/12/2026, <a href="https://docs.rs/regex/latest/regex/" rel="noopener">docs.rs</a>. La libreria regex di Rust e le sue garanzie.</li>
+<li id="ref-4-it">Go Packages, <strong>regexp package</strong>, consultato il 29/12/2026, <a href="https://pkg.go.dev/regexp" rel="noopener">pkg.go.dev</a>. Il pacchetto di espressioni regolari di Go.</li>
+<li id="ref-5-it">Google, RE2 Wiki, <strong>Syntax</strong>, consultato il 29/12/2026, <a href="https://github.com/google/re2/wiki/Syntax" rel="noopener">github.com</a>. Ciò che la sintassi RE2 supporta e ciò che non supporta.</li>
+<li id="ref-6-it">MDN Web Docs, <strong>String.prototype.replace()</strong>, consultato il 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace" rel="noopener">developer.mozilla.org</a>. Sequenze speciali del testo di sostituzione, come $&lt;Name&gt;.</li>
+<li id="ref-7-it">Microsoft Learn, <strong>Grouping Constructs in Regular Expressions - .NET</strong>, consultato il 29/12/2026, <a href="https://learn.microsoft.com/en-us/dotnet/standard/base-types/grouping-constructs-in-regular-expressions" rel="noopener">learn.microsoft.com</a>. Come .NET numera i gruppi con e senza nome.</li>
+<li id="ref-8-it">Ruby documentation, <strong>class Regexp</strong>, consultato il 29/12/2026, <a href="https://docs.ruby-lang.org/en/master/Regexp.html" rel="noopener">docs.ruby-lang.org</a>. Catture nominate in Ruby.</li>
+<li id="ref-9-it">Oracle, <strong>Pattern (Java SE 17 &amp; JDK 17)</strong>, consultato il 29/12/2026, <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/regex/Pattern.html" rel="noopener">docs.oracle.com</a>. Regole per i nomi dei gruppi in Java.</li>
+<li id="ref-10-it">OWASP Foundation, <strong>Regular expression Denial of Service - ReDoS</strong>, consultato il 29/12/2026, <a href="https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS" rel="noopener">community.owasp.org</a>. Espressioni che richiedono tempo esponenziale e l’attacco che le sfrutta.</li>
+</ol>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+  </article>
+</div>
+</div>
+
+<!-- ===================== ES ===================== -->
+<div id="es" role="tabpanel" aria-labelledby="tab-es" lang="es" hidden>
+<header class="hero-band">
+  <div class="wrap">
+    <div class="hero">
+      <p class="crumb"><a href="projects.html#es" data-projects>← Proyectos</a></p>
+      <p class="eyebrow">Tutorial</p>
+      <h1>Constructor de Regex: manual</h1>
+      <p class="dek">Cómo crear una expresión regular, probarla y llevarla a tu programa arrastrando bloques, aunque nunca hayas escrito una.</p>
+      <div class="byline">
+        <span>Por <strong>Giovani Perotto Mesquita</strong></span>
+        <span>Publicado el <time datetime="2026-12-29">29/12/2026</time></span>
+        <span class="credit">Revisado y formateado con Anthropic Claude</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-labelledby="toc-es">
+    <h2 id="toc-es">Índice</h2>
+    <ol>
+      <li><a href="#intro-es">Qué es el Constructor de Regex</a></li>
+      <li><a href="#conceitos-es">Glosario en lenguaje sencillo</a></li>
+      <li><a href="#tela-es">La pantalla, por partes</a></li>
+      <li><a href="#exemplo-es">Recorrido 1: empezar desde un ejemplo</a></li>
+      <li><a href="#arrastar-es">Recorrido 2: montar arrastrando</a></li>
+      <li><a href="#simular-es">Recorrido 3: simular, reemplazar y guardar casos de prueba</a></li>
+      <li><a href="#prontos-es">Bloques listos</a></li>
+      <li><a href="#codigo-es">Al programa: el código</a></li>
+      <li><a href="#salvar-es">Guardar, importar y exportar</a></li>
+      <li><a href="#erros-es">Errores comunes</a></li>
+      <li><a href="#limites-es">Límites y privacidad</a></li>
+      <li><a href="#revisao-es">Repaso rápido</a></li>
+      <li><a href="#referencias-es">Referencias</a></li>
+    </ol>
+  </nav>
+
+  <article>
+<section id="intro-es" aria-labelledby="h-intro-es">
+<h2 id="h-intro-es">Qué es el Constructor de Regex</h2>
+<p>Una expresión regular (o <em>regex</em>) es un patrón que describe una forma de texto: “tres letras mayúsculas, un guion y cuatro dígitos”. Los programas la usan para revisar un campo, encontrar partes de un archivo o cambiar un formato por otro.<sup><a href="#ref-1-es">[1]</a></sup> Lo difícil es escribirla: <code>^[A-Z]{3}-\d{4}$</code> dice poco a quien empieza.</p>
+<p>En el Constructor de Regex no hace falta teclear esos símbolos. Cada parte del patrón es un bloque con un nombre claro; lo arrastras y lo ajustas, y la app escribe la expresión, muestra lo que encuentra y genera el código.</p>
+<p><a class="launch" href="regex-builder.html#es">Abrir el Constructor de Regex <span aria-hidden="true">→</span></a></p>
+<p>Es un único archivo HTML, sin instalación. La interfaz está en portugués, inglés, italiano y español; el idioma se elige arriba a la derecha.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="conceitos-es" aria-labelledby="h-conceitos-es">
+<h2 id="h-conceitos-es">Glosario en lenguaje sencillo</h2>
+<dl class="glossary">
+<dt>Coincidencia (match)</dt><dd>Cada parte del texto que encaja en el patrón.</dd>
+<dt>Repetición (cuantificador)</dt><dd>Cuántas veces puede aparecer la parte anterior: una, opcional, varias.</dd>
+<dt>Ancla</dt><dd>No consume caracteres; marca un lugar, como el inicio o el fin del texto.</dd>
+<dt>Grupo</dt><dd>Varias partes tratadas como una. Un grupo de captura además guarda lo que encontró, para usarlo después.</dd>
+<dt>Flag (opción)</dt><dd>Un ajuste para toda la expresión, como ignorar mayúsculas.</dd>
+</dl>
+<p>No necesitas memorizar los símbolos, pero conviene reconocerlos en el cuadro <strong>Expresión generada</strong>:<sup><a href="#ref-1-es">[1]</a></sup></p>
+<div class="table-wrap"><table><thead><tr><th>Símbolo</th><th>Bloque en la app</th><th>Significado</th></tr></thead><tbody>
+<tr><td><code>\d</code></td><td>Dígito</td><td>un número del 0 al 9</td></tr>
+<tr><td><code>[A-Z]</code></td><td>Mayúscula</td><td>una letra de la A a la Z, sin acento</td></tr>
+<tr><td><code>.</code></td><td>Cualquier carácter</td><td>casi cualquier cosa</td></tr>
+<tr><td><code>{3}</code></td><td>exactamente N</td><td>la parte anterior, tres veces</td></tr>
+<tr><td><code>+</code> <code>*</code> <code>?</code></td><td>1 o más, 0 o más, opcional</td><td>repeticiones abiertas</td></tr>
+<tr><td><code>^</code> <code>$</code></td><td>Inicio, Fin</td><td>principio y final del texto</td></tr>
+<tr><td><code>|</code></td><td>Uno U otro</td><td>alternativas</td></tr>
+<tr><td><code>( )</code></td><td>Capturar (guardar)</td><td>grupo que guarda lo encontrado</td></tr>
+</tbody></table></div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="tela-es" aria-labelledby="h-tela-es">
+<h2 id="h-tela-es">La pantalla, por partes</h2>
+<ul>
+<li><strong>Bloques</strong> (izquierda): las piezas, en cuatro categorías. El clic añade; arrastrando las colocas donde quieras. Al tacto, tira del icono de seis puntos <span aria-hidden="true">⠿</span>.</li>
+<li><strong>Empezar desde un texto de ejemplo</strong>: pega un texto y deja que la app proponga los bloques.</li>
+<li><strong>Tu expresión</strong>: los bloques en orden, leídos de arriba abajo. Cada tarjeta tiene botones para subir, bajar, agrupar, duplicar y eliminar.</li>
+<li><strong>Expresión generada</strong> (derecha): el resultado, las opciones y el botón <strong>Copiar</strong>.</li>
+<li>Pestañas <strong>Simular</strong>, <strong>Explicación</strong>, <strong>Código</strong> y <strong>Guardar e importar</strong>.</li>
+</ul>
+<p>La app se abre vacía. Para ver algo listo, haz clic en <strong>Cargar un ejemplo completo</strong>.</p>
+<figure><img src="rc_images/RegexBuilder-tela-es.png" alt="Pantalla inicial del Constructor de Regex: bloques a la izquierda, montaje vacío en el centro con el botón Cargar un ejemplo completo, expresión generada y pestaña Simular a la derecha."><figcaption>La app tal como se abre: nada montado todavía.</figcaption></figure>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="exemplo-es" aria-labelledby="h-exemplo-es">
+<h2 id="h-exemplo-es">Recorrido 1: empezar desde un ejemplo</h2>
+<p>El camino más corto: tienes un código de pedido como <code>PED-2024/0153</code> y quieres encontrar otros iguales.</p>
+<ol>
+<li>En <strong>Empezar desde un texto de ejemplo</strong>, escribe <code>PED-2024/0153</code> y haz clic en <strong>Crear bloques</strong>.</li>
+<li>Mira la expresión: <code>/^[A-Z]{3}-\d{4}\/\d{4}$/g</code>. La app puso el ejemplo en la pestaña <strong>Simular</strong> y creó un caso de prueba que pasa.</li>
+<li>En <strong>Texto de prueba</strong>, escribe <code>Pedidos PED-2025/0007 y PED-2026/1199.</code> El resultado es <strong>cero</strong> coincidencias.</li>
+<li>¿Por qué? La opción <strong>todo el texto debe coincidir</strong> puso <code>^</code> al principio y <code>$</code> al final: sirve para validar un campo, no para buscar dentro de una frase.</li>
+<li>Desmarca la opción y haz clic otra vez en <strong>Crear bloques</strong>. Los bloques se rehacen y el texto de prueba vuelve al ejemplo. Escribe de nuevo la frase: ahora hay dos coincidencias.</li>
+</ol>
+<p>Con <strong>las cantidades pueden variar</strong>, la app cambia “exactamente 3” por “1 o más” y obtienes <code>[A-Z]+-\d+\/\d+</code>. Úsala cuando los tamaños cambian de un código a otro.</p>
+<figure><img src="rc_images/RegexBuilder-exemplo-es.png" alt="Bloques creados a partir del ejemplo PED-2024/0153, sin inicio ni fin, que encuentran las dos coincidencias de la frase de prueba."><figcaption>Sin anclas, la expresión encuentra los dos pedidos de la frase.</figcaption></figure>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="arrastar-es" aria-labelledby="h-arrastar-es">
+<h2 id="h-arrastar-es">Recorrido 2: montar arrastrando</h2>
+<p>Ahora desde cero, para una etiqueta con la forma <code>ABC-1234</code>.</p>
+<ol>
+<li>Haz clic en <strong>Nueva</strong>.</li>
+<li>Arrastra <strong>Inicio</strong> (categoría Texto y posición) a <strong>Tu expresión</strong>.</li>
+<li>Arrastra <strong>Mayúscula</strong> debajo. En <strong>Repetición</strong>, elige <strong>exactamente N</strong> y escribe <code>3</code>.</li>
+<li>Arrastra <strong>Texto exacto</strong> y escribe <code>-</code> en <strong>Valor</strong>. La app se encarga de escapar los símbolos con significado especial.</li>
+<li>Arrastra <strong>Dígito</strong>, elige <strong>exactamente N</strong> y escribe <code>4</code>.</li>
+<li>Arrastra <strong>Fin</strong>. La expresión es <code>/^[A-Z]{3}-\d{4}$/g</code>.</li>
+<li>En <strong>Simular</strong>, prueba <code>ABC-1234</code> (una coincidencia) y <code>AB-1234</code> (ninguna).</li>
+</ol>
+<p>¿Te equivocaste? Usa <strong>Deshacer</strong> (Ctrl+Z). Con el teclado y un bloque seleccionado, Alt+↑ y Alt+↓ lo mueven y Supr lo elimina. Para juntar bloques, usa el botón <code>( )</code> de la tarjeta.</p>
+<figure><img src="rc_images/RegexBuilder-arrastar-es.png" alt="Cinco bloques: Inicio, Mayúscula 3 veces, texto exacto guion, Dígito 4 veces y Fin; la simulación muestra una coincidencia para ABC-1234."><figcaption>La etiqueta lista, probada a la derecha.</figcaption></figure>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="simular-es" aria-labelledby="h-simular-es">
+<h2 id="h-simular-es">Recorrido 3: simular, reemplazar y guardar casos de prueba</h2>
+<ol>
+<li>Haz clic en <strong>Nueva</strong> y luego en <strong>Cargar un ejemplo completo</strong>: una fecha <code>dd/mm/aaaa</code> con grupos llamados <code>dia</code>, <code>mes</code> y <code>anio</code>.</li>
+<li>En la pestaña <strong>Simular</strong>, el texto <code>Vence el 05/03/2027 y el 31/12/2027.</code> tiene dos coincidencias, resaltadas y listadas en una tabla, grupo por grupo.</li>
+<li>En <strong>Reemplazar por</strong> está <code>$&lt;anio&gt;-$&lt;mes&gt;-$&lt;dia&gt;</code>. <code>$&lt;nombre&gt;</code> inserta lo que capturó el grupo con ese nombre:<sup><a href="#ref-6-es">[6]</a></sup> el resultado es <code>Vence el 2027-03-05 y el 2027-12-31.</code></li>
+<li>En <strong>Casos de prueba</strong>, los tres ya pasan. Haz clic en <strong>+ Caso de prueba</strong> y escribe <code>10-10-2027</code>. Aparece <strong>✘ falla</strong>, porque está marcado como “debe coincidir” y usa guiones.</li>
+<li>Cámbialo a <strong>no debe coincidir</strong>: pasa. El caso registra tu intención.</li>
+</ol>
+<p>Guarda siempre al menos un texto que <em>no</em> deba coincidir. Es el que avisa cuando la expresión se volvió demasiado permisiva.</p>
+<figure><img src="rc_images/RegexBuilder-testes-es.png" alt="Pestaña Simular con la fecha: dos coincidencias, tabla con los grupos dia, mes y anio, reemplazo a aaaa-mm-dd y casos de prueba aprobados."><figcaption>Coincidencias, reemplazo y casos de prueba.</figcaption></figure>
+<p>La pestaña <strong>Explicación</strong> describe la misma expresión en frases, bloque por bloque: útil para revisarla o enseñársela a alguien.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="prontos-es" aria-labelledby="h-prontos-es">
+<h2 id="h-prontos-es">Bloques listos</h2>
+<p>La categoría <strong>Listos (solo formato)</strong> ofrece CPF y CNPJ (identificadores fiscales de Brasil), código postal y teléfono de Brasil, fechas, hora, correo, dirección web, IPv4, UUID, color hexadecimal, matrícula Mercosur, número entero, importe en R$ y contraseña fuerte. Una vez insertados son bloques normales que puedes abrir y cambiar.</p>
+<p><strong>Atención:</strong> revisan el <em>formato</em>. Un CPF con dígitos de control erróneos pasa, y también una fecha como 31/02. Esa comprobación le corresponde a tu programa.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="codigo-es" aria-labelledby="h-codigo-es">
+<h2 id="h-codigo-es">Al programa: el código</h2>
+<ol>
+<li>Abre la pestaña <strong>Código</strong> y elige el lenguaje: JavaScript, TypeScript, Python, Java, C# (.NET), PHP, Go, Rust, Ruby, Kotlin, Swift o PowerShell.</li>
+<li>Haz clic en <strong>Copiar</strong> o <strong>Descargar</strong>.</li>
+</ol>
+<figure><img src="rc_images/RegexBuilder-codigo-es.png" alt="Pestaña Código con Python seleccionado: re.compile con grupos con nombre, bucle de coincidencias y reemplazo."><figcaption>El ejemplo de la fecha en Python.</figcaption></figure>
+<p>Las regex no son iguales en todas partes, y la app ajusta lo que puede. Algunos puntos:</p>
+<div class="table-wrap"><table><thead><tr><th>Lenguaje</th><th>Qué cambia</th></tr></thead><tbody>
+<tr><td>Python</td><td>El grupo con nombre es <code>(?P&lt;nombre&gt;…)</code>; “si le precede” exige longitud fija; <code>$</code> también coincide antes de un salto de línea final, por eso la app usa <code>\Z</code>; <code>\d</code> acepta dígitos de otros alfabetos, salvo que se use <code>re.ASCII</code>.<sup><a href="#ref-2-es">[2]</a></sup></td></tr>
+<tr><td>Rust</td><td>Sin lookaround ni retrorreferencias; a cambio, el tiempo de búsqueda tiene un límite garantizado.<sup><a href="#ref-3-es">[3]</a></sup></td></tr>
+<tr><td>Go</td><td>Tiempo lineal respecto al tamaño del texto, con sintaxis RE2,<sup><a href="#ref-4-es">[4]</a></sup> que tampoco tiene esas dos funciones.<sup><a href="#ref-5-es">[5]</a></sup> La app avisa en vez de generar código.</td></tr>
+<tr><td>C# (.NET)</td><td>Los grupos con nombre se numeran después de los que no lo tienen.<sup><a href="#ref-7-es">[7]</a></sup></td></tr>
+<tr><td>Ruby</td><td>Si hay grupos con nombre, los paréntesis sin nombre dejan de capturar.<sup><a href="#ref-8-es">[8]</a></sup></td></tr>
+<tr><td>Java</td><td>Los nombres de grupo solo admiten letras sin acento y dígitos, empezando por letra.<sup><a href="#ref-9-es">[9]</a></sup> La app exige lo mismo en todos los lenguajes.</td></tr>
+</tbody></table></div>
+<p>La simulación usa el motor JavaScript del navegador. Antes de usarla en producción, ejecuta tus casos de prueba también en el lenguaje de destino.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="salvar-es" aria-labelledby="h-salvar-es">
+<h2 id="h-salvar-es">Guardar, importar y exportar</h2>
+<p>En la pestaña <strong>Guardar e importar</strong>:</p>
+<ul>
+<li>Ponle nombre, anota para qué sirve y haz clic en <strong>Guardar</strong>. La biblioteca queda en el almacenamiento de este navegador; cada elemento se puede abrir, duplicar o eliminar (eliminar pide un segundo clic).</li>
+<li><strong>Exportar esta</strong> genera un archivo <code>.regex.json</code>; <strong>Exportar biblioteca</strong> genera <code>regex-library.json</code>. Para recuperarlos, usa <strong>Importar archivo</strong> o arrastra el archivo a la página.</li>
+<li>¿Ya tienes una expresión como <code>/(\d{4})-(\d{2})/g</code>? Pégala en el campo de texto y haz clic en <strong>Importar texto</strong>: se convierte en bloques que puedes leer y cambiar.</li>
+</ul>
+<figure><img src="rc_images/RegexBuilder-salvar-es.png" alt="Pestaña Guardar e importar con la expresión de la fecha guardada en la biblioteca y los botones de importar y exportar."><figcaption>La biblioteca después de guardar el ejemplo.</figcaption></figure>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="erros-es" aria-labelledby="h-erros-es">
+<h2 id="h-erros-es">Errores comunes</h2>
+<ul class="myths">
+<li><h3>“No encuentra nada dentro de la frase”</h3><p>Hay un bloque Inicio o Fin. Sirven para validar todo el texto; para buscar, quítalos.</p></li>
+<li><h3>“Solo encuentra la primera”</h3><p>Activa <strong>todas las coincidencias (g)</strong>.</p></li>
+<li><h3>“Ana” no encuentra “ANA”</h3><p>Activa <strong>ignorar mayúsculas (i)</strong>.</p></li>
+<li><h3>Las palabras con acento se cortan</h3><p><strong>Letra (sin acentos)</strong> excluye ç, ñ y vocales acentuadas. Usa <strong>Letra (con acentos)</strong>.</p></li>
+<li><h3>Atrapó demasiado texto</h3><p>Las repeticiones abiertas toman todo lo posible. Marca <strong>lo mínimo posible</strong> o cambia “Cualquier carácter” por algo más restringido.<sup><a href="#ref-1-es">[1]</a></sup></p></li>
+<li><h3>“La expresión tardó demasiado”</h3><p>Repeticiones dentro de repeticiones, como <code>(a+)+$</code>, pueden hacer crecer el tiempo de forma exponencial con el texto. En un servidor es un ataque conocido como ReDoS.<sup><a href="#ref-10-es">[10]</a></sup> La app detiene la búsqueda a los 1,5 segundos; tu programa quizá no.</p></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="limites-es" aria-labelledby="h-limites-es">
+<h2 id="h-limites-es">Límites y privacidad</h2>
+<ul>
+<li>Nada se envía por la red: el texto de prueba y la biblioteca quedan en el navegador. Borrar los datos del navegador elimina la biblioteca; exporta lo importante.</li>
+<li>La simulación muestra hasta 500 coincidencias.</li>
+<li>La importación de texto no admite grupos atómicos, cuantificadores posesivos, condicionales ni clases POSIX; la app indica la posición.</li>
+<li>El código generado se ejecutó en pruebas para JavaScript, TypeScript, Python, Java, C# y PowerShell. Para PHP, Go, Rust, Ruby, Kotlin y Swift se escribió según las reglas de cada lenguaje, sin ejecutarlo.</li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="revisao-es" aria-labelledby="h-revisao-es">
+<h2 id="h-revisao-es">Repaso rápido</h2>
+<div class="recap"><h3>Para recordar</h3><ul>
+<li>Inicio y Fin validan todo el texto; sin ellos, la expresión busca.</li>
+<li>Guarda textos que deban y que no deban coincidir.</li>
+<li>Un bloque listo revisa el formato, no la validez.</li>
+<li>Vuelve a probar en el lenguaje de destino.</li>
+</ul></div>
+<div class="quiz">
+<details><summary>¿Cómo exigir exactamente cuatro dígitos?</summary><p>Bloque Dígito con repetición “exactamente N” igual a 4; para todo el texto, añade Inicio y Fin.</p></details>
+<details><summary>¿Para qué sirve un grupo con nombre?</summary><p>Para guardar una parte y usarla por su nombre en la tabla, en el reemplazo (<code>$&lt;nombre&gt;</code>) y en el código.</p></details>
+<details><summary>¿Por qué la app no genera código Go para una contraseña fuerte?</summary><p>El bloque usa lookahead, que la sintaxis RE2 no tiene.</p></details>
+</div>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+
+<section id="referencias-es" aria-labelledby="h-referencias-es">
+<h2 id="h-referencias-es">Referencias</h2>
+<ol class="refs">
+<li id="ref-1-es">MDN Web Docs, <strong>Regular expressions - JavaScript</strong>, consultado el 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions" rel="noopener">developer.mozilla.org</a>. Guía de la sintaxis, las flags y los grupos en JavaScript.</li>
+<li id="ref-2-es">Python Software Foundation, <strong>re — Regular expression operations</strong>, consultado el 29/12/2026, <a href="https://docs.python.org/3/library/re.html" rel="noopener">docs.python.org</a>. El módulo de expresiones regulares de Python.</li>
+<li id="ref-3-es">docs.rs, <strong>regex - Rust</strong>, consultado el 29/12/2026, <a href="https://docs.rs/regex/latest/regex/" rel="noopener">docs.rs</a>. La biblioteca regex de Rust y sus garantías.</li>
+<li id="ref-4-es">Go Packages, <strong>regexp package</strong>, consultado el 29/12/2026, <a href="https://pkg.go.dev/regexp" rel="noopener">pkg.go.dev</a>. El paquete de expresiones regulares de Go.</li>
+<li id="ref-5-es">Google, RE2 Wiki, <strong>Syntax</strong>, consultado el 29/12/2026, <a href="https://github.com/google/re2/wiki/Syntax" rel="noopener">github.com</a>. Lo que admite y no admite la sintaxis RE2.</li>
+<li id="ref-6-es">MDN Web Docs, <strong>String.prototype.replace()</strong>, consultado el 29/12/2026, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace" rel="noopener">developer.mozilla.org</a>. Patrones especiales del texto de reemplazo, como $&lt;Name&gt;.</li>
+<li id="ref-7-es">Microsoft Learn, <strong>Grouping Constructs in Regular Expressions - .NET</strong>, consultado el 29/12/2026, <a href="https://learn.microsoft.com/en-us/dotnet/standard/base-types/grouping-constructs-in-regular-expressions" rel="noopener">learn.microsoft.com</a>. Cómo numera .NET los grupos con y sin nombre.</li>
+<li id="ref-8-es">Ruby documentation, <strong>class Regexp</strong>, consultado el 29/12/2026, <a href="https://docs.ruby-lang.org/en/master/Regexp.html" rel="noopener">docs.ruby-lang.org</a>. Capturas con nombre en Ruby.</li>
+<li id="ref-9-es">Oracle, <strong>Pattern (Java SE 17 &amp; JDK 17)</strong>, consultado el 29/12/2026, <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/regex/Pattern.html" rel="noopener">docs.oracle.com</a>. Reglas para los nombres de grupo en Java.</li>
+<li id="ref-10-es">OWASP Foundation, <strong>Regular expression Denial of Service - ReDoS</strong>, consultado el 29/12/2026, <a href="https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS" rel="noopener">community.owasp.org</a>. Expresiones que tardan un tiempo exponencial y el ataque que las aprovecha.</li>
+</ol>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+  </article>
+</div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Giovani Perotto Mesquita · Porto Alegre, RS</span>
+    <span><a href="projects.html" data-projects data-foot="0">Projetos</a> · <a href="resume.html" data-resume data-foot="1">Currículo</a> · <a href="contact.html" data-contact data-foot="2">Contato</a></span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.lang [role="option"]'));
+    var titles = {"pt":"Montador de Regex: manual · Giovani Perotto Mesquita","en":"Regex Builder: manual · Giovani Perotto Mesquita","it":"Costruttore di Regex: manuale · Giovani Perotto Mesquita","es":"Constructor de Regex: manual · Giovani Perotto Mesquita"};
+    var foots = {"pt": ["Projetos", "Currículo", "Contato"], "en": ["Projects", "Resume", "Contact"], "it": ["Progetti", "Curriculum", "Contatti"], "es": ["Proyectos", "Currículum", "Contacto"]};
+    var langs = { pt: 'pt-BR', en: 'en', it: 'it', es: 'es' };
+    var bar = document.querySelector('.progress');
+    var article = document.querySelector('[role="tabpanel"]:not([hidden]) article');
+
+    function show(id, focus) {
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        if (on && focus) t.focus();
+      });
+      document.documentElement.lang = langs[id];
+      document.title = titles[id];
+      var suffix = id === 'pt' ? '' : '#' + id;
+      [['data-home', 'index.html'], ['data-about', 'about.html'], ['data-resume', 'resume.html'], ['data-projects', 'projects.html'], ['data-contact', 'contact.html']].forEach(function (p) {
+        document.querySelectorAll('[' + p[0] + ']').forEach(function (a) { a.href = p[1] + suffix; });
+      });
+      document.querySelectorAll('[data-foot]').forEach(function (a) { a.textContent = foots[id][+a.getAttribute('data-foot')]; });
+      article = document.querySelector('#' + id + ' article');
+      if (history.replaceState) history.replaceState(null, '', id === 'pt' ? location.pathname : '#' + id);
+      progress();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t.getAttribute('aria-controls')); });
+      t.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('aria-controls'), true); }
+      });
+    });
+
+    // barra de progresso de leitura
+    function progress() {
+      if (!article) return;
+      var r = article.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(Math.max(-r.top / total, 0), 1) : 1;
+      bar.style.width = (p * 100) + '%';
+    }
+    window.addEventListener('scroll', progress, { passive: true });
+    window.addEventListener('resize', progress);
+
+    // destaca a seção atual no índice
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          var panel = e.target.closest('[role="tabpanel"]');
+          panel.querySelectorAll('.toc a').forEach(function (a) {
+            if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-20% 0px -70% 0px' });
+      document.querySelectorAll('article section[id]').forEach(function (s) { io.observe(s); });
+    }
+
+    var h = (location.hash || '').replace('#', '');
+    var m = h.match(/^(?:.*-)?(en|it|es)$/);
+    if (m) {
+      show(m[1]);
+      if (h !== m[1]) { var el = document.getElementById(h); if (el) el.scrollIntoView(); if (history.replaceState) history.replaceState(null, '', '#' + h); }
+    } else progress();
+  })();
+</script>
+<script>
+  // seletor de idioma em combobox: abre a lista, sincroniza o botão e fecha
+  (function () {
+    var box = document.querySelector('.lang'); if (!box) return;
+    var btn = box.querySelector('.lang-current'), list = box.querySelector('.lang-list'), now = btn.querySelector('.lang-now');
+    var opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
+    var menu = {
+      pt: { index: 'Início', about: 'Sobre', resume: 'Currículo', projects: 'Projetos', contact: 'Contato' },
+      en: { index: 'Home', about: 'About', resume: 'Resume', projects: 'Projects', contact: 'Contact' },
+      it: { index: 'Home', about: 'Chi sono', resume: 'Curriculum', projects: 'Progetti', contact: 'Contatti' },
+      es: { index: 'Inicio', about: 'Sobre mí', resume: 'Currículum', projects: 'Proyectos', contact: 'Contacto' }
+    };
+    function translate(id) {
+      document.querySelectorAll('.nav ul a').forEach(function (l) {
+        var k = (l.getAttribute('href') || '').split('#')[0].replace('.html', '');
+        if (menu[id] && menu[id][k]) l.textContent = menu[id][k];
+      });
+      // links do menu para as páginas principais levam o idioma selecionado
+      var suf = id === 'pt' ? '' : '#' + id;
+      document.querySelectorAll('.nav a[href]').forEach(function (l) {
+        var m = l.getAttribute('href').match(/^(index|about|resume|projects|contact)\.html(#(pt|en|it|es))?$/);
+        if (m) l.setAttribute('href', m[1] + '.html' + suf);
+      });
+    }
+    function sync() {
+      var sel = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+      now.innerHTML = sel.querySelector('.flag').outerHTML + sel.getAttribute('data-code');
+      btn.setAttribute('aria-label', btn.getAttribute('data-label') + ': ' + sel.textContent.trim());
+      translate(sel.getAttribute('aria-controls'));
+      return sel;
+    }
+    function open() { list.hidden = false; btn.setAttribute('aria-expanded', 'true'); sync().focus(); }
+    function close(back) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+    btn.addEventListener('click', function () { if (list.hidden) open(); else close(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+      else if (e.key === 'Escape') close();
+    });
+    opts.forEach(function (o, i) {
+      o.addEventListener('click', function () { sync(); close(true); });
+      o.addEventListener('keydown', function (e) {
+        var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (d) { e.preventDefault(); opts[(i + d + opts.length) % opts.length].focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if (e.key === 'Tab') close();
+      });
+    });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
+    new MutationObserver(sync).observe(list, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    sync();
+  })();
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b) return;
+  var code = document.getElementById(b.getAttribute('data-copy')), old = b.textContent;
+  function done() { b.textContent = b.getAttribute('data-done'); setTimeout(function () { b.textContent = old; }, 1500); }
+  function fallback() { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (x) {} }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent).then(done, fallback); else fallback();
+});
+</script>
+</body>
+</html>
