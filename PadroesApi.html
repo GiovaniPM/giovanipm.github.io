@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Além do REST: padrões de API · Giovani Perotto Mesquita</title>
-<meta name="description" content="Tutorial sobre padrões de API para modernizar a arquitetura: REST, GraphQL, gRPC, SSE, WebSocket, webhooks, filas, eventos e MQTT, como escolher entre eles e como migrar o sistema legado.">
+<meta name="description" content="Tutorial sobre padrões de API (REST, GraphQL, gRPC, SSE, WebSocket, webhooks, filas, eventos e MQTT): como escolher, como migrar o legado e como aplicar cada um no InterSystems IRIS.">
 <meta name="author" content="Giovani Perotto Mesquita">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -289,7 +289,7 @@
       <p class="crumb"><a href="projects.html" data-projects>← Projetos</a></p>
       <p class="eyebrow">Tutorial</p>
       <h1>Além do REST: padrões de API para modernizar a arquitetura</h1>
-      <p class="dek">Um tutorial para escolher o padrão de integração de cada interação, com o fluxo de pedidos de uma loja online como exemplo, do primeiro POST à migração do legado.</p>
+      <p class="dek">Um tutorial para escolher o padrão de integração de cada interação, com o fluxo de pedidos de uma loja online como exemplo, do primeiro POST à migração do legado. Na segunda parte, cada padrão aplicado no InterSystems IRIS, com código testado.</p>
       <div class="byline">
         <span>Por <strong>Giovani Perotto Mesquita</strong></span>
         <span>Publicado em <time datetime="2026-12-29">29/12/2026</time></span>
@@ -319,6 +319,15 @@
       <li><a href="#arquitetura-pt">Passo 8: a arquitetura de referência</a></li>
       <li><a href="#governanca-pt">Passo 9: governança, segurança e erros</a></li>
       <li><a href="#modernizar-pt">Passo 10: modernizar sem reescrever tudo</a></li>
+      <li><a href="#irismapa-pt">IRIS 1: o que o InterSystems IRIS já traz</a></li>
+      <li><a href="#irisrest-pt">IRIS 2: REST, do contrato ao código</a></li>
+      <li><a href="#irisrpc-pt">IRIS 3: SOAP e JSON-RPC</a></li>
+      <li><a href="#irispython-pt">IRIS 4: GraphQL e gRPC com Embedded Python</a></li>
+      <li><a href="#iristempo-pt">IRIS 5: tempo real com WebSocket e SSE</a></li>
+      <li><a href="#iriswebhooks-pt">IRIS 6: receber e enviar webhooks</a></li>
+      <li><a href="#iriseventos-pt">IRIS 7: Kafka, MQTT e produções</a></li>
+      <li><a href="#irisoperar-pt">IRIS 8: segurança, rastreio e gateway</a></li>
+      <li><a href="#irisarmadilhas-pt">IRIS 9: armadilhas que apareceram nos testes</a></li>
       <li><a href="#erros-pt">Erros comuns</a></li>
       <li><a href="#revisao-pt">Revisão rápida</a></li>
       <li><a href="#referencias-pt">Referências</a></li>
@@ -641,6 +650,638 @@ def para_dominio(registro: dict) -&gt; dict:
 <p>Comece pequeno: um domínio, um contrato publicado, um evento bem monitorado. O ganho vem menos da tecnologia e mais de um critério que todas as equipes aplicam do mesmo jeito.</p>
 <a class="back" href="#top">↑ Voltar ao topo</a>
 </section>
+<section id="irismapa-pt" aria-labelledby="h-irismapa-pt">
+<h2 id="h-irismapa-pt">IRIS 1: o que o InterSystems IRIS já traz</h2>
+<p>Os dez passos anteriores valem para qualquer plataforma. Daqui em diante, o mesmo fluxo de pedidos é construído no InterSystems IRIS, com ObjectScript e Embedded Python. Para acompanhar, convém saber criar e compilar uma classe e conhecer a ideia de <em>namespace</em>.</p>
+<figure><img src="rc_images/PadroesApi-iris.svg" alt="Aplicativos e parceiros chamam as aplicações web do IRIS. Dentro dele ficam as aplicações web, o Embedded Python, a produção de interoperabilidade e os dados. A produção se comunica com Kafka, RabbitMQ, SQS, brokers MQTT e outros sistemas."><figcaption>O IRIS fala com quem chama por um lado e com brokers e sistemas pelo outro.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Padrão</th><th>Como fazer no IRIS</th><th>Apoio</th></tr></thead><tbody>
+<tr><td>REST e OpenAPI</td><td><code>%CSP.REST</code> e <code>%REST.API</code>; a geração usa OpenAPI 2.0<sup><a href="#ref-32-pt">[32]</a></sup></td><td>Nativo</td></tr>
+<tr><td>SOAP</td><td><code>%SOAP.WebService</code> e <code>%SOAP.WSDL.Reader</code><sup><a href="#ref-33-pt">[33]</a></sup></td><td>Nativo</td></tr>
+<tr><td>JSON-RPC</td><td>Um endereço <code>%CSP.REST</code> que lê o campo <code>method</code></td><td>Você monta</td></tr>
+<tr><td>tRPC</td><td>É uma biblioteca TypeScript; o IRIS fica atrás, como API REST</td><td>Fora do IRIS</td></tr>
+<tr><td>GraphQL</td><td>Aplicação Python (WSGI) dentro do IRIS</td><td>Embedded Python</td></tr>
+<tr><td>gRPC</td><td>Servidor Python ao lado do IRIS</td><td>Embedded Python</td></tr>
+<tr><td>SSE</td><td><code>%CSP.REST</code> com três ajustes na resposta</td><td>Você monta</td></tr>
+<tr><td>WebSocket</td><td><code>%CSP.WebSocket</code><sup><a href="#ref-34-pt">[34]</a></sup></td><td>Nativo</td></tr>
+<tr><td>WebRTC</td><td>Apenas a troca de dados de conexão, por WebSocket; áudio e vídeo ficam fora</td><td>Parcial</td></tr>
+<tr><td>Webhooks</td><td><code>%CSP.REST</code> para receber, <code>%Net.HttpRequest</code> para enviar</td><td>Você monta</td></tr>
+<tr><td>Kafka, RabbitMQ, JMS, SQS, SNS</td><td>API <code>%External.Messaging</code> e adaptadores <code>EnsLib.*</code><sup><a href="#ref-35-pt">[35]</a></sup></td><td>Nativo</td></tr>
+<tr><td>Pub/sub interno</td><td><code>EnsLib.PubSub</code><sup><a href="#ref-36-pt">[36]</a></sup></td><td>Nativo</td></tr>
+<tr><td>MQTT</td><td><code>%Net.MQTT</code> e <code>EnsLib.MQTT</code><sup><a href="#ref-37-pt">[37]</a></sup></td><td>Nativo</td></tr>
+<tr><td>CloudEvents e AsyncAPI</td><td>O envelope é um JSON e o documento é um arquivo que você mantém</td><td>Você monta</td></tr>
+<tr><td>API Gateway</td><td>InterSystems API Manager, componente à parte baseado no Kong<sup><a href="#ref-38-pt">[38]</a></sup></td><td>Componente extra</td></tr>
+</tbody></table></div>
+<p>Para GraphQL e gRPC não encontrei suporte nativo na documentação consultada, nem classes com esses nomes na instância de teste.</p>
+<aside class="note"><p><strong>Como os exemplos foram testados.</strong> Todas as classes dos capítulos IRIS foram compiladas e chamadas num contêiner <code>intersystems/iris-community</code> da versão 2026.1, nos quatro idiomas, com brokers Kafka e Mosquitto em contêineres ao lado. A documentação citada é a da 2026.3, então confira os nomes na sua versão.</p></aside>
+<p>Cada exemplo usa duas classes persistentes. A segunda é a tabela de saída (<em>outbox</em>) do Passo 8:</p>
+<pre class="code">Class Loja.Pedido Extends %Persistent
+{
+Property Cliente As %String(MAXLEN = 80) [ Required ];
+
+Property Total As %Numeric(SCALE = 2) [ Required ];
+
+Property Situacao As %String [ InitialExpression = "CRIADO" ];
+}</pre>
+<pre class="code">/// Eventos a publicar, gravados na mesma transação do pedido
+Class Loja.Evento Extends %Persistent
+{
+Property PedidoId As %Integer;
+
+Property Dados As %String(MAXLEN = 4000);
+
+Property Enviado As %Boolean [ InitialExpression = 0 ];
+
+Index EnviadoIdx On Enviado;
+}</pre>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="irisrest-pt" aria-labelledby="h-irisrest-pt">
+<h2 id="h-irisrest-pt">IRIS 2: REST, do contrato ao código</h2>
+<p>A documentação recomenda começar pela especificação: você escreve um OpenAPI 2.0 e o IRIS gera três classes, a de especificação (<code>.spec</code>), a de roteamento (<code>.disp</code>) e a de implementação (<code>.impl</code>). Só a última recebe a sua lógica; a <code>.disp</code> não deve ser editada.<sup><a href="#ref-32-pt">[32]</a></sup> O mesmo pode ser feito pela classe <code>%REST.API</code>, como abaixo, pelo serviço <code>/api/mgmnt</code> ou pela rotina <code>^%REST</code>.<sup><a href="#ref-39-pt">[39]</a></sup></p>
+<pre class="code">// dentro de um ClassMethod
+set spec = {
+  "swagger": "2.0",
+  "info": {"title": "Pedidos (especificação primeiro)", "version": "1.0.0"},
+  "paths": {
+    "/pedidos/{id}": {
+      "get": {
+        "operationId": "consultarPedido",
+        "parameters": [{"name": "id", "in": "path", "required": true, "type": "integer"}],
+        "responses": {"200": {"description": "Pedido encontrado"}}
+      }
+    }
+  }
+}
+set sc = ##class(%REST.API).CreateApplication("Loja.Spec", spec, , .new, .error)
+write $system.Status.IsOK(sc), " ", $get(new), !</pre>
+<p>Também é possível escrever a classe à mão, herdando de <code>%CSP.REST</code> e declarando as rotas no bloco <code>UrlMap</code>.<sup><a href="#ref-40-pt">[40]</a></sup> O exemplo abaixo reúne três ideias dos passos anteriores: chave de idempotência, outbox na mesma transação e erro no formato Problem Details.</p>
+<pre class="code">Class Loja.API Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pedidos/:id" Method="GET" Call="Consultar"/&gt;
+  &lt;Route Url="/pedidos" Method="POST" Call="Criar"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Consultar(id As %String) As %Status
+{
+  set order = ##class(Loja.Pedido).%OpenId(id)
+  if '$isobject(order) quit ..Problema("404 Not Found", "Pedido não encontrado", "Não existe pedido "_id)
+  set %response.ContentType = "application/json"
+  write ..ParaJSON(order).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod Criar() As %Status
+{
+  // A mesma chave devolve o mesmo pedido, sem criar outro
+  set key = $get(%request.CgiEnvs("HTTP_IDEMPOTENCY_KEY"))
+  if key = "" quit ..Problema("400 Bad Request", "Chave ausente", "Envie o cabeçalho Idempotency-Key")
+  lock +^Loja.Idem(key):5
+  if '$test quit ..Problema("409 Conflict", "Pedido em processamento", "Tente de novo em instantes")
+
+  if '$data(^Loja.Idem(key), id) {
+    set body = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+    if body.cliente = "" || (body.total &lt;= 0) {
+      lock -^Loja.Idem(key)
+      quit ..Problema("422 Unprocessable Content", "Dados inválidos", "Informe cliente e um total maior que zero")
+    }
+    // Pedido, evento e chave: ou grava tudo, ou nada
+    try {
+      tstart
+      set order = ##class(Loja.Pedido).%New()
+      set order.Cliente = body.cliente
+      set order.Total = body.total
+      $$$ThrowOnError(order.%Save())
+      set event = ##class(Loja.Evento).%New()
+      set event.PedidoId = order.%Id()
+      set event.Dados = ..ParaJSON(order).%ToJSON()
+      $$$ThrowOnError(event.%Save())
+      set ^Loja.Idem(key) = order.%Id()
+      tcommit
+    } catch ex {
+      trollback
+      lock -^Loja.Idem(key)
+      throw ex
+    }
+    set id = order.%Id()
+  }
+  lock -^Loja.Idem(key)
+
+  set %response.Status = "201 Created"
+  set %response.ContentType = "application/json"
+  do %response.SetHeader("Location", %request.Application_"pedidos/"_id)
+  write ..ParaJSON(##class(Loja.Pedido).%OpenId(id)).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod ParaJSON(order As Loja.Pedido) As %DynamicObject
+{
+  quit {"id": (+order.%Id()), "cliente": (order.Cliente), "total": (+order.Total), "status": (order.Situacao)}
+}
+
+/// Erros no formato Problem Details (RFC 9457)
+ClassMethod Problema(httpStatus As %String, title As %String, detail As %String) As %Status
+{
+  set %response.Status = httpStatus
+  set %response.ContentType = "application/problem+json"
+  write {"title": (title), "status": (+httpStatus), "detail": (detail)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<p>A classe só responde quando existe uma aplicação web apontando para ela:</p>
+<pre class="code">// somente para teste: sem autenticação e com todos os privilégios
+// no namespace %SYS
+set $namespace = "%SYS"
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "Loja.API"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/loja/api", .props)</pre>
+<aside class="note"><p><strong>Somente para teste.</strong> O valor <code>64</code> libera acesso sem autenticação e <code>:%All</code> dá todos os privilégios. Foi o que usei numa instância descartável. Em produção, exija autenticação, use privilégios mínimos e, se for o caso, OAuth 2.0.<sup><a href="#ref-41-pt">[41]</a></sup></p></aside>
+<p>A primeira chamada responde <code>201 Created</code>; repetida com a mesma chave, devolve o mesmo pedido, sem criar outro.</p>
+<pre class="code">curl -X POST http://localhost:52773/loja/api/pedidos \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: k1' \
+  -d '{"cliente":"Maria","total":99}'</pre>
+<h3>Uma API nova sobre um sistema antigo</h3>
+<p>Para o <em>strangler fig</em> do Passo 10, uma classe REST pode ler o global que o sistema antigo já usa e entregar um contrato limpo. O legado não muda, e um código sem tradução vira erro visível.</p>
+<pre class="code">Class Loja.Legado Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/clientes/:id" Method="GET" Call="Cliente"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Contrato novo por cima do global antigo, sem mudar o legado
+ClassMethod Cliente(id As %String) As %Status
+{
+  set record = $get(^CLI(id))
+  if record = "" { set %response.Status = "404 Not Found" quit $$$OK }
+  set code = $piece(record, "^", 2)
+  set status = $case(code, "A": "ATIVO", "B": "BLOQUEADO", : "")
+  // Código desconhecido é erro, nunca um valor inventado
+  if status = "" { set %response.Status = "500 Internal Server Error" quit $$$OK }
+  set %response.ContentType = "application/json"
+  write {"id": (id), "nome": ($piece(record, "^", 1)), "status": (status)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="irisrpc-pt" aria-labelledby="h-irisrpc-pt">
+<h2 id="h-irisrpc-pt">IRIS 3: SOAP e JSON-RPC</h2>
+<p>Para SOAP, a classe herda de <code>%SOAP.WebService</code> e cada método marcado com <code>WebMethod</code> vira uma operação. O IRIS publica o WSDL no endereço da classe com <code>?WSDL</code>.<sup><a href="#ref-33-pt">[33]</a></sup> A aplicação web precisa ter a opção <code>InbndWebServicesEnabled</code> ligada.</p>
+<pre class="code">Class Loja.Servico Extends %SOAP.WebService
+{
+
+Parameter SERVICENAME = "Pedidos";
+
+Parameter NAMESPACE = "http://example.org/pedidos";
+
+Method ConsultarSituacao(pedidoId As %Integer) As %String [ WebMethod ]
+{
+  set order = ##class(Loja.Pedido).%OpenId(pedidoId)
+  if '$isobject(order) quit "Pedido não encontrado"
+  quit order.Situacao
+}
+
+}</pre>
+<p>No sentido contrário, <code>%SOAP.WSDL.Reader</code> lê o WSDL de um parceiro e gera as classes clientes.<sup><a href="#ref-42-pt">[42]</a></sup></p>
+<pre class="code">// gera as classes clientes e chama o serviço
+set reader = ##class(%SOAP.WSDL.Reader).%New()
+set sc = reader.Process("http://localhost:52773/loja/ws/Loja.Servico.cls?WSDL", "Loja.Client")
+set client = ##class(Loja.Client.PedidosSoap).%New()
+write client.ConsultarSituacao(1)</pre>
+<p>Em uma produção, as classes correspondentes são <code>EnsLib.SOAP.Service</code> e o adaptador <code>EnsLib.SOAP.OutboundAdapter</code>.<sup><a href="#ref-42-pt">[42]</a></sup></p>
+<h3>JSON-RPC</h3>
+<p>Não há classe pronta, mas o protocolo é pequeno: um endereço, o nome do método no corpo e uma resposta com <code>result</code> ou <code>error</code>. O exemplo cobre o essencial; lotes e notificações da especificação ficaram de fora.</p>
+<pre class="code">Class Loja.RPC Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/" Method="POST" Call="Handle"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Um único endereço; o campo method diz o que executar
+ClassMethod Handle() As %Status
+{
+  set %response.ContentType = "application/json"
+  try {
+    set request = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+  } catch {
+    write {"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}.%ToJSON()
+    // return sai do método; quit sairia só do bloco catch
+    return $$$OK
+  }
+  set response = {"jsonrpc": "2.0"}
+  set response.id = request.id
+  if request.method = "pedido.consultar" {
+    set order = ##class(Loja.Pedido).%OpenId(request.params.id)
+    if $isobject(order) {
+      set response.result = ##class(Loja.API).ParaJSON(order)
+    } else {
+      set response.error = {"code": -32000, "message": "Não existe pedido"}
+    }
+  } else {
+    set response.error = {"code": -32601, "message": "Method not found"}
+  }
+  write response.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="irispython-pt" aria-labelledby="h-irispython-pt">
+<h2 id="h-irispython-pt">IRIS 4: GraphQL e gRPC com Embedded Python</h2>
+<p>Com o Embedded Python, bibliotecas do ecossistema Python leem objetos do IRIS por <code>iris.cls()</code>. Os pacotes vão para a pasta <code>mgr/python</code> da instalação:</p>
+<pre class="code"># no servidor do IRIS
+python3 -m pip install --target /usr/irissys/mgr/python \
+  flask strawberry-graphql grpcio grpcio-tools</pre>
+<h3>GraphQL como aplicação WSGI</h3>
+<p>O IRIS executa aplicações no padrão WSGI. Você informa o diretório, o nome do arquivo e o objeto chamável na aplicação web.<sup><a href="#ref-43-pt">[43]</a></sup> O exemplo usa Flask e Strawberry.</p>
+<pre class="code">import iris
+import strawberry
+from flask import Flask
+from strawberry.flask.views import GraphQLView
+
+
+@strawberry.type
+class Pedido:
+    id: int
+    cliente: str
+    total: float
+    status: str
+
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def pedido(self, id: int) -&gt; Pedido | None:
+        o = iris.cls("Loja.Pedido")._OpenId(id)
+        # Compare com "": "if not o" falha com objetos do IRIS
+        if o == "":
+            return None
+        return Pedido(id=id, cliente=o.Cliente, total=float(o.Total), status=o.Situacao)
+
+
+app = Flask(__name__)
+app.add_url_rule("/", view_func=GraphQLView.as_view("graphql", schema=strawberry.Schema(query=Query)))</pre>
+<pre class="code">// no namespace %SYS
+// somente para teste: sem autenticação e com todos os privilégios
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "%SYS.Python.WSGI"
+set props("WSGIAppName") = "graphql_app"
+set props("WSGIAppLocation") = "/caminho/da/pasta/do/graphql_app"
+set props("WSGICallable") = "app"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/loja/graphql", .props)</pre>
+<p>Atenção ao comparar o retorno de <code>_OpenId</code>: quando o objeto não existe, vem texto vazio. No teste, <code>if not o</code> sobre um objeto existente falhou com <code>UnicodeDecodeError</code>.</p>
+<h3>gRPC como processo ao lado</h3>
+<p>Aqui o contrato é o mesmo arquivo <code>.proto</code> do Passo 3, e o servidor é um programa Python executado pelo <code>irispython</code>.</p>
+<pre class="code">syntax = "proto3";
+
+service Pedidos {
+  rpc ConsultarSituacao (PedidoRequisicao) returns (SituacaoResposta);
+}
+
+message PedidoRequisicao { int32 pedido_id = 1; }
+
+message SituacaoResposta {
+  int32 pedido_id = 1;
+  string status = 2;
+}</pre>
+<pre class="code">from concurrent import futures
+import grpc
+import iris
+import orders_pb2
+import orders_pb2_grpc
+
+
+class Pedidos(orders_pb2_grpc.PedidosServicer):
+    def ConsultarSituacao(self, request, context):
+        o = iris.cls("Loja.Pedido")._OpenId(request.pedido_id)
+        # Compare com "": "if not o" falha com objetos do IRIS
+        if o == "":
+            context.abort(grpc.StatusCode.NOT_FOUND, "Pedido não encontrado")
+        return orders_pb2.SituacaoResposta(pedido_id=request.pedido_id, status=o.Situacao)
+
+
+# Embedded Python: uma thread de trabalho
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+orders_pb2_grpc.add_PedidosServicer_to_server(Pedidos(), server)
+server.add_insecure_port("[::]:50051")
+server.start()
+server.wait_for_termination()</pre>
+<pre class="code">// no namespace %SYS
+set s("Enabled") = 1
+write ##class(Security.Services).Modify("%Service_CallIn", .s)
+
+# no servidor do IRIS
+export PYTHONPATH=/usr/irissys/mgr/python IRISNAMESPACE=USER
+python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. orders.proto
+/usr/irissys/bin/irispython grpc_server.py</pre>
+<p>Um script externo só entra no IRIS com o serviço <code>%Service_CallIn</code> habilitado; sem isso o teste terminou em <code>IRIS_ACCESSDENIED</code>. O exemplo atende uma chamada por vez, sem TLS: serve para aprender, não para produção.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="iristempo-pt" aria-labelledby="h-iristempo-pt">
+<h2 id="h-iristempo-pt">IRIS 5: tempo real com WebSocket e SSE</h2>
+<h3>WebSocket</h3>
+<p>A classe herda de <code>%CSP.WebSocket</code>. O método <code>Server()</code> é obrigatório e usa <code>Read()</code>, <code>Write()</code> e <code>EndServer()</code>.<sup><a href="#ref-34-pt">[34]</a></sup></p>
+<pre class="code">Class Loja.CanalPedidos Extends %CSP.WebSocket
+{
+
+Method Server() As %Status
+{
+  for {
+    set len = 32656
+    set text = ..Read(.len, .sc, 30)
+    if $$$ISERR(sc) {
+      // Tempo esgotado: continua ouvindo. Outro erro: encerra
+      if $$$GETERRORCODE(sc) = $$$CSPWebSocketTimeout continue
+      quit
+    }
+    set msg = ##class(%DynamicAbstractObject).%FromJSON(text)
+    set order = ##class(Loja.Pedido).%OpenId(msg.pedidoId)
+    set reply = {"pedidoId": (msg.pedidoId)}
+    set reply.status = $select($isobject(order): order.Situacao, 1: "Pedido não encontrado")
+    do ..Write(reply.%ToJSON())
+  }
+  do ..EndServer()
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// no navegador
+const ws = new WebSocket("ws://localhost:52773/loja/canal/Loja.CanalPedidos.cls");
+ws.onopen = () =&gt; ws.send(JSON.stringify({ pedidoId: 1 }));
+ws.onmessage = e =&gt; console.log(e.data);</pre>
+<p>A mesma conexão pode levar as mensagens de sinalização do WebRTC entre dois navegadores. A mídia não passa pelo IRIS.</p>
+<h3>SSE</h3>
+<p>Não há classe específica para SSE: é uma resposta HTTP <code>text/event-stream</code> que fica aberta. O cuidado está no <em>Web Gateway</em>, que acumula a saída antes de entregar.</p>
+<pre class="code">Class Loja.SSE Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pedidos/:id" Method="GET" Call="Acompanhar"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Acompanhar(id As %String) As %Status
+{
+  set %response.ContentType = "text/event-stream"
+  set %response.CharSet = "utf-8"
+  do %response.SetHeader("Cache-Control", "no-cache")
+  // Sem as duas linhas, o navegador só recebe os eventos no fim
+  set %response.AllowOutputFlush = 1
+  set %response.GzipOutput = 0
+  // Reconexão: o navegador informa o último evento recebido
+  set last = +$get(%request.CgiEnvs("HTTP_LAST_EVENT_ID"))
+  for n = last+1:1:3 {
+    set status = $listget($listbuild("CRIADO", "PAGO", "ENVIADO"), n)
+    write "id: ", n, $char(10)
+    write "event: status", $char(10)
+    write "data: ", {"pedidoId": (+id), "status": (status)}.%ToJSON(), $char(10, 10)
+    // Envia agora o que está no buffer
+    do %response.Flush()
+    hang 1
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// no navegador
+const source = new EventSource("/loja/sse/pedidos/1");
+source.addEventListener("status", e =&gt; console.log(e.data));</pre>
+<p>Medi cinco eventos enviados com um segundo de intervalo, no Chrome, contra o servidor web do contêiner:</p>
+<div class="table-wrap"><table><thead><tr><th>Ajuste na resposta</th><th>Chegada dos eventos, em segundos</th></tr></thead><tbody>
+<tr><td>Nenhum (só <code>write *-3</code>)</td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td><code>AllowOutputFlush</code> e <code>Flush()</code></td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td>Os dois e <code>GzipOutput = 0</code></td><td>0, 1, 2, 3, 4</td></tr>
+</tbody></table></div>
+<p>Um cliente que não pede compressão recebeu os eventos a tempo já com a segunda linha. Um artigo da comunidade sugere ainda um comentário de enchimento no início;<sup><a href="#ref-44-pt">[44]</a></sup> no meu teste, sem o <code>GzipOutput = 0</code>, ele atrasou a entrega até o fim. Não o medi junto com esse ajuste. A medição não cobre outros navegadores nem um servidor web ou proxy externo, que podem acumular dados por conta própria.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="iriswebhooks-pt" aria-labelledby="h-iriswebhooks-pt">
+<h2 id="h-iriswebhooks-pt">IRIS 6: receber e enviar webhooks</h2>
+<p>Quem recebe precisa conferir a assinatura sobre os bytes originais, recusar mensagens antigas, ignorar repetidas e responder rápido, deixando o trabalho pesado para uma fila.</p>
+<pre class="code">Class Loja.Webhook Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pagamentos" Method="POST" Call="Receber"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Receber() As %Status
+{
+  // Segredo combinado com o emissor (nunca no código)
+  set secret = $get(^Loja.Config("webhookSecret"))
+  set time = $get(%request.CgiEnvs("HTTP_X_TIMESTAMP"))
+  set signature = $get(%request.CgiEnvs("HTTP_X_SIGNATURE"))
+  // Assine os bytes recebidos, antes de interpretar o JSON
+  set raw = %request.Content.Read(3000000)
+  set now = $zdatetime($horolog, -2) \ 1
+  set valid = (secret '= "") &amp;&amp; ($zabs(now - time) &lt;= 300)
+  set valid = valid &amp;&amp; ..Iguais(..Assinar(time_"."_raw, secret), signature)
+  if 'valid { set %response.Status = "401 Unauthorized" quit $$$OK }
+
+  set event = ##class(%DynamicAbstractObject).%FromJSON($zconvert(raw, "I", "UTF8"))
+  // Entrega repetida nao entra duas vezes na fila
+  if $increment(^Loja.Recebidos(event.id)) = 1 {
+    set ^Loja.Fila($increment(^Loja.Fila)) = event.id
+  }
+  set %response.Status = "204 No Content"
+  quit $$$OK
+}
+
+/// HMAC-SHA256 em hexadecimal
+ClassMethod Assinar(data As %String, secret As %String) As %String
+{
+  set mac = $system.Encryption.HMACSHA(256, data, secret)
+  set hex = ""
+  for i = 1:1:$length(mac) {
+    set hex = hex_$translate($justify($zhex($ascii(mac, i)), 2), " ", "0")
+  }
+  quit $zconvert(hex, "L")
+}
+
+/// Compara tudo, sem parar na primeira diferença
+ClassMethod Iguais(a As %String, b As %String) As %Boolean
+{
+  if $length(a) '= $length(b) quit 0
+  set diff = 0
+  for i = 1:1:$length(a) {
+    set diff = diff + ($ascii(a, i) '= $ascii(b, i))
+  }
+  quit diff = 0
+}
+
+}</pre>
+<p>No envio, o mesmo cálculo gera o cabeçalho. O segredo fica num global apenas para o exemplo ser curto; num sistema real, use a carteira de segredos ou o cofre da sua empresa.</p>
+<pre class="code">Class Loja.Notificador Extends %RegisteredObject
+{
+
+ClassMethod Notificar(server As %String, port As %Integer, path As %String, body As %String) As %Integer
+{
+  set http = ##class(%Net.HttpRequest).%New()
+  set http.Server = server, http.Port = port, http.Timeout = 10
+  set http.ContentType = "application/json"
+  set http.ContentCharset = "utf-8"
+  set time = $zdatetime($horolog, -2) \ 1
+  set bytes = $zconvert(body, "O", "UTF8")
+  do http.SetHeader("X-Timestamp", time)
+  do http.SetHeader("X-Signature", ##class(Loja.Webhook).Assinar(time_"."_bytes, ^Loja.Config("webhookSecret")))
+  do http.EntityBody.Write(body)
+  set sc = http.Post(path)
+  // Sem resposta 2xx, guarde e reenvie com espera crescente
+  if $$$ISERR(sc) quit 0
+  quit http.HttpResponse.StatusCode
+}
+
+}</pre>
+<p>No teste, a mensagem válida e a repetida receberam <code>204</code> e entraram uma só vez na fila; assinatura errada ou horário com 15 minutos de atraso receberam <code>401</code>.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="iriseventos-pt" aria-labelledby="h-iriseventos-pt">
+<h2 id="h-iriseventos-pt">IRIS 7: Kafka, MQTT e produções</h2>
+<p>Há dois níveis. A API <code>%External.Messaging</code> serve a código comum. A <em>produção de interoperabilidade</em> é um conjunto de componentes (serviços que recebem, operações que enviam) que o IRIS liga, monitora e rastreia.</p>
+<h3>Kafka pela API</h3>
+<pre class="code">// dentro de um ClassMethod
+set settings = ##class(%External.Messaging.KafkaSettings).%New()
+set settings.servers = "kafka:9092"
+set settings.groupId = "faturamento"
+set settings.consumerconfig = "{""auto.offset.reset"":""earliest""}"
+set client = ##class(%External.Messaging.Client).CreateClient(settings, .sc)
+$$$ThrowOnError(sc)
+// Produzir
+set message = ##class(%External.Messaging.KafkaMessage).%New()
+set message.topic = "pedidos", message.key = "42"
+set message.value = {"pedidoId": 42, "status": "PAGO"}.%ToJSON()
+$$$ThrowOnError(client.SendMessage(message))
+// Consumir
+// A espera padrão é de 100 ms; um grupo novo leva segundos para começar
+set wait = ##class(%External.Messaging.KafkaReceiveSettings).%New()
+set wait.pollTimeout = 10000
+$$$ThrowOnError(client.ReceiveMessage("pedidos", .received, wait.ToJSON()))
+for i = 1:1:received.Count() {
+  set m = received.GetAt(i)
+  write m.key, " ", m.value, !
+}
+do client.Close()</pre>
+<p>A espera padrão de <code>ReceiveMessage()</code> é de 100 ms.<sup><a href="#ref-45-pt">[45]</a></sup> No teste, um grupo novo levou cerca de 3 segundos para ser formado pelo broker, e as leituras curtas voltavam vazias, sem erro.</p>
+<p>Os componentes Kafka são escritos em Java e usam um servidor de linguagem externo; na imagem testada o Java já vinha instalado. A versão 2026.3 acrescentou autenticação por token OAuth no Kafka e a escolha desse servidor na tela da produção.<sup><a href="#ref-46-pt">[46]</a></sup></p>
+<h3>MQTT</h3>
+<p>O IRIS documenta suporte a MQTT 3.1,<sup><a href="#ref-37-pt">[37]</a></sup> portanto não conte com recursos do MQTT 5.0 citados no Passo 6.</p>
+<pre class="code">// dentro de um ClassMethod
+set sub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-sub")
+set pub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-pub")
+$$$ThrowOnError(sub.Connect())
+$$$ThrowOnError(pub.Connect())
+// O sinal + vale por um nível do tópico
+$$$ThrowOnError(sub.Subscribe("loja/+/temperatura"))
+$$$ThrowOnError(pub.Publish("loja/freezer1/temperatura", "-18.5"))
+$$$ThrowOnError(sub.Receive(.topic, .message, 3000))
+write topic, " = ", message, !
+do sub.Disconnect(), pub.Disconnect()</pre>
+<h3>Produção que esvazia o outbox</h3>
+<p>Um serviço lê os eventos pendentes e os entrega à operação Kafka pronta. Só depois da confirmação o evento é marcado. Se o processo cair no meio, ele pode ser enviado de novo, e por isso o consumidor precisa aceitar repetição.</p>
+<pre class="code">Class Loja.LeitorOutbox Extends Ens.BusinessService
+{
+
+Parameter ADAPTER = "Ens.InboundAdapter";
+
+/// Le o outbox e marca como enviado somente depois da confirmação
+Method OnProcessInput(pInput As %RegisteredObject, Output pOutput As %RegisteredObject) As %Status
+{
+  set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM Loja.Evento WHERE Enviado = 0 ORDER BY ID")
+  while rs.%Next() {
+    set event = ##class(Loja.Evento).%OpenId(rs.%Get("ID"))
+    set msg = ##class(EnsLib.Kafka.Message).%New()
+    set msg.topic = "pedidos"
+    set msg.key = event.PedidoId
+    set msg.value = event.Dados
+    // Envio síncrono: se falhar, o evento fica para a próxima volta
+    set sc = ..SendRequestSync("EnsLib.Kafka.Operation", msg, .response, 30)
+    quit:$$$ISERR(sc)
+    set event.Enviado = 1
+    do event.%Save()
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">Class Loja.Producao Extends Ens.Production
+{
+
+XData ProductionDefinition
+{
+&lt;Production Name="Loja.Producao"&gt;
+  &lt;ActorPoolSize&gt;2&lt;/ActorPoolSize&gt;
+  &lt;Item Name="LeitorOutbox" ClassName="Loja.LeitorOutbox" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="CallInterval"&gt;2&lt;/Setting&gt;
+  &lt;/Item&gt;
+  &lt;Item Name="EnsLib.Kafka.Operation" ClassName="EnsLib.Kafka.Operation" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="Servers"&gt;kafka:9092&lt;/Setting&gt;
+  &lt;/Item&gt;
+&lt;/Production&gt;
+}
+
+}</pre>
+<pre class="code">// no terminal do IRIS, no namespace da aplicação
+write ##class(Ens.Director).StartProduction("Loja.Producao")</pre>
+<p>A página de documentação da 2026.3 chama a operação de <code>EnsLib.Kafka.BusinessOperation</code>;<sup><a href="#ref-47-pt">[47]</a></sup> na 2026.1 testada a classe existente é <code>EnsLib.Kafka.Operation</code>.</p>
+<h3>Outros brokers e pub/sub</h3>
+<p>Para RabbitMQ, JMS, Amazon SQS e SNS há classes equivalentes em <code>EnsLib</code> e na API de mensageria.<sup><a href="#ref-35-pt">[35]</a></sup> Dentro da produção, o pub/sub entrega uma mensagem a quem assinou um tópico, como <code>books.fiction</code>, com <code>*</code> como curinga.<sup><a href="#ref-36-pt">[36]</a></sup> Não executei exemplos desses quatro serviços nem do pub/sub.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="irisoperar-pt" aria-labelledby="h-irisoperar-pt">
+<h2 id="h-irisoperar-pt">IRIS 8: segurança, rastreio e gateway</h2>
+<div class="table-wrap"><table><thead><tr><th>Necessidade</th><th>Recurso</th></tr></thead><tbody>
+<tr><td>Proteger APIs com OAuth 2.0</td><td>A instância pode ser cliente, servidor de recursos ou servidor de autorização<sup><a href="#ref-48-pt">[48]</a></sup></td></tr>
+<tr><td>Privilégio por endpoint</td><td><code>x-ISC_RequiredResource</code> na especificação ou <code>SECURITYRESOURCE</code> na classe<sup><a href="#ref-41-pt">[41]</a></sup></td></tr>
+<tr><td>Publicar, limitar e medir o tráfego</td><td>InterSystems API Manager, instalado em Linux, à frente das aplicações web<sup><a href="#ref-38-pt">[38]</a></sup></td></tr>
+<tr><td>Saber por onde uma mensagem passou</td><td>Visual Trace da produção, a partir das mensagens gravadas</td></tr>
+</tbody></table></div>
+<p>OAuth 2.0 e o API Manager são descritos aqui a partir da documentação; não os configurei nos testes.</p>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
+<section id="irisarmadilhas-pt" aria-labelledby="h-irisarmadilhas-pt">
+<h2 id="h-irisarmadilhas-pt">IRIS 9: armadilhas que apareceram nos testes</h2>
+<ul class="myths">
+<li><h3><code>quit</code> dentro de <code>try/catch</code></h3><p>Sai só do bloco. No primeiro JSON-RPC, um JSON inválido seguia adiante e terminava em <code>&lt;INVALID OREF&gt;</code>. Use <code>return</code>.</p></li>
+<li><h3><code>if not o</code> em Python</h3><p>Compare o objeto com <code>""</code>.</p></li>
+<li><h3>SSE que chega de uma vez</h3><p>Faltam <code>AllowOutputFlush</code>, <code>GzipOutput = 0</code> ou <code>Flush()</code>. Teste no navegador, não só na linha de comando.</p></li>
+<li><h3>Consumidor Kafka que não recebe nada</h3><p>Aumente o <code>pollTimeout</code> e olhe o log do broker.</p></li>
+<li><h3>Python externo recusado</h3><p>Habilite <code>%Service_CallIn</code>, sabendo que isso abre uma porta de entrada para programas locais.</p></li>
+</ul>
+<a class="back" href="#top">↑ Voltar ao topo</a>
+</section>
 <section id="erros-pt" aria-labelledby="h-erros-pt">
 <h2 id="h-erros-pt">Erros comuns</h2>
 <ul class="myths">
@@ -661,12 +1302,17 @@ def para_dominio(registro: dict) -&gt; dict:
 <li>O que pode esperar vai para fila ou evento.</li>
 <li>Repetir precisa ser seguro.</li>
 <li>Migre uma rota por vez.</li>
+<li>No IRIS, REST, SOAP, WebSocket e mensageria são nativos; GraphQL e gRPC vêm pelo Embedded Python.</li>
+<li>Teste o exemplo na sua versão antes de confiar nele.</li>
 </ul></div>
 <div class="quiz">
 <details><summary>O cliente precisa ver o status mudar, sem enviar nada. O que usar?</summary><p>SSE: fluxo só do servidor, com reconexão automática.</p></details>
 <details><summary>Por que a chave de idempotência importa em um POST?</summary><p>Porque o cliente pode repetir o envio sem saber se o primeiro funcionou; a chave evita um segundo pedido.</p></details>
 <details><summary>Que problema o transactional outbox resolve?</summary><p>A perda do evento quando há falha entre gravar no banco e publicar no broker.</p></details>
 <details><summary>Três serviços em série, cada um com 99% de disponibilidade e falhas independentes: quanto dá o conjunto?</summary><p>0,99 × 0,99 × 0,99, cerca de 97,0%.</p></details>
+<details><summary>Por que o primeiro serviço SSE entregava tudo no fim?</summary><p>O Web Gateway acumulava a saída. Com AllowOutputFlush, GzipOutput = 0 e Flush(), os eventos saíram um a um.</p></details>
+<details><summary>O que fazer para usar GraphQL no IRIS?</summary><p>Publicar uma aplicação Python WSGI, com uma biblioteca como Strawberry, que lê os objetos por iris.cls().</p></details>
+<details><summary>Por que o evento do outbox pode chegar duas vezes ao Kafka?</summary><p>Porque a marca de enviado é gravada depois da confirmação; uma queda entre os dois faz o envio se repetir.</p></details>
 </div>
 <a class="back" href="#top">↑ Voltar ao topo</a>
 </section>
@@ -705,6 +1351,23 @@ def para_dominio(registro: dict) -&gt; dict:
 <li id="ref-29-pt">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, acesso em 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Interromper chamadas a um serviço que falha.</li>
 <li id="ref-30-pt">W3C, <strong>Trace Context</strong>, acesso em 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. Cabeçalho traceparent.</li>
 <li id="ref-31-pt">Martin Fowler, <strong>Strangler Fig Application</strong>, acesso em 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernização gradual.</li>
+<li id="ref-32-pt">InterSystems, <strong>Introduction to Creating REST Services</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_intro" rel="noopener">docs.intersystems.com</a>. Abordagem a partir da especificação.</li>
+<li id="ref-33-pt">InterSystems, <strong>Creating Web Services and Web Clients</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSOAP" rel="noopener">docs.intersystems.com</a>. Serviços e clientes SOAP.</li>
+<li id="ref-34-pt">InterSystems, <strong>Using WebSockets (RFC 6455)</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWEBSOCKETS" rel="noopener">docs.intersystems.com</a>. A classe %CSP.WebSocket.</li>
+<li id="ref-35-pt">InterSystems, <strong>Using APIs for External Messaging Platforms</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE" rel="noopener">docs.intersystems.com</a>. API comum de mensageria.</li>
+<li id="ref-36-pt">InterSystems, <strong>Defining Publish and Subscribe Message Routing</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EGMG_pubsub" rel="noopener">docs.intersystems.com</a>. Tópicos e assinaturas.</li>
+<li id="ref-37-pt">InterSystems, <strong>Introduction to Message Queuing Telemetry Transport (MQTT)</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMQTT_intro" rel="noopener">docs.intersystems.com</a>. Versão suportada e adaptadores.</li>
+<li id="ref-38-pt">InterSystems, <strong>InterSystems API Manager</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/components/csp/docbook/DocBook.UI.Page.cls?KEY=PAGE_apimgr" rel="noopener">docs.intersystems.com</a>. Gateway baseado no Kong.</li>
+<li id="ref-39-pt">InterSystems, <strong>Creating and Editing REST Services</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_mgmnt" rel="noopener">docs.intersystems.com</a>. Geração e atualização das classes.</li>
+<li id="ref-40-pt">InterSystems, <strong>Creating a REST Service Manually</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_csprest" rel="noopener">docs.intersystems.com</a>. %CSP.REST e o bloco UrlMap.</li>
+<li id="ref-41-pt">InterSystems, <strong>Securing REST Services</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_securing" rel="noopener">docs.intersystems.com</a>. Autenticação e privilégios.</li>
+<li id="ref-42-pt">InterSystems, <strong>Creating a Web Client in a Production</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=ESOAP_web_client" rel="noopener">docs.intersystems.com</a>. Geração de clientes a partir do WSDL.</li>
+<li id="ref-43-pt">InterSystems, <strong>Creating WSGI Applications</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWSGI" rel="noopener">docs.intersystems.com</a>. Aplicações Python no IRIS.</li>
+<li id="ref-44-pt">InterSystems Developer Community, <strong>Bringing Server-Sent Events to ObjectScript</strong>, acesso em 29/12/2026, <a href="https://community.intersystems.com/post/bringing-server-sent-events-objectscript-solving-web-gateway-buffer-problem" rel="noopener">community.intersystems.com</a>. Artigo da comunidade sobre o buffer do Web Gateway.</li>
+<li id="ref-45-pt">InterSystems, <strong>Using the Kafka Messaging API</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE_kafka" rel="noopener">docs.intersystems.com</a>. Produtor, consumidor e tempo de espera.</li>
+<li id="ref-46-pt">InterSystems, <strong>New in InterSystems IRIS 2026.3</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GCRN_new20263" rel="noopener">docs.intersystems.com</a>. Novidades da mensageria.</li>
+<li id="ref-47-pt">InterSystems, <strong>Sending Messages to Kafka from a Production</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMESSAGE_kafka_outbound" rel="noopener">docs.intersystems.com</a>. Operação e adaptador Kafka.</li>
+<li id="ref-48-pt">InterSystems, <strong>Support for OAuth 2.0 and OpenID Connect</strong>, acesso em 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSA_config_oauth" rel="noopener">docs.intersystems.com</a>. Papéis de cliente e servidor.</li>
 </ol>
 <a class="back" href="#top">↑ Voltar ao topo</a>
 </section>
@@ -720,7 +1383,7 @@ def para_dominio(registro: dict) -&gt; dict:
       <p class="crumb"><a href="projects.html#en" data-projects>← Projects</a></p>
       <p class="eyebrow">Tutorial</p>
       <h1>Beyond REST: API patterns to modernize your architecture</h1>
-      <p class="dek">A tutorial on choosing the integration pattern for each interaction, using the order flow of an online store, from the first POST to migrating the legacy system.</p>
+      <p class="dek">A tutorial on choosing the integration pattern for each interaction, using the order flow of an online store, from the first POST to migrating the legacy system. The second part applies each pattern in InterSystems IRIS, with tested code.</p>
       <div class="byline">
         <span>By <strong>Giovani Perotto Mesquita</strong></span>
         <span>Published on <time datetime="2026-12-29">29 December 2026</time></span>
@@ -750,6 +1413,15 @@ def para_dominio(registro: dict) -&gt; dict:
       <li><a href="#arquitetura-en">Step 8: the reference architecture</a></li>
       <li><a href="#governanca-en">Step 9: governance, security and errors</a></li>
       <li><a href="#modernizar-en">Step 10: modernize without rewriting everything</a></li>
+      <li><a href="#irismapa-en">IRIS 1: what InterSystems IRIS already brings</a></li>
+      <li><a href="#irisrest-en">IRIS 2: REST, from contract to code</a></li>
+      <li><a href="#irisrpc-en">IRIS 3: SOAP and JSON-RPC</a></li>
+      <li><a href="#irispython-en">IRIS 4: GraphQL and gRPC with Embedded Python</a></li>
+      <li><a href="#iristempo-en">IRIS 5: real time with WebSocket and SSE</a></li>
+      <li><a href="#iriswebhooks-en">IRIS 6: receiving and sending webhooks</a></li>
+      <li><a href="#iriseventos-en">IRIS 7: Kafka, MQTT and productions</a></li>
+      <li><a href="#irisoperar-en">IRIS 8: security, tracing and gateway</a></li>
+      <li><a href="#irisarmadilhas-en">IRIS 9: pitfalls that showed up in testing</a></li>
       <li><a href="#erros-en">Common mistakes</a></li>
       <li><a href="#revisao-en">Quick review</a></li>
       <li><a href="#referencias-en">References</a></li>
@@ -1072,6 +1744,638 @@ def to_domain(record: dict) -&gt; dict:
 <p>Start small: one domain, one published contract, one well-monitored event. The gain comes less from the technology than from a criterion every team applies the same way.</p>
 <a class="back" href="#top">↑ Back to top</a>
 </section>
+<section id="irismapa-en" aria-labelledby="h-irismapa-en">
+<h2 id="h-irismapa-en">IRIS 1: what InterSystems IRIS already brings</h2>
+<p>The ten steps above apply to any platform. From here on, the same order flow is built in InterSystems IRIS, with ObjectScript and Embedded Python. To follow along, you should know how to create and compile a class and what a <em>namespace</em> is.</p>
+<figure><img src="rc_images/PadroesApi-iris-en.svg" alt="Apps and partners call the IRIS web applications. Inside it are the web applications, Embedded Python, the interoperability production and the data. The production talks to Kafka, RabbitMQ, SQS, MQTT brokers and other systems."><figcaption>IRIS talks to callers on one side and to brokers and systems on the other.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>How to do it in IRIS</th><th>Support</th></tr></thead><tbody>
+<tr><td>REST and OpenAPI</td><td><code>%CSP.REST</code> and <code>%REST.API</code>; generation uses OpenAPI 2.0<sup><a href="#ref-32-en">[32]</a></sup></td><td>Native</td></tr>
+<tr><td>SOAP</td><td><code>%SOAP.WebService</code> and <code>%SOAP.WSDL.Reader</code><sup><a href="#ref-33-en">[33]</a></sup></td><td>Native</td></tr>
+<tr><td>JSON-RPC</td><td>A <code>%CSP.REST</code> address that reads the <code>method</code> field</td><td>You build it</td></tr>
+<tr><td>tRPC</td><td>It is a TypeScript library; IRIS sits behind it, as a REST API</td><td>Outside IRIS</td></tr>
+<tr><td>GraphQL</td><td>A Python (WSGI) application inside IRIS</td><td>Embedded Python</td></tr>
+<tr><td>gRPC</td><td>A Python server next to IRIS</td><td>Embedded Python</td></tr>
+<tr><td>SSE</td><td><code>%CSP.REST</code> with three response settings</td><td>You build it</td></tr>
+<tr><td>WebSocket</td><td><code>%CSP.WebSocket</code><sup><a href="#ref-34-en">[34]</a></sup></td><td>Native</td></tr>
+<tr><td>WebRTC</td><td>Only the exchange of connection data, over WebSocket; audio and video stay outside</td><td>Partial</td></tr>
+<tr><td>Webhooks</td><td><code>%CSP.REST</code> to receive, <code>%Net.HttpRequest</code> to send</td><td>You build it</td></tr>
+<tr><td>Kafka, RabbitMQ, JMS, SQS, SNS</td><td><code>%External.Messaging</code> API and <code>EnsLib.*</code> adapters<sup><a href="#ref-35-en">[35]</a></sup></td><td>Native</td></tr>
+<tr><td>Internal pub/sub</td><td><code>EnsLib.PubSub</code><sup><a href="#ref-36-en">[36]</a></sup></td><td>Native</td></tr>
+<tr><td>MQTT</td><td><code>%Net.MQTT</code> and <code>EnsLib.MQTT</code><sup><a href="#ref-37-en">[37]</a></sup></td><td>Native</td></tr>
+<tr><td>CloudEvents and AsyncAPI</td><td>The envelope is a JSON and the document is a file you maintain</td><td>You build it</td></tr>
+<tr><td>API Gateway</td><td>InterSystems API Manager, a separate component based on Kong<sup><a href="#ref-38-en">[38]</a></sup></td><td>Extra component</td></tr>
+</tbody></table></div>
+<p>For GraphQL and gRPC I found no native support in the documentation consulted, nor classes with those names in the test instance.</p>
+<aside class="note"><p><strong>How the examples were tested.</strong> Every class in the IRIS chapters was compiled and called in an <code>intersystems/iris-community</code> container, version 2026.1, in all four languages, with Kafka and Mosquitto brokers in neighbouring containers. The documentation cited is for 2026.3, so check the names in your version.</p></aside>
+<p>Every example uses two persistent classes. The second one is the outbox table from Step 8:</p>
+<pre class="code">Class Shop.SalesOrder Extends %Persistent
+{
+Property Customer As %String(MAXLEN = 80) [ Required ];
+
+Property Total As %Numeric(SCALE = 2) [ Required ];
+
+Property Status As %String [ InitialExpression = "CREATED" ];
+}</pre>
+<pre class="code">/// Events to publish, saved in the same transaction as the order
+Class Shop.ShopEvent Extends %Persistent
+{
+Property OrderId As %Integer;
+
+Property Payload As %String(MAXLEN = 4000);
+
+Property Sent As %Boolean [ InitialExpression = 0 ];
+
+Index SentIdx On Sent;
+}</pre>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="irisrest-en" aria-labelledby="h-irisrest-en">
+<h2 id="h-irisrest-en">IRIS 2: REST, from contract to code</h2>
+<p>The documentation recommends starting from the specification: you write an OpenAPI 2.0 and IRIS generates three classes, the specification (<code>.spec</code>), the dispatcher (<code>.disp</code>) and the implementation (<code>.impl</code>). Only the last one gets your logic; <code>.disp</code> should not be edited.<sup><a href="#ref-32-en">[32]</a></sup> The same can be done with the <code>%REST.API</code> class, as below, with the <code>/api/mgmnt</code> service or with the <code>^%REST</code> routine.<sup><a href="#ref-39-en">[39]</a></sup></p>
+<pre class="code">// inside a ClassMethod
+set spec = {
+  "swagger": "2.0",
+  "info": {"title": "Orders (specification first)", "version": "1.0.0"},
+  "paths": {
+    "/orders/{id}": {
+      "get": {
+        "operationId": "getSalesOrder",
+        "parameters": [{"name": "id", "in": "path", "required": true, "type": "integer"}],
+        "responses": {"200": {"description": "Order found"}}
+      }
+    }
+  }
+}
+set sc = ##class(%REST.API).CreateApplication("Shop.Spec", spec, , .new, .error)
+write $system.Status.IsOK(sc), " ", $get(new), !</pre>
+<p>You can also write the class by hand, extending <code>%CSP.REST</code> and declaring the routes in the <code>UrlMap</code> block.<sup><a href="#ref-40-en">[40]</a></sup> The example below brings together three ideas from the earlier steps: idempotency key, outbox in the same transaction and errors in the Problem Details format.</p>
+<pre class="code">Class Shop.API Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/orders/:id" Method="GET" Call="Get"/&gt;
+  &lt;Route Url="/orders" Method="POST" Call="Create"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Get(id As %String) As %Status
+{
+  set order = ##class(Shop.SalesOrder).%OpenId(id)
+  if '$isobject(order) quit ..Problem("404 Not Found", "Order not found", "There is no order "_id)
+  set %response.ContentType = "application/json"
+  write ..ToJSON(order).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod Create() As %Status
+{
+  // The same key returns the same order, without creating another
+  set key = $get(%request.CgiEnvs("HTTP_IDEMPOTENCY_KEY"))
+  if key = "" quit ..Problem("400 Bad Request", "Missing key", "Send the Idempotency-Key header")
+  lock +^Shop.Idem(key):5
+  if '$test quit ..Problem("409 Conflict", "Request being processed", "Try again shortly")
+
+  if '$data(^Shop.Idem(key), id) {
+    set body = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+    if body.customer = "" || (body.total &lt;= 0) {
+      lock -^Shop.Idem(key)
+      quit ..Problem("422 Unprocessable Content", "Invalid data", "Send customer and a total above zero")
+    }
+    // Order, event and key: everything is saved, or nothing
+    try {
+      tstart
+      set order = ##class(Shop.SalesOrder).%New()
+      set order.Customer = body.customer
+      set order.Total = body.total
+      $$$ThrowOnError(order.%Save())
+      set event = ##class(Shop.ShopEvent).%New()
+      set event.OrderId = order.%Id()
+      set event.Payload = ..ToJSON(order).%ToJSON()
+      $$$ThrowOnError(event.%Save())
+      set ^Shop.Idem(key) = order.%Id()
+      tcommit
+    } catch ex {
+      trollback
+      lock -^Shop.Idem(key)
+      throw ex
+    }
+    set id = order.%Id()
+  }
+  lock -^Shop.Idem(key)
+
+  set %response.Status = "201 Created"
+  set %response.ContentType = "application/json"
+  do %response.SetHeader("Location", %request.Application_"orders/"_id)
+  write ..ToJSON(##class(Shop.SalesOrder).%OpenId(id)).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod ToJSON(order As Shop.SalesOrder) As %DynamicObject
+{
+  quit {"id": (+order.%Id()), "customer": (order.Customer), "total": (+order.Total), "status": (order.Status)}
+}
+
+/// Errors in the Problem Details format (RFC 9457)
+ClassMethod Problem(httpStatus As %String, title As %String, detail As %String) As %Status
+{
+  set %response.Status = httpStatus
+  set %response.ContentType = "application/problem+json"
+  write {"title": (title), "status": (+httpStatus), "detail": (detail)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<p>The class only answers when a web application points to it:</p>
+<pre class="code">// testing only: no authentication and every privilege
+// in the %SYS namespace
+set $namespace = "%SYS"
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "Shop.API"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/shop/api", .props)</pre>
+<aside class="note"><p><strong>For testing only.</strong> The value <code>64</code> allows access without authentication and <code>:%All</code> grants every privilege. That is what I used on a throwaway instance. In production, require authentication, use minimum privileges and, where it fits, OAuth 2.0.<sup><a href="#ref-41-en">[41]</a></sup></p></aside>
+<p>The first call answers <code>201 Created</code>; repeated with the same key, it returns the same order without creating another.</p>
+<pre class="code">curl -X POST http://localhost:52773/shop/api/orders \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: k1' \
+  -d '{"customer":"Maria","total":99}'</pre>
+<h3>A new API over an old system</h3>
+<p>For the <em>strangler fig</em> of Step 10, a REST class can read the global the old system already uses and deliver a clean contract. The legacy code does not change, and a code with no translation becomes a visible error.</p>
+<pre class="code">Class Shop.Legacy Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/customers/:id" Method="GET" Call="Customer"/&gt;
+&lt;/Routes&gt;
+}
+
+/// A new contract over the old global, without touching the legacy code
+ClassMethod Customer(id As %String) As %Status
+{
+  set record = $get(^CLI(id))
+  if record = "" { set %response.Status = "404 Not Found" quit $$$OK }
+  set code = $piece(record, "^", 2)
+  set status = $case(code, "A": "ACTIVE", "B": "BLOCKED", : "")
+  // An unknown code is an error, never a made-up value
+  if status = "" { set %response.Status = "500 Internal Server Error" quit $$$OK }
+  set %response.ContentType = "application/json"
+  write {"id": (id), "name": ($piece(record, "^", 1)), "status": (status)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="irisrpc-en" aria-labelledby="h-irisrpc-en">
+<h2 id="h-irisrpc-en">IRIS 3: SOAP and JSON-RPC</h2>
+<p>For SOAP, the class extends <code>%SOAP.WebService</code> and each method marked <code>WebMethod</code> becomes an operation. IRIS publishes the WSDL at the class address with <code>?WSDL</code>.<sup><a href="#ref-33-en">[33]</a></sup> The web application needs the <code>InbndWebServicesEnabled</code> option on.</p>
+<pre class="code">Class Shop.OrderService Extends %SOAP.WebService
+{
+
+Parameter SERVICENAME = "Orders";
+
+Parameter NAMESPACE = "http://example.org/orders";
+
+Method GetStatus(orderId As %Integer) As %String [ WebMethod ]
+{
+  set order = ##class(Shop.SalesOrder).%OpenId(orderId)
+  if '$isobject(order) quit "Order not found"
+  quit order.Status
+}
+
+}</pre>
+<p>In the other direction, <code>%SOAP.WSDL.Reader</code> reads a partner’s WSDL and generates the client classes.<sup><a href="#ref-42-en">[42]</a></sup></p>
+<pre class="code">// generates the client classes and calls the service
+set reader = ##class(%SOAP.WSDL.Reader).%New()
+set sc = reader.Process("http://localhost:52773/shop/ws/Shop.OrderService.cls?WSDL", "Shop.Client")
+set client = ##class(Shop.Client.OrdersSoap).%New()
+write client.GetStatus(1)</pre>
+<p>In a production, the matching classes are <code>EnsLib.SOAP.Service</code> and the <code>EnsLib.SOAP.OutboundAdapter</code> adapter.<sup><a href="#ref-42-en">[42]</a></sup></p>
+<h3>JSON-RPC</h3>
+<p>There is no ready-made class, but the protocol is small: one address, the method name in the body and a reply with <code>result</code> or <code>error</code>. The example covers the essentials; batches and notifications from the specification are left out.</p>
+<pre class="code">Class Shop.RPC Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/" Method="POST" Call="Handle"/&gt;
+&lt;/Routes&gt;
+}
+
+/// A single address; the method field says what to run
+ClassMethod Handle() As %Status
+{
+  set %response.ContentType = "application/json"
+  try {
+    set request = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+  } catch {
+    write {"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}.%ToJSON()
+    // return leaves the method; quit would only leave the catch block
+    return $$$OK
+  }
+  set response = {"jsonrpc": "2.0"}
+  set response.id = request.id
+  if request.method = "order.get" {
+    set order = ##class(Shop.SalesOrder).%OpenId(request.params.id)
+    if $isobject(order) {
+      set response.result = ##class(Shop.API).ToJSON(order)
+    } else {
+      set response.error = {"code": -32000, "message": "There is no order"}
+    }
+  } else {
+    set response.error = {"code": -32601, "message": "Method not found"}
+  }
+  write response.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="irispython-en" aria-labelledby="h-irispython-en">
+<h2 id="h-irispython-en">IRIS 4: GraphQL and gRPC with Embedded Python</h2>
+<p>With Embedded Python, libraries from the Python ecosystem read IRIS objects through <code>iris.cls()</code>. Packages go into the installation’s <code>mgr/python</code> folder:</p>
+<pre class="code"># on the IRIS server
+python3 -m pip install --target /usr/irissys/mgr/python \
+  flask strawberry-graphql grpcio grpcio-tools</pre>
+<h3>GraphQL as a WSGI application</h3>
+<p>IRIS runs applications that follow the WSGI standard. In the web application you give the directory, the file name and the callable object.<sup><a href="#ref-43-en">[43]</a></sup> The example uses Flask and Strawberry.</p>
+<pre class="code">import iris
+import strawberry
+from flask import Flask
+from strawberry.flask.views import GraphQLView
+
+
+@strawberry.type
+class SalesOrder:
+    id: int
+    customer: str
+    total: float
+    status: str
+
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def order(self, id: int) -&gt; SalesOrder | None:
+        o = iris.cls("Shop.SalesOrder")._OpenId(id)
+        # Compare with "": "if not o" fails on IRIS objects
+        if o == "":
+            return None
+        return SalesOrder(id=id, customer=o.Customer, total=float(o.Total), status=o.Status)
+
+
+app = Flask(__name__)
+app.add_url_rule("/", view_func=GraphQLView.as_view("graphql", schema=strawberry.Schema(query=Query)))</pre>
+<pre class="code">// in the %SYS namespace
+// testing only: no authentication and every privilege
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "%SYS.Python.WSGI"
+set props("WSGIAppName") = "graphql_app"
+set props("WSGIAppLocation") = "/path/to/the/graphql_app/folder"
+set props("WSGICallable") = "app"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/shop/graphql", .props)</pre>
+<p>Mind how you test the result of <code>_OpenId</code>: when the object does not exist, it is an empty string. In testing, <code>if not o</code> on an existing object failed with <code>UnicodeDecodeError</code>.</p>
+<h3>gRPC as a neighbouring process</h3>
+<p>Here the contract is the same kind of <code>.proto</code> file as in Step 3, and the server is a Python program run by <code>irispython</code>.</p>
+<pre class="code">syntax = "proto3";
+
+service Orders {
+  rpc GetStatus (OrderRequest) returns (StatusReply);
+}
+
+message OrderRequest { int32 order_id = 1; }
+
+message StatusReply {
+  int32 order_id = 1;
+  string status = 2;
+}</pre>
+<pre class="code">from concurrent import futures
+import grpc
+import iris
+import orders_pb2
+import orders_pb2_grpc
+
+
+class Orders(orders_pb2_grpc.OrdersServicer):
+    def GetStatus(self, request, context):
+        o = iris.cls("Shop.SalesOrder")._OpenId(request.order_id)
+        # Compare with "": "if not o" fails on IRIS objects
+        if o == "":
+            context.abort(grpc.StatusCode.NOT_FOUND, "Order not found")
+        return orders_pb2.StatusReply(order_id=request.order_id, status=o.Status)
+
+
+# Embedded Python: one worker thread
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+orders_pb2_grpc.add_OrdersServicer_to_server(Orders(), server)
+server.add_insecure_port("[::]:50051")
+server.start()
+server.wait_for_termination()</pre>
+<pre class="code">// in the %SYS namespace
+set s("Enabled") = 1
+write ##class(Security.Services).Modify("%Service_CallIn", .s)
+
+# on the IRIS server
+export PYTHONPATH=/usr/irissys/mgr/python IRISNAMESPACE=USER
+python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. orders.proto
+/usr/irissys/bin/irispython grpc_server.py</pre>
+<p>An external script only gets into IRIS with the <code>%Service_CallIn</code> service enabled; without it the test ended in <code>IRIS_ACCESSDENIED</code>. The example handles one call at a time, without TLS: good for learning, not for production.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="iristempo-en" aria-labelledby="h-iristempo-en">
+<h2 id="h-iristempo-en">IRIS 5: real time with WebSocket and SSE</h2>
+<h3>WebSocket</h3>
+<p>The class extends <code>%CSP.WebSocket</code>. The <code>Server()</code> method is required and uses <code>Read()</code>, <code>Write()</code> and <code>EndServer()</code>.<sup><a href="#ref-34-en">[34]</a></sup></p>
+<pre class="code">Class Shop.OrderSocket Extends %CSP.WebSocket
+{
+
+Method Server() As %Status
+{
+  for {
+    set len = 32656
+    set text = ..Read(.len, .sc, 30)
+    if $$$ISERR(sc) {
+      // Timeout: keep listening. Any other error: stop
+      if $$$GETERRORCODE(sc) = $$$CSPWebSocketTimeout continue
+      quit
+    }
+    set msg = ##class(%DynamicAbstractObject).%FromJSON(text)
+    set order = ##class(Shop.SalesOrder).%OpenId(msg.orderId)
+    set reply = {"orderId": (msg.orderId)}
+    set reply.status = $select($isobject(order): order.Status, 1: "Order not found")
+    do ..Write(reply.%ToJSON())
+  }
+  do ..EndServer()
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// in the browser
+const ws = new WebSocket("ws://localhost:52773/shop/canal/Shop.OrderSocket.cls");
+ws.onopen = () =&gt; ws.send(JSON.stringify({ orderId: 1 }));
+ws.onmessage = e =&gt; console.log(e.data);</pre>
+<p>The same connection can carry WebRTC signalling messages between two browsers. The media does not go through IRIS.</p>
+<h3>SSE</h3>
+<p>There is no specific class for SSE: it is a <code>text/event-stream</code> HTTP response that stays open. The catch is the <em>Web Gateway</em>, which accumulates output before delivering it.</p>
+<pre class="code">Class Shop.SSE Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/orders/:id" Method="GET" Call="Follow"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Follow(id As %String) As %Status
+{
+  set %response.ContentType = "text/event-stream"
+  set %response.CharSet = "utf-8"
+  do %response.SetHeader("Cache-Control", "no-cache")
+  // Without both lines, the browser only gets the events at the end
+  set %response.AllowOutputFlush = 1
+  set %response.GzipOutput = 0
+  // Reconnection: the browser tells the last event received
+  set last = +$get(%request.CgiEnvs("HTTP_LAST_EVENT_ID"))
+  for n = last+1:1:3 {
+    set status = $listget($listbuild("CREATED", "PAID", "SHIPPED"), n)
+    write "id: ", n, $char(10)
+    write "event: status", $char(10)
+    write "data: ", {"orderId": (+id), "status": (status)}.%ToJSON(), $char(10, 10)
+    // Send what is in the buffer now
+    do %response.Flush()
+    hang 1
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// in the browser
+const source = new EventSource("/shop/sse/orders/1");
+source.addEventListener("status", e =&gt; console.log(e.data));</pre>
+<p>I measured five events sent one second apart, in Chrome, against the container’s web server:</p>
+<div class="table-wrap"><table><thead><tr><th>Response setting</th><th>Event arrival, in seconds</th></tr></thead><tbody>
+<tr><td>None (only <code>write *-3</code>)</td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td><code>AllowOutputFlush</code> and <code>Flush()</code></td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td>Both and <code>GzipOutput = 0</code></td><td>0, 1, 2, 3, 4</td></tr>
+</tbody></table></div>
+<p>A client that does not ask for compression got the events on time with the second row already. A community article also suggests a padding comment at the start;<sup><a href="#ref-44-en">[44]</a></sup> in my test, without <code>GzipOutput = 0</code>, it delayed delivery until the end. I did not measure it together with that setting. The measurement does not cover other browsers or an external web server or proxy, which may buffer on their own.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="iriswebhooks-en" aria-labelledby="h-iriswebhooks-en">
+<h2 id="h-iriswebhooks-en">IRIS 6: receiving and sending webhooks</h2>
+<p>The receiver has to check the signature over the original bytes, refuse old messages, ignore repeated ones and answer quickly, leaving the heavy work to a queue.</p>
+<pre class="code">Class Shop.Webhook Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/payments" Method="POST" Call="Receive"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Receive() As %Status
+{
+  // Secret agreed with the sender (never in the code)
+  set secret = $get(^Shop.Config("webhookSecret"))
+  set time = $get(%request.CgiEnvs("HTTP_X_TIMESTAMP"))
+  set signature = $get(%request.CgiEnvs("HTTP_X_SIGNATURE"))
+  // Sign the bytes as received, before parsing the JSON
+  set raw = %request.Content.Read(3000000)
+  set now = $zdatetime($horolog, -2) \ 1
+  set valid = (secret '= "") &amp;&amp; ($zabs(now - time) &lt;= 300)
+  set valid = valid &amp;&amp; ..Equal(..Sign(time_"."_raw, secret), signature)
+  if 'valid { set %response.Status = "401 Unauthorized" quit $$$OK }
+
+  set event = ##class(%DynamicAbstractObject).%FromJSON($zconvert(raw, "I", "UTF8"))
+  // A repeated delivery does not enter the queue twice
+  if $increment(^Shop.Received(event.id)) = 1 {
+    set ^Shop.Queue($increment(^Shop.Queue)) = event.id
+  }
+  set %response.Status = "204 No Content"
+  quit $$$OK
+}
+
+/// HMAC-SHA256 in hexadecimal
+ClassMethod Sign(data As %String, secret As %String) As %String
+{
+  set mac = $system.Encryption.HMACSHA(256, data, secret)
+  set hex = ""
+  for i = 1:1:$length(mac) {
+    set hex = hex_$translate($justify($zhex($ascii(mac, i)), 2), " ", "0")
+  }
+  quit $zconvert(hex, "L")
+}
+
+/// Compares everything, without stopping at the first difference
+ClassMethod Equal(a As %String, b As %String) As %Boolean
+{
+  if $length(a) '= $length(b) quit 0
+  set diff = 0
+  for i = 1:1:$length(a) {
+    set diff = diff + ($ascii(a, i) '= $ascii(b, i))
+  }
+  quit diff = 0
+}
+
+}</pre>
+<p>When sending, the same calculation produces the header. The secret sits in a global only to keep the example short; in a real system, use the secrets wallet or your company’s vault.</p>
+<pre class="code">Class Shop.Notifier Extends %RegisteredObject
+{
+
+ClassMethod Notify(server As %String, port As %Integer, path As %String, body As %String) As %Integer
+{
+  set http = ##class(%Net.HttpRequest).%New()
+  set http.Server = server, http.Port = port, http.Timeout = 10
+  set http.ContentType = "application/json"
+  set http.ContentCharset = "utf-8"
+  set time = $zdatetime($horolog, -2) \ 1
+  set bytes = $zconvert(body, "O", "UTF8")
+  do http.SetHeader("X-Timestamp", time)
+  do http.SetHeader("X-Signature", ##class(Shop.Webhook).Sign(time_"."_bytes, ^Shop.Config("webhookSecret")))
+  do http.EntityBody.Write(body)
+  set sc = http.Post(path)
+  // Without a 2xx reply, keep it and resend with growing delays
+  if $$$ISERR(sc) quit 0
+  quit http.HttpResponse.StatusCode
+}
+
+}</pre>
+<p>In testing, the valid message and its repeat got <code>204</code> and entered the queue only once; a wrong signature or a timestamp 15 minutes old got <code>401</code>.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="iriseventos-en" aria-labelledby="h-iriseventos-en">
+<h2 id="h-iriseventos-en">IRIS 7: Kafka, MQTT and productions</h2>
+<p>There are two levels. The <code>%External.Messaging</code> API serves ordinary code. An <em>interoperability production</em> is a set of components (services that receive, operations that send) that IRIS connects, monitors and traces.</p>
+<h3>Kafka through the API</h3>
+<pre class="code">// inside a ClassMethod
+set settings = ##class(%External.Messaging.KafkaSettings).%New()
+set settings.servers = "kafka:9092"
+set settings.groupId = "billing"
+set settings.consumerconfig = "{""auto.offset.reset"":""earliest""}"
+set client = ##class(%External.Messaging.Client).CreateClient(settings, .sc)
+$$$ThrowOnError(sc)
+// Produce
+set message = ##class(%External.Messaging.KafkaMessage).%New()
+set message.topic = "orders", message.key = "42"
+set message.value = {"orderId": 42, "status": "PAID"}.%ToJSON()
+$$$ThrowOnError(client.SendMessage(message))
+// Consume
+// The default wait is 100 ms; a new group takes seconds to start
+set wait = ##class(%External.Messaging.KafkaReceiveSettings).%New()
+set wait.pollTimeout = 10000
+$$$ThrowOnError(client.ReceiveMessage("orders", .received, wait.ToJSON()))
+for i = 1:1:received.Count() {
+  set m = received.GetAt(i)
+  write m.key, " ", m.value, !
+}
+do client.Close()</pre>
+<p>The default wait of <code>ReceiveMessage()</code> is 100 ms.<sup><a href="#ref-45-en">[45]</a></sup> In testing, the broker took about 3 seconds to form a new group, and short reads came back empty, with no error.</p>
+<p>The Kafka components are written in Java and use an external language server; the tested image already had Java. Version 2026.3 added OAuth token authentication for Kafka and the choice of that server on the production screen.<sup><a href="#ref-46-en">[46]</a></sup></p>
+<h3>MQTT</h3>
+<p>IRIS documents support for MQTT 3.1,<sup><a href="#ref-37-en">[37]</a></sup> so do not count on the MQTT 5.0 features mentioned in Step 6.</p>
+<pre class="code">// inside a ClassMethod
+set sub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-sub")
+set pub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-pub")
+$$$ThrowOnError(sub.Connect())
+$$$ThrowOnError(pub.Connect())
+// The + sign stands for one topic level
+$$$ThrowOnError(sub.Subscribe("store/+/temperature"))
+$$$ThrowOnError(pub.Publish("store/freezer1/temperature", "-18.5"))
+$$$ThrowOnError(sub.Receive(.topic, .message, 3000))
+write topic, " = ", message, !
+do sub.Disconnect(), pub.Disconnect()</pre>
+<h3>A production that drains the outbox</h3>
+<p>A service reads the pending events and hands them to the ready-made Kafka operation. The event is marked only after confirmation. If the process dies halfway, it may be sent again, which is why the consumer has to accept repeats.</p>
+<pre class="code">Class Shop.OutboxReader Extends Ens.BusinessService
+{
+
+Parameter ADAPTER = "Ens.InboundAdapter";
+
+/// Reads the outbox and marks as sent only after confirmation
+Method OnProcessInput(pInput As %RegisteredObject, Output pOutput As %RegisteredObject) As %Status
+{
+  set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM Shop.ShopEvent WHERE Sent = 0 ORDER BY ID")
+  while rs.%Next() {
+    set event = ##class(Shop.ShopEvent).%OpenId(rs.%Get("ID"))
+    set msg = ##class(EnsLib.Kafka.Message).%New()
+    set msg.topic = "orders"
+    set msg.key = event.OrderId
+    set msg.value = event.Payload
+    // Synchronous send: on failure the event stays for the next round
+    set sc = ..SendRequestSync("EnsLib.Kafka.Operation", msg, .response, 30)
+    quit:$$$ISERR(sc)
+    set event.Sent = 1
+    do event.%Save()
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">Class Shop.Production Extends Ens.Production
+{
+
+XData ProductionDefinition
+{
+&lt;Production Name="Shop.Production"&gt;
+  &lt;ActorPoolSize&gt;2&lt;/ActorPoolSize&gt;
+  &lt;Item Name="OutboxReader" ClassName="Shop.OutboxReader" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="CallInterval"&gt;2&lt;/Setting&gt;
+  &lt;/Item&gt;
+  &lt;Item Name="EnsLib.Kafka.Operation" ClassName="EnsLib.Kafka.Operation" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="Servers"&gt;kafka:9092&lt;/Setting&gt;
+  &lt;/Item&gt;
+&lt;/Production&gt;
+}
+
+}</pre>
+<pre class="code">// in the IRIS terminal, in the application namespace
+write ##class(Ens.Director).StartProduction("Shop.Production")</pre>
+<p>The 2026.3 documentation page calls the operation <code>EnsLib.Kafka.BusinessOperation</code>;<sup><a href="#ref-47-en">[47]</a></sup> in the tested 2026.1 the existing class is <code>EnsLib.Kafka.Operation</code>.</p>
+<h3>Other brokers and pub/sub</h3>
+<p>For RabbitMQ, JMS, Amazon SQS and SNS there are equivalent classes in <code>EnsLib</code> and in the messaging API.<sup><a href="#ref-35-en">[35]</a></sup> Inside a production, pub/sub delivers a message to whoever subscribed to a topic, such as <code>books.fiction</code>, with <code>*</code> as a wildcard.<sup><a href="#ref-36-en">[36]</a></sup> I did not run examples of those four services or of pub/sub.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="irisoperar-en" aria-labelledby="h-irisoperar-en">
+<h2 id="h-irisoperar-en">IRIS 8: security, tracing and gateway</h2>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Feature</th></tr></thead><tbody>
+<tr><td>Protect APIs with OAuth 2.0</td><td>The instance can be client, resource server or authorization server<sup><a href="#ref-48-en">[48]</a></sup></td></tr>
+<tr><td>Privilege per endpoint</td><td><code>x-ISC_RequiredResource</code> in the specification or <code>SECURITYRESOURCE</code> in the class<sup><a href="#ref-41-en">[41]</a></sup></td></tr>
+<tr><td>Publish, limit and measure traffic</td><td>InterSystems API Manager, installed on Linux, in front of the web applications<sup><a href="#ref-38-en">[38]</a></sup></td></tr>
+<tr><td>Know where a message went</td><td>The production’s Visual Trace, based on the stored messages</td></tr>
+</tbody></table></div>
+<p>OAuth 2.0 and API Manager are described here from the documentation; I did not configure them in the tests.</p>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
+<section id="irisarmadilhas-en" aria-labelledby="h-irisarmadilhas-en">
+<h2 id="h-irisarmadilhas-en">IRIS 9: pitfalls that showed up in testing</h2>
+<ul class="myths">
+<li><h3><code>quit</code> inside <code>try/catch</code></h3><p>It only leaves the block. In the first JSON-RPC, an invalid JSON carried on and ended in <code>&lt;INVALID OREF&gt;</code>. Use <code>return</code>.</p></li>
+<li><h3><code>if not o</code> in Python</h3><p>Compare the object with <code>""</code>.</p></li>
+<li><h3>SSE that arrives all at once</h3><p><code>AllowOutputFlush</code>, <code>GzipOutput = 0</code> or <code>Flush()</code> is missing. Test in a browser, not only on the command line.</p></li>
+<li><h3>A Kafka consumer that receives nothing</h3><p>Raise <code>pollTimeout</code> and look at the broker log.</p></li>
+<li><h3>External Python refused</h3><p>Enable <code>%Service_CallIn</code>, knowing that this opens a way in for local programs.</p></li>
+</ul>
+<a class="back" href="#top">↑ Back to top</a>
+</section>
 <section id="erros-en" aria-labelledby="h-erros-en">
 <h2 id="h-erros-en">Common mistakes</h2>
 <ul class="myths">
@@ -1092,12 +2396,17 @@ def to_domain(record: dict) -&gt; dict:
 <li>What can wait goes to a queue or an event.</li>
 <li>Repeating must be safe.</li>
 <li>Migrate one route at a time.</li>
+<li>In IRIS, REST, SOAP, WebSocket and messaging are native; GraphQL and gRPC come through Embedded Python.</li>
+<li>Test the example on your version before relying on it.</li>
 </ul></div>
 <div class="quiz">
 <details><summary>The customer needs to see the status change without sending anything. What do you use?</summary><p>SSE: a server-only stream with automatic reconnection.</p></details>
 <details><summary>Why does the idempotency key matter on a POST?</summary><p>Because the client may resend without knowing whether the first attempt worked; the key prevents a second order.</p></details>
 <details><summary>What problem does the transactional outbox solve?</summary><p>Losing the event when there is a failure between writing to the database and publishing to the broker.</p></details>
 <details><summary>Three services in series, each 99% available with independent failures: what is the total?</summary><p>0.99 × 0.99 × 0.99, about 97.0%.</p></details>
+<details><summary>Why did the first SSE service deliver everything at the end?</summary><p>The Web Gateway accumulated the output. With AllowOutputFlush, GzipOutput = 0 and Flush(), events came one by one.</p></details>
+<details><summary>How do you use GraphQL in IRIS?</summary><p>Publish a Python WSGI application, with a library such as Strawberry, that reads objects through iris.cls().</p></details>
+<details><summary>Why can an outbox event reach Kafka twice?</summary><p>Because the sent mark is saved after the confirmation; a failure between the two makes it go out again.</p></details>
 </div>
 <a class="back" href="#top">↑ Back to top</a>
 </section>
@@ -1136,6 +2445,23 @@ def to_domain(record: dict) -&gt; dict:
 <li id="ref-29-en">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, accessed 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Stopping calls to a failing service.</li>
 <li id="ref-30-en">W3C, <strong>Trace Context</strong>, accessed 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. The traceparent header.</li>
 <li id="ref-31-en">Martin Fowler, <strong>Strangler Fig Application</strong>, accessed 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Gradual modernization.</li>
+<li id="ref-32-en">InterSystems, <strong>Introduction to Creating REST Services</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_intro" rel="noopener">docs.intersystems.com</a>. The specification-first approach.</li>
+<li id="ref-33-en">InterSystems, <strong>Creating Web Services and Web Clients</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSOAP" rel="noopener">docs.intersystems.com</a>. SOAP services and clients.</li>
+<li id="ref-34-en">InterSystems, <strong>Using WebSockets (RFC 6455)</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWEBSOCKETS" rel="noopener">docs.intersystems.com</a>. The %CSP.WebSocket class.</li>
+<li id="ref-35-en">InterSystems, <strong>Using APIs for External Messaging Platforms</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE" rel="noopener">docs.intersystems.com</a>. The common messaging API.</li>
+<li id="ref-36-en">InterSystems, <strong>Defining Publish and Subscribe Message Routing</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EGMG_pubsub" rel="noopener">docs.intersystems.com</a>. Topics and subscriptions.</li>
+<li id="ref-37-en">InterSystems, <strong>Introduction to Message Queuing Telemetry Transport (MQTT)</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMQTT_intro" rel="noopener">docs.intersystems.com</a>. Supported version and adapters.</li>
+<li id="ref-38-en">InterSystems, <strong>InterSystems API Manager</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/components/csp/docbook/DocBook.UI.Page.cls?KEY=PAGE_apimgr" rel="noopener">docs.intersystems.com</a>. Gateway based on Kong.</li>
+<li id="ref-39-en">InterSystems, <strong>Creating and Editing REST Services</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_mgmnt" rel="noopener">docs.intersystems.com</a>. Generating and updating the classes.</li>
+<li id="ref-40-en">InterSystems, <strong>Creating a REST Service Manually</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_csprest" rel="noopener">docs.intersystems.com</a>. %CSP.REST and the UrlMap block.</li>
+<li id="ref-41-en">InterSystems, <strong>Securing REST Services</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_securing" rel="noopener">docs.intersystems.com</a>. Authentication and privileges.</li>
+<li id="ref-42-en">InterSystems, <strong>Creating a Web Client in a Production</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=ESOAP_web_client" rel="noopener">docs.intersystems.com</a>. Generating clients from a WSDL.</li>
+<li id="ref-43-en">InterSystems, <strong>Creating WSGI Applications</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWSGI" rel="noopener">docs.intersystems.com</a>. Python applications in IRIS.</li>
+<li id="ref-44-en">InterSystems Developer Community, <strong>Bringing Server-Sent Events to ObjectScript</strong>, accessed 29/12/2026, <a href="https://community.intersystems.com/post/bringing-server-sent-events-objectscript-solving-web-gateway-buffer-problem" rel="noopener">community.intersystems.com</a>. Community article on Web Gateway buffering.</li>
+<li id="ref-45-en">InterSystems, <strong>Using the Kafka Messaging API</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE_kafka" rel="noopener">docs.intersystems.com</a>. Producer, consumer and poll timeout.</li>
+<li id="ref-46-en">InterSystems, <strong>New in InterSystems IRIS 2026.3</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GCRN_new20263" rel="noopener">docs.intersystems.com</a>. Messaging changes.</li>
+<li id="ref-47-en">InterSystems, <strong>Sending Messages to Kafka from a Production</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMESSAGE_kafka_outbound" rel="noopener">docs.intersystems.com</a>. Kafka operation and adapter.</li>
+<li id="ref-48-en">InterSystems, <strong>Support for OAuth 2.0 and OpenID Connect</strong>, accessed 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSA_config_oauth" rel="noopener">docs.intersystems.com</a>. Client and server roles.</li>
 </ol>
 <a class="back" href="#top">↑ Back to top</a>
 </section>
@@ -1151,7 +2477,7 @@ def to_domain(record: dict) -&gt; dict:
       <p class="crumb"><a href="projects.html#it" data-projects>← Progetti</a></p>
       <p class="eyebrow">Tutorial</p>
       <h1>Oltre REST: pattern di API per modernizzare l’architettura</h1>
-      <p class="dek">Un tutorial per scegliere il pattern di integrazione di ogni interazione, con il flusso degli ordini di un negozio online, dal primo POST alla migrazione del sistema legacy.</p>
+      <p class="dek">Un tutorial per scegliere il pattern di integrazione di ogni interazione, con il flusso degli ordini di un negozio online, dal primo POST alla migrazione del sistema legacy. La seconda parte applica ogni pattern in InterSystems IRIS, con codice provato.</p>
       <div class="byline">
         <span>Di <strong>Giovani Perotto Mesquita</strong></span>
         <span>Pubblicato il <time datetime="2026-12-29">29/12/2026</time></span>
@@ -1181,6 +2507,15 @@ def to_domain(record: dict) -&gt; dict:
       <li><a href="#arquitetura-it">Passo 8: l’architettura di riferimento</a></li>
       <li><a href="#governanca-it">Passo 9: governance, sicurezza ed errori</a></li>
       <li><a href="#modernizar-it">Passo 10: modernizzare senza riscrivere tutto</a></li>
+      <li><a href="#irismapa-it">IRIS 1: cosa offre già InterSystems IRIS</a></li>
+      <li><a href="#irisrest-it">IRIS 2: REST, dal contratto al codice</a></li>
+      <li><a href="#irisrpc-it">IRIS 3: SOAP e JSON-RPC</a></li>
+      <li><a href="#irispython-it">IRIS 4: GraphQL e gRPC con Embedded Python</a></li>
+      <li><a href="#iristempo-it">IRIS 5: tempo reale con WebSocket e SSE</a></li>
+      <li><a href="#iriswebhooks-it">IRIS 6: ricevere e inviare webhook</a></li>
+      <li><a href="#iriseventos-it">IRIS 7: Kafka, MQTT e produzioni</a></li>
+      <li><a href="#irisoperar-it">IRIS 8: sicurezza, tracciamento e gateway</a></li>
+      <li><a href="#irisarmadilhas-it">IRIS 9: trappole emerse nelle prove</a></li>
       <li><a href="#erros-it">Errori comuni</a></li>
       <li><a href="#revisao-it">Ripasso veloce</a></li>
       <li><a href="#referencias-it">Riferimenti</a></li>
@@ -1503,6 +2838,638 @@ def verso_dominio(riga: dict) -&gt; dict:
 <p>Comincia in piccolo: un dominio, un contratto pubblicato, un evento ben monitorato. Il guadagno viene meno dalla tecnologia e più da un criterio che tutti i team applicano allo stesso modo.</p>
 <a class="back" href="#top">↑ Torna all’inizio</a>
 </section>
+<section id="irismapa-it" aria-labelledby="h-irismapa-it">
+<h2 id="h-irismapa-it">IRIS 1: cosa offre già InterSystems IRIS</h2>
+<p>I dieci passi precedenti valgono per qualsiasi piattaforma. Da qui in poi lo stesso flusso di ordini viene costruito in InterSystems IRIS, con ObjectScript ed Embedded Python. Per seguire conviene saper creare e compilare una classe e conoscere l’idea di <em>namespace</em>.</p>
+<figure><img src="rc_images/PadroesApi-iris-it.svg" alt="App e partner chiamano le applicazioni web di IRIS. Al suo interno ci sono le applicazioni web, Embedded Python, la produzione di interoperabilità e i dati. La produzione comunica con Kafka, RabbitMQ, SQS, broker MQTT e altri sistemi."><figcaption>IRIS parla con chi chiama da un lato e con broker e sistemi dall’altro.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Come farlo in IRIS</th><th>Supporto</th></tr></thead><tbody>
+<tr><td>REST e OpenAPI</td><td><code>%CSP.REST</code> e <code>%REST.API</code>; la generazione usa OpenAPI 2.0<sup><a href="#ref-32-it">[32]</a></sup></td><td>Nativo</td></tr>
+<tr><td>SOAP</td><td><code>%SOAP.WebService</code> e <code>%SOAP.WSDL.Reader</code><sup><a href="#ref-33-it">[33]</a></sup></td><td>Nativo</td></tr>
+<tr><td>JSON-RPC</td><td>Un indirizzo <code>%CSP.REST</code> che legge il campo <code>method</code></td><td>Lo costruisci tu</td></tr>
+<tr><td>tRPC</td><td>È una libreria TypeScript; IRIS sta dietro, come API REST</td><td>Fuori da IRIS</td></tr>
+<tr><td>GraphQL</td><td>Applicazione Python (WSGI) dentro IRIS</td><td>Embedded Python</td></tr>
+<tr><td>gRPC</td><td>Server Python accanto a IRIS</td><td>Embedded Python</td></tr>
+<tr><td>SSE</td><td><code>%CSP.REST</code> con tre impostazioni sulla risposta</td><td>Lo costruisci tu</td></tr>
+<tr><td>WebSocket</td><td><code>%CSP.WebSocket</code><sup><a href="#ref-34-it">[34]</a></sup></td><td>Nativo</td></tr>
+<tr><td>WebRTC</td><td>Solo lo scambio dei dati di connessione, via WebSocket; audio e video restano fuori</td><td>Parziale</td></tr>
+<tr><td>Webhook</td><td><code>%CSP.REST</code> per ricevere, <code>%Net.HttpRequest</code> per inviare</td><td>Lo costruisci tu</td></tr>
+<tr><td>Kafka, RabbitMQ, JMS, SQS, SNS</td><td>API <code>%External.Messaging</code> e adattatori <code>EnsLib.*</code><sup><a href="#ref-35-it">[35]</a></sup></td><td>Nativo</td></tr>
+<tr><td>Pub/sub interno</td><td><code>EnsLib.PubSub</code><sup><a href="#ref-36-it">[36]</a></sup></td><td>Nativo</td></tr>
+<tr><td>MQTT</td><td><code>%Net.MQTT</code> ed <code>EnsLib.MQTT</code><sup><a href="#ref-37-it">[37]</a></sup></td><td>Nativo</td></tr>
+<tr><td>CloudEvents e AsyncAPI</td><td>La busta è un JSON e il documento è un file che mantieni tu</td><td>Lo costruisci tu</td></tr>
+<tr><td>API Gateway</td><td>InterSystems API Manager, componente separato basato su Kong<sup><a href="#ref-38-it">[38]</a></sup></td><td>Componente aggiuntivo</td></tr>
+</tbody></table></div>
+<p>Per GraphQL e gRPC non ho trovato supporto nativo nella documentazione consultata, né classi con questi nomi nell’istanza di prova.</p>
+<aside class="note"><p><strong>Come sono stati provati gli esempi.</strong> Tutte le classi dei capitoli IRIS sono state compilate e chiamate in un contenitore <code>intersystems/iris-community</code> versione 2026.1, nelle quattro lingue, con broker Kafka e Mosquitto in contenitori accanto. La documentazione citata è quella della 2026.3, quindi controlla i nomi nella tua versione.</p></aside>
+<p>Ogni esempio usa due classi persistenti. La seconda è la tabella outbox del Passo 8:</p>
+<pre class="code">Class Negozio.Ordine Extends %Persistent
+{
+Property Cliente As %String(MAXLEN = 80) [ Required ];
+
+Property Totale As %Numeric(SCALE = 2) [ Required ];
+
+Property Stato As %String [ InitialExpression = "CREATO" ];
+}</pre>
+<pre class="code">/// Eventi da pubblicare, salvati nella stessa transazione dell'ordine
+Class Negozio.Evento Extends %Persistent
+{
+Property OrdineId As %Integer;
+
+Property Dati As %String(MAXLEN = 4000);
+
+Property Inviato As %Boolean [ InitialExpression = 0 ];
+
+Index InviatoIdx On Inviato;
+}</pre>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="irisrest-it" aria-labelledby="h-irisrest-it">
+<h2 id="h-irisrest-it">IRIS 2: REST, dal contratto al codice</h2>
+<p>La documentazione consiglia di partire dalla specifica: scrivi un OpenAPI 2.0 e IRIS genera tre classi, quella di specifica (<code>.spec</code>), quella di instradamento (<code>.disp</code>) e quella di implementazione (<code>.impl</code>). Solo l’ultima riceve la tua logica; la <code>.disp</code> non va modificata.<sup><a href="#ref-32-it">[32]</a></sup> Si può fare con la classe <code>%REST.API</code>, come sotto, con il servizio <code>/api/mgmnt</code> o con la routine <code>^%REST</code>.<sup><a href="#ref-39-it">[39]</a></sup></p>
+<pre class="code">// dentro un ClassMethod
+set spec = {
+  "swagger": "2.0",
+  "info": {"title": "Ordini (specifica prima)", "version": "1.0.0"},
+  "paths": {
+    "/ordini/{id}": {
+      "get": {
+        "operationId": "consultaOrdine",
+        "parameters": [{"name": "id", "in": "path", "required": true, "type": "integer"}],
+        "responses": {"200": {"description": "Ordine trovato"}}
+      }
+    }
+  }
+}
+set sc = ##class(%REST.API).CreateApplication("Negozio.Spec", spec, , .new, .error)
+write $system.Status.IsOK(sc), " ", $get(new), !</pre>
+<p>Si può anche scrivere la classe a mano, ereditando da <code>%CSP.REST</code> e dichiarando le rotte nel blocco <code>UrlMap</code>.<sup><a href="#ref-40-it">[40]</a></sup> L’esempio seguente riunisce tre idee dei passi precedenti: chiave di idempotenza, outbox nella stessa transazione ed errori nel formato Problem Details.</p>
+<pre class="code">Class Negozio.API Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/ordini/:id" Method="GET" Call="Consultare"/&gt;
+  &lt;Route Url="/ordini" Method="POST" Call="Creare"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Consultare(id As %String) As %Status
+{
+  set order = ##class(Negozio.Ordine).%OpenId(id)
+  if '$isobject(order) quit ..Problema("404 Not Found", "Ordine non trovato", "Non esiste l'ordine "_id)
+  set %response.ContentType = "application/json"
+  write ..InJSON(order).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod Creare() As %Status
+{
+  // La stessa chiave restituisce lo stesso ordine, senza crearne un altro
+  set key = $get(%request.CgiEnvs("HTTP_IDEMPOTENCY_KEY"))
+  if key = "" quit ..Problema("400 Bad Request", "Chiave mancante", "Invia l'intestazione Idempotency-Key")
+  lock +^Negozio.Idem(key):5
+  if '$test quit ..Problema("409 Conflict", "Richiesta in elaborazione", "Riprova tra poco")
+
+  if '$data(^Negozio.Idem(key), id) {
+    set body = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+    if body.cliente = "" || (body.totale &lt;= 0) {
+      lock -^Negozio.Idem(key)
+      quit ..Problema("422 Unprocessable Content", "Dati non validi", "Indica cliente e un totale maggiore di zero")
+    }
+    // Ordine, evento e chiave: si salva tutto o niente
+    try {
+      tstart
+      set order = ##class(Negozio.Ordine).%New()
+      set order.Cliente = body.cliente
+      set order.Totale = body.totale
+      $$$ThrowOnError(order.%Save())
+      set event = ##class(Negozio.Evento).%New()
+      set event.OrdineId = order.%Id()
+      set event.Dati = ..InJSON(order).%ToJSON()
+      $$$ThrowOnError(event.%Save())
+      set ^Negozio.Idem(key) = order.%Id()
+      tcommit
+    } catch ex {
+      trollback
+      lock -^Negozio.Idem(key)
+      throw ex
+    }
+    set id = order.%Id()
+  }
+  lock -^Negozio.Idem(key)
+
+  set %response.Status = "201 Created"
+  set %response.ContentType = "application/json"
+  do %response.SetHeader("Location", %request.Application_"ordini/"_id)
+  write ..InJSON(##class(Negozio.Ordine).%OpenId(id)).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod InJSON(order As Negozio.Ordine) As %DynamicObject
+{
+  quit {"id": (+order.%Id()), "cliente": (order.Cliente), "totale": (+order.Totale), "status": (order.Stato)}
+}
+
+/// Errori nel formato Problem Details (RFC 9457)
+ClassMethod Problema(httpStatus As %String, title As %String, detail As %String) As %Status
+{
+  set %response.Status = httpStatus
+  set %response.ContentType = "application/problem+json"
+  write {"title": (title), "status": (+httpStatus), "detail": (detail)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<p>La classe risponde solo quando un’applicazione web punta a essa:</p>
+<pre class="code">// solo per prova: senza autenticazione e con tutti i privilegi
+// nel namespace %SYS
+set $namespace = "%SYS"
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "Negozio.API"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/negozio/api", .props)</pre>
+<aside class="note"><p><strong>Solo per prova.</strong> Il valore <code>64</code> consente l’accesso senza autenticazione e <code>:%All</code> concede tutti i privilegi. È ciò che ho usato su un’istanza usa e getta. In produzione richiedi l’autenticazione, usa privilegi minimi e, se serve, OAuth 2.0.<sup><a href="#ref-41-it">[41]</a></sup></p></aside>
+<p>La prima chiamata risponde <code>201 Created</code>; ripetuta con la stessa chiave, restituisce lo stesso ordine senza crearne un altro.</p>
+<pre class="code">curl -X POST http://localhost:52773/negozio/api/ordini \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: k1' \
+  -d '{"cliente":"Maria","totale":99}'</pre>
+<h3>Una API nuova sopra un sistema vecchio</h3>
+<p>Per lo <em>strangler fig</em> del Passo 10, una classe REST può leggere il global che il vecchio sistema già usa e offrire un contratto pulito. Il legacy non cambia, e un codice senza traduzione diventa un errore visibile.</p>
+<pre class="code">Class Negozio.Legacy Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/clienti/:id" Method="GET" Call="Cliente"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Contratto nuovo sopra il vecchio global, senza toccare il legacy
+ClassMethod Cliente(id As %String) As %Status
+{
+  set record = $get(^CLI(id))
+  if record = "" { set %response.Status = "404 Not Found" quit $$$OK }
+  set code = $piece(record, "^", 2)
+  set status = $case(code, "A": "ATTIVO", "B": "BLOCCATO", : "")
+  // Un codice sconosciuto è un errore, mai un valore inventato
+  if status = "" { set %response.Status = "500 Internal Server Error" quit $$$OK }
+  set %response.ContentType = "application/json"
+  write {"id": (id), "nome": ($piece(record, "^", 1)), "status": (status)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="irisrpc-it" aria-labelledby="h-irisrpc-it">
+<h2 id="h-irisrpc-it">IRIS 3: SOAP e JSON-RPC</h2>
+<p>Per SOAP la classe eredita da <code>%SOAP.WebService</code> e ogni metodo marcato <code>WebMethod</code> diventa un’operazione. IRIS pubblica il WSDL all’indirizzo della classe con <code>?WSDL</code>.<sup><a href="#ref-33-it">[33]</a></sup> L’applicazione web deve avere attiva l’opzione <code>InbndWebServicesEnabled</code>.</p>
+<pre class="code">Class Negozio.Servizio Extends %SOAP.WebService
+{
+
+Parameter SERVICENAME = "Ordini";
+
+Parameter NAMESPACE = "http://example.org/ordini";
+
+Method ConsultaStato(ordineId As %Integer) As %String [ WebMethod ]
+{
+  set order = ##class(Negozio.Ordine).%OpenId(ordineId)
+  if '$isobject(order) quit "Ordine non trovato"
+  quit order.Stato
+}
+
+}</pre>
+<p>Nel senso opposto, <code>%SOAP.WSDL.Reader</code> legge il WSDL di un partner e genera le classi client.<sup><a href="#ref-42-it">[42]</a></sup></p>
+<pre class="code">// genera le classi client e chiama il servizio
+set reader = ##class(%SOAP.WSDL.Reader).%New()
+set sc = reader.Process("http://localhost:52773/negozio/ws/Negozio.Servizio.cls?WSDL", "Negozio.Client")
+set client = ##class(Negozio.Client.OrdiniSoap).%New()
+write client.ConsultaStato(1)</pre>
+<p>In una produzione, le classi corrispondenti sono <code>EnsLib.SOAP.Service</code> e l’adattatore <code>EnsLib.SOAP.OutboundAdapter</code>.<sup><a href="#ref-42-it">[42]</a></sup></p>
+<h3>JSON-RPC</h3>
+<p>Non c’è una classe pronta, ma il protocollo è piccolo: un indirizzo, il nome del metodo nel corpo e una risposta con <code>result</code> o <code>error</code>. L’esempio copre l’essenziale; batch e notifiche della specifica sono esclusi.</p>
+<pre class="code">Class Negozio.RPC Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/" Method="POST" Call="Handle"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Un solo indirizzo; il campo method dice cosa eseguire
+ClassMethod Handle() As %Status
+{
+  set %response.ContentType = "application/json"
+  try {
+    set request = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+  } catch {
+    write {"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}.%ToJSON()
+    // return esce dal metodo; quit uscirebbe solo dal blocco catch
+    return $$$OK
+  }
+  set response = {"jsonrpc": "2.0"}
+  set response.id = request.id
+  if request.method = "ordine.consulta" {
+    set order = ##class(Negozio.Ordine).%OpenId(request.params.id)
+    if $isobject(order) {
+      set response.result = ##class(Negozio.API).InJSON(order)
+    } else {
+      set response.error = {"code": -32000, "message": "Non esiste l'ordine"}
+    }
+  } else {
+    set response.error = {"code": -32601, "message": "Method not found"}
+  }
+  write response.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="irispython-it" aria-labelledby="h-irispython-it">
+<h2 id="h-irispython-it">IRIS 4: GraphQL e gRPC con Embedded Python</h2>
+<p>Con Embedded Python le librerie dell’ecosistema Python leggono gli oggetti di IRIS tramite <code>iris.cls()</code>. I pacchetti vanno nella cartella <code>mgr/python</code> dell’installazione:</p>
+<pre class="code"># sul server di IRIS
+python3 -m pip install --target /usr/irissys/mgr/python \
+  flask strawberry-graphql grpcio grpcio-tools</pre>
+<h3>GraphQL come applicazione WSGI</h3>
+<p>IRIS esegue applicazioni secondo lo standard WSGI. Nell’applicazione web indichi la cartella, il nome del file e l’oggetto richiamabile.<sup><a href="#ref-43-it">[43]</a></sup> L’esempio usa Flask e Strawberry.</p>
+<pre class="code">import iris
+import strawberry
+from flask import Flask
+from strawberry.flask.views import GraphQLView
+
+
+@strawberry.type
+class Ordine:
+    id: int
+    cliente: str
+    totale: float
+    status: str
+
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def ordine(self, id: int) -&gt; Ordine | None:
+        o = iris.cls("Negozio.Ordine")._OpenId(id)
+        # Confronta con "": "if not o" fallisce con gli oggetti IRIS
+        if o == "":
+            return None
+        return Ordine(id=id, cliente=o.Cliente, totale=float(o.Totale), status=o.Stato)
+
+
+app = Flask(__name__)
+app.add_url_rule("/", view_func=GraphQLView.as_view("graphql", schema=strawberry.Schema(query=Query)))</pre>
+<pre class="code">// nel namespace %SYS
+// solo per prova: senza autenticazione e con tutti i privilegi
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "%SYS.Python.WSGI"
+set props("WSGIAppName") = "graphql_app"
+set props("WSGIAppLocation") = "/percorso/della/cartella/di/graphql_app"
+set props("WSGICallable") = "app"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/negozio/graphql", .props)</pre>
+<p>Attenzione a come controlli il ritorno di <code>_OpenId</code>: se l’oggetto non esiste, è un testo vuoto. Nella prova, <code>if not o</code> su un oggetto esistente è fallito con <code>UnicodeDecodeError</code>.</p>
+<h3>gRPC come processo accanto</h3>
+<p>Qui il contratto è un file <code>.proto</code> come nel Passo 3, e il server è un programma Python eseguito da <code>irispython</code>.</p>
+<pre class="code">syntax = "proto3";
+
+service Ordini {
+  rpc ConsultaStato (RichiestaOrdine) returns (RispostaStato);
+}
+
+message RichiestaOrdine { int32 ordine_id = 1; }
+
+message RispostaStato {
+  int32 ordine_id = 1;
+  string status = 2;
+}</pre>
+<pre class="code">from concurrent import futures
+import grpc
+import iris
+import orders_pb2
+import orders_pb2_grpc
+
+
+class Ordini(orders_pb2_grpc.OrdiniServicer):
+    def ConsultaStato(self, request, context):
+        o = iris.cls("Negozio.Ordine")._OpenId(request.ordine_id)
+        # Confronta con "": "if not o" fallisce con gli oggetti IRIS
+        if o == "":
+            context.abort(grpc.StatusCode.NOT_FOUND, "Ordine non trovato")
+        return orders_pb2.RispostaStato(ordine_id=request.ordine_id, status=o.Stato)
+
+
+# Embedded Python: un solo thread di lavoro
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+orders_pb2_grpc.add_OrdiniServicer_to_server(Ordini(), server)
+server.add_insecure_port("[::]:50051")
+server.start()
+server.wait_for_termination()</pre>
+<pre class="code">// nel namespace %SYS
+set s("Enabled") = 1
+write ##class(Security.Services).Modify("%Service_CallIn", .s)
+
+# sul server di IRIS
+export PYTHONPATH=/usr/irissys/mgr/python IRISNAMESPACE=USER
+python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. orders.proto
+/usr/irissys/bin/irispython grpc_server.py</pre>
+<p>Uno script esterno entra in IRIS solo con il servizio <code>%Service_CallIn</code> abilitato; senza, la prova è finita in <code>IRIS_ACCESSDENIED</code>. L’esempio serve una chiamata alla volta, senza TLS: va bene per imparare, non per la produzione.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="iristempo-it" aria-labelledby="h-iristempo-it">
+<h2 id="h-iristempo-it">IRIS 5: tempo reale con WebSocket e SSE</h2>
+<h3>WebSocket</h3>
+<p>La classe eredita da <code>%CSP.WebSocket</code>. Il metodo <code>Server()</code> è obbligatorio e usa <code>Read()</code>, <code>Write()</code> ed <code>EndServer()</code>.<sup><a href="#ref-34-it">[34]</a></sup></p>
+<pre class="code">Class Negozio.CanaleOrdini Extends %CSP.WebSocket
+{
+
+Method Server() As %Status
+{
+  for {
+    set len = 32656
+    set text = ..Read(.len, .sc, 30)
+    if $$$ISERR(sc) {
+      // Tempo scaduto: continua ad ascoltare. Altro errore: chiude
+      if $$$GETERRORCODE(sc) = $$$CSPWebSocketTimeout continue
+      quit
+    }
+    set msg = ##class(%DynamicAbstractObject).%FromJSON(text)
+    set order = ##class(Negozio.Ordine).%OpenId(msg.ordineId)
+    set reply = {"ordineId": (msg.ordineId)}
+    set reply.status = $select($isobject(order): order.Stato, 1: "Ordine non trovato")
+    do ..Write(reply.%ToJSON())
+  }
+  do ..EndServer()
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// nel browser
+const ws = new WebSocket("ws://localhost:52773/negozio/canal/Negozio.CanaleOrdini.cls");
+ws.onopen = () =&gt; ws.send(JSON.stringify({ ordineId: 1 }));
+ws.onmessage = e =&gt; console.log(e.data);</pre>
+<p>La stessa connessione può trasportare i messaggi di segnalazione di WebRTC tra due browser. I contenuti multimediali non passano da IRIS.</p>
+<h3>SSE</h3>
+<p>Non esiste una classe specifica per SSE: è una risposta HTTP <code>text/event-stream</code> che resta aperta. L’insidia è il <em>Web Gateway</em>, che accumula l’output prima di consegnarlo.</p>
+<pre class="code">Class Negozio.SSE Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/ordini/:id" Method="GET" Call="Seguire"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Seguire(id As %String) As %Status
+{
+  set %response.ContentType = "text/event-stream"
+  set %response.CharSet = "utf-8"
+  do %response.SetHeader("Cache-Control", "no-cache")
+  // Senza le due righe, il browser riceve gli eventi solo alla fine
+  set %response.AllowOutputFlush = 1
+  set %response.GzipOutput = 0
+  // Riconnessione: il browser indica l'último evento ricevuto
+  set last = +$get(%request.CgiEnvs("HTTP_LAST_EVENT_ID"))
+  for n = last+1:1:3 {
+    set status = $listget($listbuild("CREATO", "PAGATO", "SPEDITO"), n)
+    write "id: ", n, $char(10)
+    write "event: status", $char(10)
+    write "data: ", {"ordineId": (+id), "status": (status)}.%ToJSON(), $char(10, 10)
+    // Invia subito ciò che è nel buffer
+    do %response.Flush()
+    hang 1
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// nel browser
+const source = new EventSource("/negozio/sse/ordini/1");
+source.addEventListener("status", e =&gt; console.log(e.data));</pre>
+<p>Ho misurato cinque eventi inviati a un secondo di distanza, in Chrome, contro il server web del contenitore:</p>
+<div class="table-wrap"><table><thead><tr><th>Impostazione della risposta</th><th>Arrivo degli eventi, in secondi</th></tr></thead><tbody>
+<tr><td>Nessuna (solo <code>write *-3</code>)</td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td><code>AllowOutputFlush</code> e <code>Flush()</code></td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td>Entrambi e <code>GzipOutput = 0</code></td><td>0, 1, 2, 3, 4</td></tr>
+</tbody></table></div>
+<p>Un client che non chiede compressione ha ricevuto gli eventi in tempo già con la seconda riga. Un articolo della community suggerisce anche un commento di riempimento iniziale;<sup><a href="#ref-44-it">[44]</a></sup> nella mia prova, senza <code>GzipOutput = 0</code>, ha ritardato la consegna fino alla fine. Non l’ho misurato insieme a quell’impostazione. La misura non copre altri browser né un server web o proxy esterno, che possono accumulare dati per conto proprio.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="iriswebhooks-it" aria-labelledby="h-iriswebhooks-it">
+<h2 id="h-iriswebhooks-it">IRIS 6: ricevere e inviare webhook</h2>
+<p>Chi riceve deve verificare la firma sui byte originali, rifiutare i messaggi vecchi, ignorare i ripetuti e rispondere in fretta, lasciando il lavoro pesante a una coda.</p>
+<pre class="code">Class Negozio.Webhook Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pagamenti" Method="POST" Call="Ricevere"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Ricevere() As %Status
+{
+  // Segreto concordato con il mittente (mai nel codice)
+  set secret = $get(^Negozio.Config("webhookSecret"))
+  set time = $get(%request.CgiEnvs("HTTP_X_TIMESTAMP"))
+  set signature = $get(%request.CgiEnvs("HTTP_X_SIGNATURE"))
+  // Firma i byte ricevuti, prima di interpretare il JSON
+  set raw = %request.Content.Read(3000000)
+  set now = $zdatetime($horolog, -2) \ 1
+  set valid = (secret '= "") &amp;&amp; ($zabs(now - time) &lt;= 300)
+  set valid = valid &amp;&amp; ..Uguali(..Firmare(time_"."_raw, secret), signature)
+  if 'valid { set %response.Status = "401 Unauthorized" quit $$$OK }
+
+  set event = ##class(%DynamicAbstractObject).%FromJSON($zconvert(raw, "I", "UTF8"))
+  // Una consegna ripetuta non entra due volte in coda
+  if $increment(^Negozio.Ricevuti(event.id)) = 1 {
+    set ^Negozio.Coda($increment(^Negozio.Coda)) = event.id
+  }
+  set %response.Status = "204 No Content"
+  quit $$$OK
+}
+
+/// HMAC-SHA256 in esadecimale
+ClassMethod Firmare(data As %String, secret As %String) As %String
+{
+  set mac = $system.Encryption.HMACSHA(256, data, secret)
+  set hex = ""
+  for i = 1:1:$length(mac) {
+    set hex = hex_$translate($justify($zhex($ascii(mac, i)), 2), " ", "0")
+  }
+  quit $zconvert(hex, "L")
+}
+
+/// Confronta tutto, senza fermarsi alla prima differenza
+ClassMethod Uguali(a As %String, b As %String) As %Boolean
+{
+  if $length(a) '= $length(b) quit 0
+  set diff = 0
+  for i = 1:1:$length(a) {
+    set diff = diff + ($ascii(a, i) '= $ascii(b, i))
+  }
+  quit diff = 0
+}
+
+}</pre>
+<p>In invio, lo stesso calcolo produce l’intestazione. Il segreto sta in un global solo per tenere breve l’esempio; in un sistema vero usa il portafoglio dei segreti o il vault della tua azienda.</p>
+<pre class="code">Class Negozio.Notificatore Extends %RegisteredObject
+{
+
+ClassMethod Notificare(server As %String, port As %Integer, path As %String, body As %String) As %Integer
+{
+  set http = ##class(%Net.HttpRequest).%New()
+  set http.Server = server, http.Port = port, http.Timeout = 10
+  set http.ContentType = "application/json"
+  set http.ContentCharset = "utf-8"
+  set time = $zdatetime($horolog, -2) \ 1
+  set bytes = $zconvert(body, "O", "UTF8")
+  do http.SetHeader("X-Timestamp", time)
+  do http.SetHeader("X-Signature", ##class(Negozio.Webhook).Firmare(time_"."_bytes, ^Negozio.Config("webhookSecret")))
+  do http.EntityBody.Write(body)
+  set sc = http.Post(path)
+  // Senza risposta 2xx, conserva e reinvia con attesa crescente
+  if $$$ISERR(sc) quit 0
+  quit http.HttpResponse.StatusCode
+}
+
+}</pre>
+<p>Nella prova, il messaggio valido e la sua ripetizione hanno ricevuto <code>204</code> e sono entrati in coda una sola volta; firma errata o orario vecchio di 15 minuti hanno ricevuto <code>401</code>.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="iriseventos-it" aria-labelledby="h-iriseventos-it">
+<h2 id="h-iriseventos-it">IRIS 7: Kafka, MQTT e produzioni</h2>
+<p>Ci sono due livelli. L’API <code>%External.Messaging</code> serve al codice comune. Una <em>produzione di interoperabilità</em> è un insieme di componenti (servizi che ricevono, operazioni che inviano) che IRIS collega, controlla e traccia.</p>
+<h3>Kafka tramite API</h3>
+<pre class="code">// dentro un ClassMethod
+set settings = ##class(%External.Messaging.KafkaSettings).%New()
+set settings.servers = "kafka:9092"
+set settings.groupId = "fatturazione"
+set settings.consumerconfig = "{""auto.offset.reset"":""earliest""}"
+set client = ##class(%External.Messaging.Client).CreateClient(settings, .sc)
+$$$ThrowOnError(sc)
+// Produrre
+set message = ##class(%External.Messaging.KafkaMessage).%New()
+set message.topic = "ordini", message.key = "42"
+set message.value = {"ordineId": 42, "status": "PAGATO"}.%ToJSON()
+$$$ThrowOnError(client.SendMessage(message))
+// Consumare
+// L'attesa predefinita è di 100 ms; un gruppo nuovo impiega secondi per partire
+set wait = ##class(%External.Messaging.KafkaReceiveSettings).%New()
+set wait.pollTimeout = 10000
+$$$ThrowOnError(client.ReceiveMessage("ordini", .received, wait.ToJSON()))
+for i = 1:1:received.Count() {
+  set m = received.GetAt(i)
+  write m.key, " ", m.value, !
+}
+do client.Close()</pre>
+<p>L’attesa predefinita di <code>ReceiveMessage()</code> è di 100 ms.<sup><a href="#ref-45-it">[45]</a></sup> Nella prova il broker ha impiegato circa 3 secondi per formare un gruppo nuovo, e le letture brevi tornavano vuote, senza errore.</p>
+<p>I componenti Kafka sono scritti in Java e usano un server di linguaggio esterno; l’immagine provata aveva già Java. La versione 2026.3 ha aggiunto l’autenticazione con token OAuth per Kafka e la scelta di quel server nella schermata della produzione.<sup><a href="#ref-46-it">[46]</a></sup></p>
+<h3>MQTT</h3>
+<p>IRIS documenta il supporto a MQTT 3.1,<sup><a href="#ref-37-it">[37]</a></sup> quindi non contare sulle funzioni di MQTT 5.0 citate nel Passo 6.</p>
+<pre class="code">// dentro un ClassMethod
+set sub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-sub")
+set pub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-pub")
+$$$ThrowOnError(sub.Connect())
+$$$ThrowOnError(pub.Connect())
+// Il segno + vale per un livello del topic
+$$$ThrowOnError(sub.Subscribe("negozio/+/temperatura"))
+$$$ThrowOnError(pub.Publish("negozio/freezer1/temperatura", "-18.5"))
+$$$ThrowOnError(sub.Receive(.topic, .message, 3000))
+write topic, " = ", message, !
+do sub.Disconnect(), pub.Disconnect()</pre>
+<h3>Una produzione che svuota l’outbox</h3>
+<p>Un servizio legge gli eventi in sospeso e li consegna all’operazione Kafka pronta. L’evento viene marcato solo dopo la conferma. Se il processo cade a metà, può essere inviato di nuovo: per questo il consumatore deve accettare le ripetizioni.</p>
+<pre class="code">Class Negozio.LettoreOutbox Extends Ens.BusinessService
+{
+
+Parameter ADAPTER = "Ens.InboundAdapter";
+
+/// Legge l'outbox e marca come inviato solo dopo la conferma
+Method OnProcessInput(pInput As %RegisteredObject, Output pOutput As %RegisteredObject) As %Status
+{
+  set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM Negozio.Evento WHERE Inviato = 0 ORDER BY ID")
+  while rs.%Next() {
+    set event = ##class(Negozio.Evento).%OpenId(rs.%Get("ID"))
+    set msg = ##class(EnsLib.Kafka.Message).%New()
+    set msg.topic = "ordini"
+    set msg.key = event.OrdineId
+    set msg.value = event.Dati
+    // Invio sincrono: se fallisce, l'evento resta per il giro successivo
+    set sc = ..SendRequestSync("EnsLib.Kafka.Operation", msg, .response, 30)
+    quit:$$$ISERR(sc)
+    set event.Inviato = 1
+    do event.%Save()
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">Class Negozio.Produzione Extends Ens.Production
+{
+
+XData ProductionDefinition
+{
+&lt;Production Name="Negozio.Produzione"&gt;
+  &lt;ActorPoolSize&gt;2&lt;/ActorPoolSize&gt;
+  &lt;Item Name="LettoreOutbox" ClassName="Negozio.LettoreOutbox" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="CallInterval"&gt;2&lt;/Setting&gt;
+  &lt;/Item&gt;
+  &lt;Item Name="EnsLib.Kafka.Operation" ClassName="EnsLib.Kafka.Operation" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="Servers"&gt;kafka:9092&lt;/Setting&gt;
+  &lt;/Item&gt;
+&lt;/Production&gt;
+}
+
+}</pre>
+<pre class="code">// nel terminale di IRIS, nel namespace dell’applicazione
+write ##class(Ens.Director).StartProduction("Negozio.Produzione")</pre>
+<p>La pagina di documentazione della 2026.3 chiama l’operazione <code>EnsLib.Kafka.BusinessOperation</code>;<sup><a href="#ref-47-it">[47]</a></sup> nella 2026.1 provata la classe esistente è <code>EnsLib.Kafka.Operation</code>.</p>
+<h3>Altri broker e pub/sub</h3>
+<p>Per RabbitMQ, JMS, Amazon SQS e SNS esistono classi equivalenti in <code>EnsLib</code> e nell’API di messaggistica.<sup><a href="#ref-35-it">[35]</a></sup> Dentro una produzione, il pub/sub consegna un messaggio a chi si è iscritto a un topic, come <code>books.fiction</code>, con <code>*</code> come jolly.<sup><a href="#ref-36-it">[36]</a></sup> Non ho eseguito esempi di quei quattro servizi né del pub/sub.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="irisoperar-it" aria-labelledby="h-irisoperar-it">
+<h2 id="h-irisoperar-it">IRIS 8: sicurezza, tracciamento e gateway</h2>
+<div class="table-wrap"><table><thead><tr><th>Esigenza</th><th>Funzione</th></tr></thead><tbody>
+<tr><td>Proteggere le API con OAuth 2.0</td><td>L’istanza può essere client, server di risorse o server di autorizzazione<sup><a href="#ref-48-it">[48]</a></sup></td></tr>
+<tr><td>Privilegio per endpoint</td><td><code>x-ISC_RequiredResource</code> nella specifica o <code>SECURITYRESOURCE</code> nella classe<sup><a href="#ref-41-it">[41]</a></sup></td></tr>
+<tr><td>Pubblicare, limitare e misurare il traffico</td><td>InterSystems API Manager, installato su Linux, davanti alle applicazioni web<sup><a href="#ref-38-it">[38]</a></sup></td></tr>
+<tr><td>Sapere dove è passato un messaggio</td><td>Il Visual Trace della produzione, basato sui messaggi salvati</td></tr>
+</tbody></table></div>
+<p>OAuth 2.0 e API Manager sono descritti qui a partire dalla documentazione; non li ho configurati nelle prove.</p>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
+<section id="irisarmadilhas-it" aria-labelledby="h-irisarmadilhas-it">
+<h2 id="h-irisarmadilhas-it">IRIS 9: trappole emerse nelle prove</h2>
+<ul class="myths">
+<li><h3><code>quit</code> dentro <code>try/catch</code></h3><p>Esce solo dal blocco. Nel primo JSON-RPC un JSON non valido proseguiva e finiva in <code>&lt;INVALID OREF&gt;</code>. Usa <code>return</code>.</p></li>
+<li><h3><code>if not o</code> in Python</h3><p>Confronta l’oggetto con <code>""</code>.</p></li>
+<li><h3>SSE che arriva tutto insieme</h3><p>Manca <code>AllowOutputFlush</code>, <code>GzipOutput = 0</code> o <code>Flush()</code>. Prova nel browser, non solo dalla riga di comando.</p></li>
+<li><h3>Un consumatore Kafka che non riceve nulla</h3><p>Aumenta <code>pollTimeout</code> e guarda il log del broker.</p></li>
+<li><h3>Python esterno rifiutato</h3><p>Abilita <code>%Service_CallIn</code>, sapendo che apre una via d’accesso ai programmi locali.</p></li>
+</ul>
+<a class="back" href="#top">↑ Torna all’inizio</a>
+</section>
 <section id="erros-it" aria-labelledby="h-erros-it">
 <h2 id="h-erros-it">Errori comuni</h2>
 <ul class="myths">
@@ -1523,12 +3490,17 @@ def verso_dominio(riga: dict) -&gt; dict:
 <li>Ciò che può aspettare va in coda o in un evento.</li>
 <li>Ripetere deve essere sicuro.</li>
 <li>Migra una rotta alla volta.</li>
+<li>In IRIS, REST, SOAP, WebSocket e messaggistica sono nativi; GraphQL e gRPC passano da Embedded Python.</li>
+<li>Prova l’esempio sulla tua versione prima di fidarti.</li>
 </ul></div>
 <div class="quiz">
 <details><summary>Il cliente deve vedere lo stato cambiare senza inviare nulla. Che cosa usi?</summary><p>SSE: un flusso solo dal server, con riconnessione automatica.</p></details>
 <details><summary>Perché la chiave di idempotenza conta in un POST?</summary><p>Perché il client può reinviare senza sapere se il primo tentativo è riuscito; la chiave evita un secondo ordine.</p></details>
 <details><summary>Quale problema risolve il transactional outbox?</summary><p>La perdita dell’evento quando c’è un guasto tra la scrittura nel database e la pubblicazione nel broker.</p></details>
 <details><summary>Tre servizi in serie, ognuno disponibile al 99% con guasti indipendenti: quanto fa l’insieme?</summary><p>0,99 × 0,99 × 0,99, circa 97,0%.</p></details>
+<details><summary>Perché il primo servizio SSE consegnava tutto alla fine?</summary><p>Il Web Gateway accumulava l’output. Con AllowOutputFlush, GzipOutput = 0 e Flush() gli eventi sono usciti uno alla volta.</p></details>
+<details><summary>Come si usa GraphQL in IRIS?</summary><p>Pubblicando un’applicazione Python WSGI, con una libreria come Strawberry, che legge gli oggetti tramite iris.cls().</p></details>
+<details><summary>Perché un evento dell’outbox può arrivare due volte a Kafka?</summary><p>Perché il segno di inviato viene salvato dopo la conferma; un guasto tra i due fa ripetere l’invio.</p></details>
 </div>
 <a class="back" href="#top">↑ Torna all’inizio</a>
 </section>
@@ -1567,6 +3539,23 @@ def verso_dominio(riga: dict) -&gt; dict:
 <li id="ref-29-it">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, consultato il 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Interrompere le chiamate a un servizio che fallisce.</li>
 <li id="ref-30-it">W3C, <strong>Trace Context</strong>, consultato il 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. L’intestazione traceparent.</li>
 <li id="ref-31-it">Martin Fowler, <strong>Strangler Fig Application</strong>, consultato il 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernizzazione graduale.</li>
+<li id="ref-32-it">InterSystems, <strong>Introduction to Creating REST Services</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_intro" rel="noopener">docs.intersystems.com</a>. L’approccio a partire dalla specifica.</li>
+<li id="ref-33-it">InterSystems, <strong>Creating Web Services and Web Clients</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSOAP" rel="noopener">docs.intersystems.com</a>. Servizi e client SOAP.</li>
+<li id="ref-34-it">InterSystems, <strong>Using WebSockets (RFC 6455)</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWEBSOCKETS" rel="noopener">docs.intersystems.com</a>. La classe %CSP.WebSocket.</li>
+<li id="ref-35-it">InterSystems, <strong>Using APIs for External Messaging Platforms</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE" rel="noopener">docs.intersystems.com</a>. L’API comune di messaggistica.</li>
+<li id="ref-36-it">InterSystems, <strong>Defining Publish and Subscribe Message Routing</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EGMG_pubsub" rel="noopener">docs.intersystems.com</a>. Topic e sottoscrizioni.</li>
+<li id="ref-37-it">InterSystems, <strong>Introduction to Message Queuing Telemetry Transport (MQTT)</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMQTT_intro" rel="noopener">docs.intersystems.com</a>. Versione supportata e adattatori.</li>
+<li id="ref-38-it">InterSystems, <strong>InterSystems API Manager</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/components/csp/docbook/DocBook.UI.Page.cls?KEY=PAGE_apimgr" rel="noopener">docs.intersystems.com</a>. Gateway basato su Kong.</li>
+<li id="ref-39-it">InterSystems, <strong>Creating and Editing REST Services</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_mgmnt" rel="noopener">docs.intersystems.com</a>. Generazione e aggiornamento delle classi.</li>
+<li id="ref-40-it">InterSystems, <strong>Creating a REST Service Manually</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_csprest" rel="noopener">docs.intersystems.com</a>. %CSP.REST e il blocco UrlMap.</li>
+<li id="ref-41-it">InterSystems, <strong>Securing REST Services</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_securing" rel="noopener">docs.intersystems.com</a>. Autenticazione e privilegi.</li>
+<li id="ref-42-it">InterSystems, <strong>Creating a Web Client in a Production</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=ESOAP_web_client" rel="noopener">docs.intersystems.com</a>. Generazione dei client dal WSDL.</li>
+<li id="ref-43-it">InterSystems, <strong>Creating WSGI Applications</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWSGI" rel="noopener">docs.intersystems.com</a>. Applicazioni Python in IRIS.</li>
+<li id="ref-44-it">InterSystems Developer Community, <strong>Bringing Server-Sent Events to ObjectScript</strong>, consultato il 29/12/2026, <a href="https://community.intersystems.com/post/bringing-server-sent-events-objectscript-solving-web-gateway-buffer-problem" rel="noopener">community.intersystems.com</a>. Articolo della community sul buffer del Web Gateway.</li>
+<li id="ref-45-it">InterSystems, <strong>Using the Kafka Messaging API</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE_kafka" rel="noopener">docs.intersystems.com</a>. Produttore, consumatore e tempo di attesa.</li>
+<li id="ref-46-it">InterSystems, <strong>New in InterSystems IRIS 2026.3</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GCRN_new20263" rel="noopener">docs.intersystems.com</a>. Novità sulla messaggistica.</li>
+<li id="ref-47-it">InterSystems, <strong>Sending Messages to Kafka from a Production</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMESSAGE_kafka_outbound" rel="noopener">docs.intersystems.com</a>. Operazione e adattatore Kafka.</li>
+<li id="ref-48-it">InterSystems, <strong>Support for OAuth 2.0 and OpenID Connect</strong>, consultato il 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSA_config_oauth" rel="noopener">docs.intersystems.com</a>. Ruoli di client e server.</li>
 </ol>
 <a class="back" href="#top">↑ Torna all’inizio</a>
 </section>
@@ -1582,7 +3571,7 @@ def verso_dominio(riga: dict) -&gt; dict:
       <p class="crumb"><a href="projects.html#es" data-projects>← Proyectos</a></p>
       <p class="eyebrow">Tutorial</p>
       <h1>Más allá de REST: patrones de API para modernizar la arquitectura</h1>
-      <p class="dek">Un tutorial para elegir el patrón de integración de cada interacción, con el flujo de pedidos de una tienda en línea, desde el primer POST hasta la migración del sistema heredado.</p>
+      <p class="dek">Un tutorial para elegir el patrón de integración de cada interacción, con el flujo de pedidos de una tienda en línea, desde el primer POST hasta la migración del sistema heredado. La segunda parte aplica cada patrón en InterSystems IRIS, con código probado.</p>
       <div class="byline">
         <span>Por <strong>Giovani Perotto Mesquita</strong></span>
         <span>Publicado el <time datetime="2026-12-29">29/12/2026</time></span>
@@ -1612,6 +3601,15 @@ def verso_dominio(riga: dict) -&gt; dict:
       <li><a href="#arquitetura-es">Paso 8: la arquitectura de referencia</a></li>
       <li><a href="#governanca-es">Paso 9: gobierno, seguridad y errores</a></li>
       <li><a href="#modernizar-es">Paso 10: modernizar sin reescribirlo todo</a></li>
+      <li><a href="#irismapa-es">IRIS 1: qué trae ya InterSystems IRIS</a></li>
+      <li><a href="#irisrest-es">IRIS 2: REST, del contrato al código</a></li>
+      <li><a href="#irisrpc-es">IRIS 3: SOAP y JSON-RPC</a></li>
+      <li><a href="#irispython-es">IRIS 4: GraphQL y gRPC con Embedded Python</a></li>
+      <li><a href="#iristempo-es">IRIS 5: tiempo real con WebSocket y SSE</a></li>
+      <li><a href="#iriswebhooks-es">IRIS 6: recibir y enviar webhooks</a></li>
+      <li><a href="#iriseventos-es">IRIS 7: Kafka, MQTT y producciones</a></li>
+      <li><a href="#irisoperar-es">IRIS 8: seguridad, rastreo y gateway</a></li>
+      <li><a href="#irisarmadilhas-es">IRIS 9: trampas que aparecieron en las pruebas</a></li>
       <li><a href="#erros-es">Errores comunes</a></li>
       <li><a href="#revisao-es">Repaso rápido</a></li>
       <li><a href="#referencias-es">Referencias</a></li>
@@ -1934,6 +3932,638 @@ def a_dominio(registro: dict) -&gt; dict:
 <p>Empieza pequeño: un dominio, un contrato publicado, un evento bien monitorizado. La ganancia viene menos de la tecnología y más de un criterio que todos los equipos aplican igual.</p>
 <a class="back" href="#top">↑ Volver arriba</a>
 </section>
+<section id="irismapa-es" aria-labelledby="h-irismapa-es">
+<h2 id="h-irismapa-es">IRIS 1: qué trae ya InterSystems IRIS</h2>
+<p>Los diez pasos anteriores sirven para cualquier plataforma. A partir de aquí, el mismo flujo de pedidos se construye en InterSystems IRIS, con ObjectScript y Embedded Python. Para seguirlo conviene saber crear y compilar una clase y conocer la idea de <em>namespace</em>.</p>
+<figure><img src="rc_images/PadroesApi-iris-es.svg" alt="Las aplicaciones y los socios llaman a las aplicaciones web de IRIS. Dentro están las aplicaciones web, Embedded Python, la producción de interoperabilidad y los datos. La producción se comunica con Kafka, RabbitMQ, SQS, brokers MQTT y otros sistemas."><figcaption>IRIS habla con quien llama por un lado y con brokers y sistemas por el otro.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Patrón</th><th>Cómo hacerlo en IRIS</th><th>Apoyo</th></tr></thead><tbody>
+<tr><td>REST y OpenAPI</td><td><code>%CSP.REST</code> y <code>%REST.API</code>; la generación usa OpenAPI 2.0<sup><a href="#ref-32-es">[32]</a></sup></td><td>Nativo</td></tr>
+<tr><td>SOAP</td><td><code>%SOAP.WebService</code> y <code>%SOAP.WSDL.Reader</code><sup><a href="#ref-33-es">[33]</a></sup></td><td>Nativo</td></tr>
+<tr><td>JSON-RPC</td><td>Una dirección <code>%CSP.REST</code> que lee el campo <code>method</code></td><td>Lo construye usted</td></tr>
+<tr><td>tRPC</td><td>Es una biblioteca TypeScript; IRIS queda detrás, como API REST</td><td>Fuera de IRIS</td></tr>
+<tr><td>GraphQL</td><td>Aplicación Python (WSGI) dentro de IRIS</td><td>Embedded Python</td></tr>
+<tr><td>gRPC</td><td>Servidor Python junto a IRIS</td><td>Embedded Python</td></tr>
+<tr><td>SSE</td><td><code>%CSP.REST</code> con tres ajustes en la respuesta</td><td>Lo construye usted</td></tr>
+<tr><td>WebSocket</td><td><code>%CSP.WebSocket</code><sup><a href="#ref-34-es">[34]</a></sup></td><td>Nativo</td></tr>
+<tr><td>WebRTC</td><td>Solo el intercambio de datos de conexión, por WebSocket; audio y vídeo quedan fuera</td><td>Parcial</td></tr>
+<tr><td>Webhooks</td><td><code>%CSP.REST</code> para recibir, <code>%Net.HttpRequest</code> para enviar</td><td>Lo construye usted</td></tr>
+<tr><td>Kafka, RabbitMQ, JMS, SQS, SNS</td><td>API <code>%External.Messaging</code> y adaptadores <code>EnsLib.*</code><sup><a href="#ref-35-es">[35]</a></sup></td><td>Nativo</td></tr>
+<tr><td>Pub/sub interno</td><td><code>EnsLib.PubSub</code><sup><a href="#ref-36-es">[36]</a></sup></td><td>Nativo</td></tr>
+<tr><td>MQTT</td><td><code>%Net.MQTT</code> y <code>EnsLib.MQTT</code><sup><a href="#ref-37-es">[37]</a></sup></td><td>Nativo</td></tr>
+<tr><td>CloudEvents y AsyncAPI</td><td>El sobre es un JSON y el documento es un archivo que usted mantiene</td><td>Lo construye usted</td></tr>
+<tr><td>API Gateway</td><td>InterSystems API Manager, componente aparte basado en Kong<sup><a href="#ref-38-es">[38]</a></sup></td><td>Componente extra</td></tr>
+</tbody></table></div>
+<p>Para GraphQL y gRPC no encontré soporte nativo en la documentación consultada, ni clases con esos nombres en la instancia de prueba.</p>
+<aside class="note"><p><strong>Cómo se probaron los ejemplos.</strong> Todas las clases de los capítulos de IRIS se compilaron y llamaron en un contenedor <code>intersystems/iris-community</code> de la versión 2026.1, en los cuatro idiomas, con brokers Kafka y Mosquitto en contenedores al lado. La documentación citada es la de la 2026.3, así que compruebe los nombres en su versión.</p></aside>
+<p>Cada ejemplo usa dos clases persistentes. La segunda es la tabla de salida (<em>outbox</em>) del Paso 8:</p>
+<pre class="code">Class Tienda.Pedido Extends %Persistent
+{
+Property Cliente As %String(MAXLEN = 80) [ Required ];
+
+Property Total As %Numeric(SCALE = 2) [ Required ];
+
+Property Estado As %String [ InitialExpression = "CREADO" ];
+}</pre>
+<pre class="code">/// Eventos por publicar, grabados en la misma transacción del pedido
+Class Tienda.Evento Extends %Persistent
+{
+Property PedidoId As %Integer;
+
+Property Datos As %String(MAXLEN = 4000);
+
+Property Enviado As %Boolean [ InitialExpression = 0 ];
+
+Index EnviadoIdx On Enviado;
+}</pre>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="irisrest-es" aria-labelledby="h-irisrest-es">
+<h2 id="h-irisrest-es">IRIS 2: REST, del contrato al código</h2>
+<p>La documentación recomienda empezar por la especificación: usted escribe un OpenAPI 2.0 e IRIS genera tres clases, la de especificación (<code>.spec</code>), la de enrutamiento (<code>.disp</code>) y la de implementación (<code>.impl</code>). Solo la última recibe su lógica; la <code>.disp</code> no debe editarse.<sup><a href="#ref-32-es">[32]</a></sup> Puede hacerse con la clase <code>%REST.API</code>, como abajo, con el servicio <code>/api/mgmnt</code> o con la rutina <code>^%REST</code>.<sup><a href="#ref-39-es">[39]</a></sup></p>
+<pre class="code">// dentro de un ClassMethod
+set spec = {
+  "swagger": "2.0",
+  "info": {"title": "Pedidos (especificación primero)", "version": "1.0.0"},
+  "paths": {
+    "/pedidos/{id}": {
+      "get": {
+        "operationId": "consultarPedido",
+        "parameters": [{"name": "id", "in": "path", "required": true, "type": "integer"}],
+        "responses": {"200": {"description": "Pedido encontrado"}}
+      }
+    }
+  }
+}
+set sc = ##class(%REST.API).CreateApplication("Tienda.Spec", spec, , .new, .error)
+write $system.Status.IsOK(sc), " ", $get(new), !</pre>
+<p>También es posible escribir la clase a mano, heredando de <code>%CSP.REST</code> y declarando las rutas en el bloque <code>UrlMap</code>.<sup><a href="#ref-40-es">[40]</a></sup> El ejemplo siguiente reúne tres ideas de los pasos anteriores: clave de idempotencia, outbox en la misma transacción y errores en el formato Problem Details.</p>
+<pre class="code">Class Tienda.API Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pedidos/:id" Method="GET" Call="Consultar"/&gt;
+  &lt;Route Url="/pedidos" Method="POST" Call="Crear"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Consultar(id As %String) As %Status
+{
+  set order = ##class(Tienda.Pedido).%OpenId(id)
+  if '$isobject(order) quit ..Problema("404 Not Found", "Pedido no encontrado", "No existe el pedido "_id)
+  set %response.ContentType = "application/json"
+  write ..AJSON(order).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod Crear() As %Status
+{
+  // La misma clave devuelve el mismo pedido, sin crear otro
+  set key = $get(%request.CgiEnvs("HTTP_IDEMPOTENCY_KEY"))
+  if key = "" quit ..Problema("400 Bad Request", "Falta la clave", "Envie la cabecera Idempotency-Key")
+  lock +^Tienda.Idem(key):5
+  if '$test quit ..Problema("409 Conflict", "Solicitud en proceso", "Reintente en un momento")
+
+  if '$data(^Tienda.Idem(key), id) {
+    set body = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+    if body.cliente = "" || (body.total &lt;= 0) {
+      lock -^Tienda.Idem(key)
+      quit ..Problema("422 Unprocessable Content", "Datos no válidos", "Indique cliente y un total mayor que cero")
+    }
+    // Pedido, evento y clave: se graba todo o nada
+    try {
+      tstart
+      set order = ##class(Tienda.Pedido).%New()
+      set order.Cliente = body.cliente
+      set order.Total = body.total
+      $$$ThrowOnError(order.%Save())
+      set event = ##class(Tienda.Evento).%New()
+      set event.PedidoId = order.%Id()
+      set event.Datos = ..AJSON(order).%ToJSON()
+      $$$ThrowOnError(event.%Save())
+      set ^Tienda.Idem(key) = order.%Id()
+      tcommit
+    } catch ex {
+      trollback
+      lock -^Tienda.Idem(key)
+      throw ex
+    }
+    set id = order.%Id()
+  }
+  lock -^Tienda.Idem(key)
+
+  set %response.Status = "201 Created"
+  set %response.ContentType = "application/json"
+  do %response.SetHeader("Location", %request.Application_"pedidos/"_id)
+  write ..AJSON(##class(Tienda.Pedido).%OpenId(id)).%ToJSON()
+  quit $$$OK
+}
+
+ClassMethod AJSON(order As Tienda.Pedido) As %DynamicObject
+{
+  quit {"id": (+order.%Id()), "cliente": (order.Cliente), "total": (+order.Total), "status": (order.Estado)}
+}
+
+/// Errores en el formato Problem Details (RFC 9457)
+ClassMethod Problema(httpStatus As %String, title As %String, detail As %String) As %Status
+{
+  set %response.Status = httpStatus
+  set %response.ContentType = "application/problem+json"
+  write {"title": (title), "status": (+httpStatus), "detail": (detail)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<p>La clase solo responde cuando una aplicación web apunta a ella:</p>
+<pre class="code">// solo para pruebas: sin autenticación y con todos los privilegios
+// en el namespace %SYS
+set $namespace = "%SYS"
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "Tienda.API"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/tienda/api", .props)</pre>
+<aside class="note"><p><strong>Solo para pruebas.</strong> El valor <code>64</code> permite el acceso sin autenticación y <code>:%All</code> concede todos los privilegios. Es lo que usé en una instancia desechable. En producción, exija autenticación, use privilegios mínimos y, si corresponde, OAuth 2.0.<sup><a href="#ref-41-es">[41]</a></sup></p></aside>
+<p>La primera llamada responde <code>201 Created</code>; repetida con la misma clave, devuelve el mismo pedido sin crear otro.</p>
+<pre class="code">curl -X POST http://localhost:52773/tienda/api/pedidos \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: k1' \
+  -d '{"cliente":"Maria","total":99}'</pre>
+<h3>Una API nueva sobre un sistema antiguo</h3>
+<p>Para el <em>strangler fig</em> del Paso 10, una clase REST puede leer el global que el sistema antiguo ya usa y entregar un contrato limpio. El legado no cambia, y un código sin traducción se convierte en un error visible.</p>
+<pre class="code">Class Tienda.Legado Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/clientes/:id" Method="GET" Call="Cliente"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Contrato nuevo sobre el global antiguo, sin tocar el legado
+ClassMethod Cliente(id As %String) As %Status
+{
+  set record = $get(^CLI(id))
+  if record = "" { set %response.Status = "404 Not Found" quit $$$OK }
+  set code = $piece(record, "^", 2)
+  set status = $case(code, "A": "ACTIVO", "B": "BLOQUEADO", : "")
+  // Un código desconocido es un error, nunca un valor inventado
+  if status = "" { set %response.Status = "500 Internal Server Error" quit $$$OK }
+  set %response.ContentType = "application/json"
+  write {"id": (id), "nombre": ($piece(record, "^", 1)), "status": (status)}.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="irisrpc-es" aria-labelledby="h-irisrpc-es">
+<h2 id="h-irisrpc-es">IRIS 3: SOAP y JSON-RPC</h2>
+<p>Para SOAP, la clase hereda de <code>%SOAP.WebService</code> y cada método marcado con <code>WebMethod</code> se convierte en una operación. IRIS publica el WSDL en la dirección de la clase con <code>?WSDL</code>.<sup><a href="#ref-33-es">[33]</a></sup> La aplicación web necesita la opción <code>InbndWebServicesEnabled</code> activada.</p>
+<pre class="code">Class Tienda.Servicio Extends %SOAP.WebService
+{
+
+Parameter SERVICENAME = "Pedidos";
+
+Parameter NAMESPACE = "http://example.org/pedidos";
+
+Method ConsultarEstado(pedidoId As %Integer) As %String [ WebMethod ]
+{
+  set order = ##class(Tienda.Pedido).%OpenId(pedidoId)
+  if '$isobject(order) quit "Pedido no encontrado"
+  quit order.Estado
+}
+
+}</pre>
+<p>En sentido contrario, <code>%SOAP.WSDL.Reader</code> lee el WSDL de un socio y genera las clases cliente.<sup><a href="#ref-42-es">[42]</a></sup></p>
+<pre class="code">// genera las clases cliente y llama al servicio
+set reader = ##class(%SOAP.WSDL.Reader).%New()
+set sc = reader.Process("http://localhost:52773/tienda/ws/Tienda.Servicio.cls?WSDL", "Tienda.Client")
+set client = ##class(Tienda.Client.PedidosSoap).%New()
+write client.ConsultarEstado(1)</pre>
+<p>En una producción, las clases correspondientes son <code>EnsLib.SOAP.Service</code> y el adaptador <code>EnsLib.SOAP.OutboundAdapter</code>.<sup><a href="#ref-42-es">[42]</a></sup></p>
+<h3>JSON-RPC</h3>
+<p>No hay una clase lista, pero el protocolo es pequeño: una dirección, el nombre del método en el cuerpo y una respuesta con <code>result</code> o <code>error</code>. El ejemplo cubre lo esencial; los lotes y notificaciones de la especificación quedan fuera.</p>
+<pre class="code">Class Tienda.RPC Extends %CSP.REST
+{
+
+Parameter CHARSET = "utf-8";
+
+Parameter CONVERTINPUTSTREAM = 1;
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/" Method="POST" Call="Handle"/&gt;
+&lt;/Routes&gt;
+}
+
+/// Una sola dirección; el campo method dice que ejecutar
+ClassMethod Handle() As %Status
+{
+  set %response.ContentType = "application/json"
+  try {
+    set request = ##class(%DynamicAbstractObject).%FromJSON(%request.Content)
+  } catch {
+    write {"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}.%ToJSON()
+    // return sale del método; quit solo saldría del bloque catch
+    return $$$OK
+  }
+  set response = {"jsonrpc": "2.0"}
+  set response.id = request.id
+  if request.method = "pedido.consultar" {
+    set order = ##class(Tienda.Pedido).%OpenId(request.params.id)
+    if $isobject(order) {
+      set response.result = ##class(Tienda.API).AJSON(order)
+    } else {
+      set response.error = {"code": -32000, "message": "No existe el pedido"}
+    }
+  } else {
+    set response.error = {"code": -32601, "message": "Method not found"}
+  }
+  write response.%ToJSON()
+  quit $$$OK
+}
+
+}</pre>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="irispython-es" aria-labelledby="h-irispython-es">
+<h2 id="h-irispython-es">IRIS 4: GraphQL y gRPC con Embedded Python</h2>
+<p>Con Embedded Python, las bibliotecas del ecosistema Python leen objetos de IRIS mediante <code>iris.cls()</code>. Los paquetes van a la carpeta <code>mgr/python</code> de la instalación:</p>
+<pre class="code"># en el servidor de IRIS
+python3 -m pip install --target /usr/irissys/mgr/python \
+  flask strawberry-graphql grpcio grpcio-tools</pre>
+<h3>GraphQL como aplicación WSGI</h3>
+<p>IRIS ejecuta aplicaciones del estándar WSGI. En la aplicación web se indican el directorio, el nombre del archivo y el objeto invocable.<sup><a href="#ref-43-es">[43]</a></sup> El ejemplo usa Flask y Strawberry.</p>
+<pre class="code">import iris
+import strawberry
+from flask import Flask
+from strawberry.flask.views import GraphQLView
+
+
+@strawberry.type
+class Pedido:
+    id: int
+    cliente: str
+    total: float
+    status: str
+
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def pedido(self, id: int) -&gt; Pedido | None:
+        o = iris.cls("Tienda.Pedido")._OpenId(id)
+        # Compare con "": "if not o" falla con objetos de IRIS
+        if o == "":
+            return None
+        return Pedido(id=id, cliente=o.Cliente, total=float(o.Total), status=o.Estado)
+
+
+app = Flask(__name__)
+app.add_url_rule("/", view_func=GraphQLView.as_view("graphql", schema=strawberry.Schema(query=Query)))</pre>
+<pre class="code">// en el namespace %SYS
+// solo para pruebas: sin autenticación y con todos los privilegios
+kill props
+set props("NameSpace") = "USER"
+set props("DispatchClass") = "%SYS.Python.WSGI"
+set props("WSGIAppName") = "graphql_app"
+set props("WSGIAppLocation") = "/ruta/de/la/carpeta/de/graphql_app"
+set props("WSGICallable") = "app"
+set props("AutheEnabled") = 64, props("MatchRoles") = ":%All"
+write ##class(Security.Applications).Create("/tienda/graphql", .props)</pre>
+<p>Cuidado al comprobar el retorno de <code>_OpenId</code>: cuando el objeto no existe, es un texto vacío. En la prueba, <code>if not o</code> sobre un objeto existente falló con <code>UnicodeDecodeError</code>.</p>
+<h3>gRPC como proceso al lado</h3>
+<p>Aquí el contrato es un archivo <code>.proto</code> como en el Paso 3, y el servidor es un programa Python ejecutado por <code>irispython</code>.</p>
+<pre class="code">syntax = "proto3";
+
+service Pedidos {
+  rpc ConsultarEstado (SolicitudPedido) returns (RespuestaEstado);
+}
+
+message SolicitudPedido { int32 pedido_id = 1; }
+
+message RespuestaEstado {
+  int32 pedido_id = 1;
+  string status = 2;
+}</pre>
+<pre class="code">from concurrent import futures
+import grpc
+import iris
+import orders_pb2
+import orders_pb2_grpc
+
+
+class Pedidos(orders_pb2_grpc.PedidosServicer):
+    def ConsultarEstado(self, request, context):
+        o = iris.cls("Tienda.Pedido")._OpenId(request.pedido_id)
+        # Compare con "": "if not o" falla con objetos de IRIS
+        if o == "":
+            context.abort(grpc.StatusCode.NOT_FOUND, "Pedido no encontrado")
+        return orders_pb2.RespuestaEstado(pedido_id=request.pedido_id, status=o.Estado)
+
+
+# Embedded Python: un solo hilo de trabajo
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+orders_pb2_grpc.add_PedidosServicer_to_server(Pedidos(), server)
+server.add_insecure_port("[::]:50051")
+server.start()
+server.wait_for_termination()</pre>
+<pre class="code">// en el namespace %SYS
+set s("Enabled") = 1
+write ##class(Security.Services).Modify("%Service_CallIn", .s)
+
+# en el servidor de IRIS
+export PYTHONPATH=/usr/irissys/mgr/python IRISNAMESPACE=USER
+python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. orders.proto
+/usr/irissys/bin/irispython grpc_server.py</pre>
+<p>Un script externo solo entra en IRIS con el servicio <code>%Service_CallIn</code> habilitado; sin él, la prueba terminó en <code>IRIS_ACCESSDENIED</code>. El ejemplo atiende una llamada a la vez, sin TLS: sirve para aprender, no para producción.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="iristempo-es" aria-labelledby="h-iristempo-es">
+<h2 id="h-iristempo-es">IRIS 5: tiempo real con WebSocket y SSE</h2>
+<h3>WebSocket</h3>
+<p>La clase hereda de <code>%CSP.WebSocket</code>. El método <code>Server()</code> es obligatorio y usa <code>Read()</code>, <code>Write()</code> y <code>EndServer()</code>.<sup><a href="#ref-34-es">[34]</a></sup></p>
+<pre class="code">Class Tienda.CanalPedidos Extends %CSP.WebSocket
+{
+
+Method Server() As %Status
+{
+  for {
+    set len = 32656
+    set text = ..Read(.len, .sc, 30)
+    if $$$ISERR(sc) {
+      // Tiempo agotado: sigue escuchando. Otro error: termina
+      if $$$GETERRORCODE(sc) = $$$CSPWebSocketTimeout continue
+      quit
+    }
+    set msg = ##class(%DynamicAbstractObject).%FromJSON(text)
+    set order = ##class(Tienda.Pedido).%OpenId(msg.pedidoId)
+    set reply = {"pedidoId": (msg.pedidoId)}
+    set reply.status = $select($isobject(order): order.Estado, 1: "Pedido no encontrado")
+    do ..Write(reply.%ToJSON())
+  }
+  do ..EndServer()
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// en el navegador
+const ws = new WebSocket("ws://localhost:52773/tienda/canal/Tienda.CanalPedidos.cls");
+ws.onopen = () =&gt; ws.send(JSON.stringify({ pedidoId: 1 }));
+ws.onmessage = e =&gt; console.log(e.data);</pre>
+<p>La misma conexión puede llevar los mensajes de señalización de WebRTC entre dos navegadores. El audio y el vídeo no pasan por IRIS.</p>
+<h3>SSE</h3>
+<p>No hay una clase específica para SSE: es una respuesta HTTP <code>text/event-stream</code> que queda abierta. El cuidado está en el <em>Web Gateway</em>, que acumula la salida antes de entregarla.</p>
+<pre class="code">Class Tienda.SSE Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pedidos/:id" Method="GET" Call="Seguir"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Seguir(id As %String) As %Status
+{
+  set %response.ContentType = "text/event-stream"
+  set %response.CharSet = "utf-8"
+  do %response.SetHeader("Cache-Control", "no-cache")
+  // Sin las dos líneas, el navegador solo recibe los eventos al final
+  set %response.AllowOutputFlush = 1
+  set %response.GzipOutput = 0
+  // Reconexión: el navegador informa el último evento recibido
+  set last = +$get(%request.CgiEnvs("HTTP_LAST_EVENT_ID"))
+  for n = last+1:1:3 {
+    set status = $listget($listbuild("CREADO", "PAGADO", "ENVIADO"), n)
+    write "id: ", n, $char(10)
+    write "event: status", $char(10)
+    write "data: ", {"pedidoId": (+id), "status": (status)}.%ToJSON(), $char(10, 10)
+    // Envia ya lo que está en el buffer
+    do %response.Flush()
+    hang 1
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">// en el navegador
+const source = new EventSource("/tienda/sse/pedidos/1");
+source.addEventListener("status", e =&gt; console.log(e.data));</pre>
+<p>Medí cinco eventos enviados con un segundo de intervalo, en Chrome, contra el servidor web del contenedor:</p>
+<div class="table-wrap"><table><thead><tr><th>Ajuste en la respuesta</th><th>Llegada de los eventos, en segundos</th></tr></thead><tbody>
+<tr><td>Ninguno (solo <code>write *-3</code>)</td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td><code>AllowOutputFlush</code> y <code>Flush()</code></td><td>5, 5, 5, 5, 5</td></tr>
+<tr><td>Ambos y <code>GzipOutput = 0</code></td><td>0, 1, 2, 3, 4</td></tr>
+</tbody></table></div>
+<p>Un cliente que no pide compresión recibió los eventos a tiempo ya con la segunda fila. Un artículo de la comunidad sugiere además un comentario de relleno al inicio;<sup><a href="#ref-44-es">[44]</a></sup> en mi prueba, sin <code>GzipOutput = 0</code>, retrasó la entrega hasta el final. No lo medí junto con ese ajuste. La medición no cubre otros navegadores ni un servidor web o proxy externo, que pueden acumular datos por su cuenta.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="iriswebhooks-es" aria-labelledby="h-iriswebhooks-es">
+<h2 id="h-iriswebhooks-es">IRIS 6: recibir y enviar webhooks</h2>
+<p>Quien recibe debe comprobar la firma sobre los bytes originales, rechazar mensajes antiguos, ignorar los repetidos y responder rápido, dejando el trabajo pesado a una cola.</p>
+<pre class="code">Class Tienda.Webhook Extends %CSP.REST
+{
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+&lt;Routes&gt;
+  &lt;Route Url="/pagos" Method="POST" Call="Recibir"/&gt;
+&lt;/Routes&gt;
+}
+
+ClassMethod Recibir() As %Status
+{
+  // Secreto acordado con el emisor (nunca en el código)
+  set secret = $get(^Tienda.Config("webhookSecret"))
+  set time = $get(%request.CgiEnvs("HTTP_X_TIMESTAMP"))
+  set signature = $get(%request.CgiEnvs("HTTP_X_SIGNATURE"))
+  // Firme los bytes recibidos, antes de interpretar el JSON
+  set raw = %request.Content.Read(3000000)
+  set now = $zdatetime($horolog, -2) \ 1
+  set valid = (secret '= "") &amp;&amp; ($zabs(now - time) &lt;= 300)
+  set valid = valid &amp;&amp; ..Iguales(..Firmar(time_"."_raw, secret), signature)
+  if 'valid { set %response.Status = "401 Unauthorized" quit $$$OK }
+
+  set event = ##class(%DynamicAbstractObject).%FromJSON($zconvert(raw, "I", "UTF8"))
+  // Una entrega repetida no entra dos veces en la cola
+  if $increment(^Tienda.Recibidos(event.id)) = 1 {
+    set ^Tienda.Cola($increment(^Tienda.Cola)) = event.id
+  }
+  set %response.Status = "204 No Content"
+  quit $$$OK
+}
+
+/// HMAC-SHA256 en hexadecimal
+ClassMethod Firmar(data As %String, secret As %String) As %String
+{
+  set mac = $system.Encryption.HMACSHA(256, data, secret)
+  set hex = ""
+  for i = 1:1:$length(mac) {
+    set hex = hex_$translate($justify($zhex($ascii(mac, i)), 2), " ", "0")
+  }
+  quit $zconvert(hex, "L")
+}
+
+/// Compara todo, sin detenerse en la primera diferencia
+ClassMethod Iguales(a As %String, b As %String) As %Boolean
+{
+  if $length(a) '= $length(b) quit 0
+  set diff = 0
+  for i = 1:1:$length(a) {
+    set diff = diff + ($ascii(a, i) '= $ascii(b, i))
+  }
+  quit diff = 0
+}
+
+}</pre>
+<p>Al enviar, el mismo cálculo genera la cabecera. El secreto está en un global solo para que el ejemplo sea corto; en un sistema real, use la cartera de secretos o la bóveda de su empresa.</p>
+<pre class="code">Class Tienda.Notificador Extends %RegisteredObject
+{
+
+ClassMethod Notificar(server As %String, port As %Integer, path As %String, body As %String) As %Integer
+{
+  set http = ##class(%Net.HttpRequest).%New()
+  set http.Server = server, http.Port = port, http.Timeout = 10
+  set http.ContentType = "application/json"
+  set http.ContentCharset = "utf-8"
+  set time = $zdatetime($horolog, -2) \ 1
+  set bytes = $zconvert(body, "O", "UTF8")
+  do http.SetHeader("X-Timestamp", time)
+  do http.SetHeader("X-Signature", ##class(Tienda.Webhook).Firmar(time_"."_bytes, ^Tienda.Config("webhookSecret")))
+  do http.EntityBody.Write(body)
+  set sc = http.Post(path)
+  // Sin respuesta 2xx, guarde y reenvie con espera creciente
+  if $$$ISERR(sc) quit 0
+  quit http.HttpResponse.StatusCode
+}
+
+}</pre>
+<p>En la prueba, el mensaje válido y su repetición recibieron <code>204</code> y entraron una sola vez en la cola; una firma errónea o una hora con 15 minutos de retraso recibieron <code>401</code>.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="iriseventos-es" aria-labelledby="h-iriseventos-es">
+<h2 id="h-iriseventos-es">IRIS 7: Kafka, MQTT y producciones</h2>
+<p>Hay dos niveles. La API <code>%External.Messaging</code> sirve al código común. Una <em>producción de interoperabilidad</em> es un conjunto de componentes (servicios que reciben, operaciones que envían) que IRIS conecta, supervisa y rastrea.</p>
+<h3>Kafka por la API</h3>
+<pre class="code">// dentro de un ClassMethod
+set settings = ##class(%External.Messaging.KafkaSettings).%New()
+set settings.servers = "kafka:9092"
+set settings.groupId = "facturacion"
+set settings.consumerconfig = "{""auto.offset.reset"":""earliest""}"
+set client = ##class(%External.Messaging.Client).CreateClient(settings, .sc)
+$$$ThrowOnError(sc)
+// Producir
+set message = ##class(%External.Messaging.KafkaMessage).%New()
+set message.topic = "pedidos", message.key = "42"
+set message.value = {"pedidoId": 42, "status": "PAGADO"}.%ToJSON()
+$$$ThrowOnError(client.SendMessage(message))
+// Consumir
+// La espera predeterminada es de 100 ms; un grupo nuevo tarda segundos en empezar
+set wait = ##class(%External.Messaging.KafkaReceiveSettings).%New()
+set wait.pollTimeout = 10000
+$$$ThrowOnError(client.ReceiveMessage("pedidos", .received, wait.ToJSON()))
+for i = 1:1:received.Count() {
+  set m = received.GetAt(i)
+  write m.key, " ", m.value, !
+}
+do client.Close()</pre>
+<p>La espera predeterminada de <code>ReceiveMessage()</code> es de 100 ms.<sup><a href="#ref-45-es">[45]</a></sup> En la prueba, el broker tardó unos 3 segundos en formar un grupo nuevo, y las lecturas cortas volvían vacías, sin error.</p>
+<p>Los componentes de Kafka están escritos en Java y usan un servidor de lenguaje externo; la imagen probada ya traía Java. La versión 2026.3 añadió autenticación con token OAuth en Kafka y la elección de ese servidor en la pantalla de la producción.<sup><a href="#ref-46-es">[46]</a></sup></p>
+<h3>MQTT</h3>
+<p>IRIS documenta soporte para MQTT 3.1,<sup><a href="#ref-37-es">[37]</a></sup> así que no cuente con las funciones de MQTT 5.0 citadas en el Paso 6.</p>
+<pre class="code">// dentro de un ClassMethod
+set sub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-sub")
+set pub = ##class(%Net.MQTT.Client).%New("tcp://mqtt:1883", "iris-pub")
+$$$ThrowOnError(sub.Connect())
+$$$ThrowOnError(pub.Connect())
+// El signo + vale por un nivel del tópico
+$$$ThrowOnError(sub.Subscribe("tienda/+/temperatura"))
+$$$ThrowOnError(pub.Publish("tienda/congelador1/temperatura", "-18.5"))
+$$$ThrowOnError(sub.Receive(.topic, .message, 3000))
+write topic, " = ", message, !
+do sub.Disconnect(), pub.Disconnect()</pre>
+<h3>Una producción que vacía el outbox</h3>
+<p>Un servicio lee los eventos pendientes y los entrega a la operación Kafka ya incluida. El evento se marca solo tras la confirmación. Si el proceso cae a mitad, puede enviarse de nuevo, y por eso el consumidor debe aceptar repeticiones.</p>
+<pre class="code">Class Tienda.LectorOutbox Extends Ens.BusinessService
+{
+
+Parameter ADAPTER = "Ens.InboundAdapter";
+
+/// Lee el outbox y marca como enviado solo tras la confirmación
+Method OnProcessInput(pInput As %RegisteredObject, Output pOutput As %RegisteredObject) As %Status
+{
+  set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM Tienda.Evento WHERE Enviado = 0 ORDER BY ID")
+  while rs.%Next() {
+    set event = ##class(Tienda.Evento).%OpenId(rs.%Get("ID"))
+    set msg = ##class(EnsLib.Kafka.Message).%New()
+    set msg.topic = "pedidos"
+    set msg.key = event.PedidoId
+    set msg.value = event.Datos
+    // Envío síncrono: si falla, el evento queda para la siguiente vuelta
+    set sc = ..SendRequestSync("EnsLib.Kafka.Operation", msg, .response, 30)
+    quit:$$$ISERR(sc)
+    set event.Enviado = 1
+    do event.%Save()
+  }
+  quit $$$OK
+}
+
+}</pre>
+<pre class="code">Class Tienda.Produccion Extends Ens.Production
+{
+
+XData ProductionDefinition
+{
+&lt;Production Name="Tienda.Produccion"&gt;
+  &lt;ActorPoolSize&gt;2&lt;/ActorPoolSize&gt;
+  &lt;Item Name="LectorOutbox" ClassName="Tienda.LectorOutbox" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="CallInterval"&gt;2&lt;/Setting&gt;
+  &lt;/Item&gt;
+  &lt;Item Name="EnsLib.Kafka.Operation" ClassName="EnsLib.Kafka.Operation" PoolSize="1" Enabled="true"&gt;
+    &lt;Setting Target="Adapter" Name="Servers"&gt;kafka:9092&lt;/Setting&gt;
+  &lt;/Item&gt;
+&lt;/Production&gt;
+}
+
+}</pre>
+<pre class="code">// en el terminal de IRIS, en el namespace de la aplicación
+write ##class(Ens.Director).StartProduction("Tienda.Produccion")</pre>
+<p>La página de documentación de la 2026.3 llama a la operación <code>EnsLib.Kafka.BusinessOperation</code>;<sup><a href="#ref-47-es">[47]</a></sup> en la 2026.1 probada la clase existente es <code>EnsLib.Kafka.Operation</code>.</p>
+<h3>Otros brokers y pub/sub</h3>
+<p>Para RabbitMQ, JMS, Amazon SQS y SNS hay clases equivalentes en <code>EnsLib</code> y en la API de mensajería.<sup><a href="#ref-35-es">[35]</a></sup> Dentro de una producción, el pub/sub entrega un mensaje a quien se suscribió a un tópico, como <code>books.fiction</code>, con <code>*</code> como comodín.<sup><a href="#ref-36-es">[36]</a></sup> No ejecuté ejemplos de esos cuatro servicios ni del pub/sub.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="irisoperar-es" aria-labelledby="h-irisoperar-es">
+<h2 id="h-irisoperar-es">IRIS 8: seguridad, rastreo y gateway</h2>
+<div class="table-wrap"><table><thead><tr><th>Necesidad</th><th>Recurso</th></tr></thead><tbody>
+<tr><td>Proteger APIs con OAuth 2.0</td><td>La instancia puede ser cliente, servidor de recursos o servidor de autorización<sup><a href="#ref-48-es">[48]</a></sup></td></tr>
+<tr><td>Privilegio por endpoint</td><td><code>x-ISC_RequiredResource</code> en la especificación o <code>SECURITYRESOURCE</code> en la clase<sup><a href="#ref-41-es">[41]</a></sup></td></tr>
+<tr><td>Publicar, limitar y medir el tráfico</td><td>InterSystems API Manager, instalado en Linux, delante de las aplicaciones web<sup><a href="#ref-38-es">[38]</a></sup></td></tr>
+<tr><td>Saber por dónde pasó un mensaje</td><td>El Visual Trace de la producción, a partir de los mensajes guardados</td></tr>
+</tbody></table></div>
+<p>OAuth 2.0 y API Manager se describen aquí a partir de la documentación; no los configuré en las pruebas.</p>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
+<section id="irisarmadilhas-es" aria-labelledby="h-irisarmadilhas-es">
+<h2 id="h-irisarmadilhas-es">IRIS 9: trampas que aparecieron en las pruebas</h2>
+<ul class="myths">
+<li><h3><code>quit</code> dentro de <code>try/catch</code></h3><p>Solo sale del bloque. En el primer JSON-RPC, un JSON no válido seguía adelante y terminaba en <code>&lt;INVALID OREF&gt;</code>. Use <code>return</code>.</p></li>
+<li><h3><code>if not o</code> en Python</h3><p>Compare el objeto con <code>""</code>.</p></li>
+<li><h3>SSE que llega de golpe</h3><p>Falta <code>AllowOutputFlush</code>, <code>GzipOutput = 0</code> o <code>Flush()</code>. Pruebe en el navegador, no solo en la línea de comandos.</p></li>
+<li><h3>Un consumidor Kafka que no recibe nada</h3><p>Aumente <code>pollTimeout</code> y mire el log del broker.</p></li>
+<li><h3>Python externo rechazado</h3><p>Habilite <code>%Service_CallIn</code>, sabiendo que abre una vía de entrada a programas locales.</p></li>
+</ul>
+<a class="back" href="#top">↑ Volver arriba</a>
+</section>
 <section id="erros-es" aria-labelledby="h-erros-es">
 <h2 id="h-erros-es">Errores comunes</h2>
 <ul class="myths">
@@ -1954,12 +4584,17 @@ def a_dominio(registro: dict) -&gt; dict:
 <li>Lo que puede esperar va a una cola o a un evento.</li>
 <li>Repetir debe ser seguro.</li>
 <li>Migra una ruta cada vez.</li>
+<li>En IRIS, REST, SOAP, WebSocket y mensajería son nativos; GraphQL y gRPC llegan con Embedded Python.</li>
+<li>Pruebe el ejemplo en su versión antes de confiar en él.</li>
 </ul></div>
 <div class="quiz">
 <details><summary>El cliente necesita ver cambiar el estado sin enviar nada. ¿Qué usas?</summary><p>SSE: un flujo solo del servidor, con reconexión automática.</p></details>
 <details><summary>¿Por qué importa la clave de idempotencia en un POST?</summary><p>Porque el cliente puede reenviar sin saber si el primer intento funcionó; la clave evita un segundo pedido.</p></details>
 <details><summary>¿Qué problema resuelve el transactional outbox?</summary><p>La pérdida del evento cuando hay un fallo entre grabar en la base de datos y publicar en el broker.</p></details>
 <details><summary>Tres servicios en serie, cada uno con 99% de disponibilidad y fallos independientes: ¿cuánto da el conjunto?</summary><p>0,99 × 0,99 × 0,99, alrededor de 97,0%.</p></details>
+<details><summary>¿Por qué el primer servicio SSE entregaba todo al final?</summary><p>El Web Gateway acumulaba la salida. Con AllowOutputFlush, GzipOutput = 0 y Flush(), los eventos salieron uno a uno.</p></details>
+<details><summary>¿Cómo se usa GraphQL en IRIS?</summary><p>Publicando una aplicación Python WSGI, con una biblioteca como Strawberry, que lee los objetos con iris.cls().</p></details>
+<details><summary>¿Por qué un evento del outbox puede llegar dos veces a Kafka?</summary><p>Porque la marca de enviado se graba tras la confirmación; un fallo entre ambos hace que se repita el envío.</p></details>
 </div>
 <a class="back" href="#top">↑ Volver arriba</a>
 </section>
@@ -1998,6 +4633,23 @@ def a_dominio(registro: dict) -&gt; dict:
 <li id="ref-29-es">Microsoft Learn, <strong>Circuit Breaker pattern</strong>, consultado el 29/12/2026, <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker" rel="noopener">learn.microsoft.com</a>. Cortar las llamadas a un servicio que falla.</li>
 <li id="ref-30-es">W3C, <strong>Trace Context</strong>, consultado el 29/12/2026, <a href="https://www.w3.org/TR/trace-context/" rel="noopener">www.w3.org</a>. La cabecera traceparent.</li>
 <li id="ref-31-es">Martin Fowler, <strong>Strangler Fig Application</strong>, consultado el 29/12/2026, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" rel="noopener">martinfowler.com</a>. Modernización gradual.</li>
+<li id="ref-32-es">InterSystems, <strong>Introduction to Creating REST Services</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_intro" rel="noopener">docs.intersystems.com</a>. El enfoque a partir de la especificación.</li>
+<li id="ref-33-es">InterSystems, <strong>Creating Web Services and Web Clients</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSOAP" rel="noopener">docs.intersystems.com</a>. Servicios y clientes SOAP.</li>
+<li id="ref-34-es">InterSystems, <strong>Using WebSockets (RFC 6455)</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWEBSOCKETS" rel="noopener">docs.intersystems.com</a>. La clase %CSP.WebSocket.</li>
+<li id="ref-35-es">InterSystems, <strong>Using APIs for External Messaging Platforms</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE" rel="noopener">docs.intersystems.com</a>. La API común de mensajería.</li>
+<li id="ref-36-es">InterSystems, <strong>Defining Publish and Subscribe Message Routing</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EGMG_pubsub" rel="noopener">docs.intersystems.com</a>. Tópicos y suscripciones.</li>
+<li id="ref-37-es">InterSystems, <strong>Introduction to Message Queuing Telemetry Transport (MQTT)</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMQTT_intro" rel="noopener">docs.intersystems.com</a>. Versión admitida y adaptadores.</li>
+<li id="ref-38-es">InterSystems, <strong>InterSystems API Manager</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/components/csp/docbook/DocBook.UI.Page.cls?KEY=PAGE_apimgr" rel="noopener">docs.intersystems.com</a>. Gateway basado en Kong.</li>
+<li id="ref-39-es">InterSystems, <strong>Creating and Editing REST Services</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_mgmnt" rel="noopener">docs.intersystems.com</a>. Generación y actualización de las clases.</li>
+<li id="ref-40-es">InterSystems, <strong>Creating a REST Service Manually</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_csprest" rel="noopener">docs.intersystems.com</a>. %CSP.REST y el bloque UrlMap.</li>
+<li id="ref-41-es">InterSystems, <strong>Securing REST Services</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GREST_securing" rel="noopener">docs.intersystems.com</a>. Autenticación y privilegios.</li>
+<li id="ref-42-es">InterSystems, <strong>Creating a Web Client in a Production</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=ESOAP_web_client" rel="noopener">docs.intersystems.com</a>. Generación de clientes a partir del WSDL.</li>
+<li id="ref-43-es">InterSystems, <strong>Creating WSGI Applications</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=AWSGI" rel="noopener">docs.intersystems.com</a>. Aplicaciones Python en IRIS.</li>
+<li id="ref-44-es">InterSystems Developer Community, <strong>Bringing Server-Sent Events to ObjectScript</strong>, consultado el 29/12/2026, <a href="https://community.intersystems.com/post/bringing-server-sent-events-objectscript-solving-web-gateway-buffer-problem" rel="noopener">community.intersystems.com</a>. Artículo de la comunidad sobre el búfer del Web Gateway.</li>
+<li id="ref-45-es">InterSystems, <strong>Using the Kafka Messaging API</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GMESSAGE_kafka" rel="noopener">docs.intersystems.com</a>. Productor, consumidor y tiempo de espera.</li>
+<li id="ref-46-es">InterSystems, <strong>New in InterSystems IRIS 2026.3</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GCRN_new20263" rel="noopener">docs.intersystems.com</a>. Novedades de mensajería.</li>
+<li id="ref-47-es">InterSystems, <strong>Sending Messages to Kafka from a Production</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=EMESSAGE_kafka_outbound" rel="noopener">docs.intersystems.com</a>. Operación y adaptador Kafka.</li>
+<li id="ref-48-es">InterSystems, <strong>Support for OAuth 2.0 and OpenID Connect</strong>, consultado el 29/12/2026, <a href="https://docs.intersystems.com/irislatest/csp/docbook/DocBook.UI.Page.cls?KEY=GSA_config_oauth" rel="noopener">docs.intersystems.com</a>. Roles de cliente y servidor.</li>
 </ol>
 <a class="back" href="#top">↑ Volver arriba</a>
 </section>
