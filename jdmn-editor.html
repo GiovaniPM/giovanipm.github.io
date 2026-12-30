@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JDMn: editor de tabelas de decisão</title>
+<style>
+:root{--bg:#F4F5FA;--surface:#fff;--soft:#F0F1F8;--ink:#1C1B33;--muted:#62607C;--line:#DEDFEC;--accent:#5B3FD1;--accent-soft:#ECE8FC;--in:#0E7C86;--in-soft:#E0F4F5;--out:#A35200;--out-soft:#FFF0DD;--ok:#157347;--ok-soft:#DCF3E6;--bad:#B3261E;--bad-soft:#FCE5E3;--shadow:0 1px 2px #1c1b3314,0 8px 24px #1c1b330f}
+:root[data-theme=dark]{--bg:#12111E;--surface:#1B1A2C;--soft:#232238;--ink:#EEEDF9;--muted:#A5A3C2;--line:#34334F;--accent:#A893FF;--accent-soft:#2C2750;--in:#5FD0D8;--in-soft:#143438;--out:#FFB565;--out-soft:#3A2A15;--ok:#6FD7A1;--ok-soft:#153526;--bad:#FF8B83;--bad-soft:#40201F;--shadow:0 1px 2px #0006,0 8px 24px #0004}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI","Helvetica Neue",Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
+button.icon{padding:3px 8px;line-height:1.2}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0 8px 0 0;color:var(--accent)}
+header .sp{flex:1}
+header select{padding:6px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:16px;align-items:start}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:10px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 10px}
+#empty{max-width:760px;margin:32px auto;text-align:center;padding:28px}
+#empty h2{font-size:22px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:18px 0;text-align:left}
+.steps div{background:var(--soft);border-radius:10px;padding:12px}
+.steps b{display:block;color:var(--accent);margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#title{font-size:18px;font-weight:700;border-color:transparent;background:transparent;width:100%;margin-bottom:6px}
+#title:hover,#title:focus{border-color:var(--line);background:var(--surface)}
+#assist{background:var(--soft);border-radius:10px;padding:10px;margin-bottom:10px;min-height:58px}
+#assist .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#assist .row button[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+#assist .what{font-weight:600;margin-right:6px}
+#assist .msg{font-size:13px;margin-top:6px;color:var(--muted)}
+#assist .msg.bad{color:var(--bad)}
+.scroll{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;vertical-align:top;background:var(--surface)}
+thead th{position:sticky;top:0;z-index:2;text-align:left;font-weight:600}
+th.in{background:var(--in-soft);border-top:4px solid var(--in)}
+th.out{background:var(--out-soft);border-top:4px solid var(--out)}
+th .kind{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:block}
+th input{width:100%;font-weight:700;padding:4px 6px}
+th .tools{display:flex;gap:3px;margin-top:4px}
+th select{padding:2px 4px;font-size:13px}
+td input{width:100%;min-width:120px;border-color:transparent;font-family:Consolas,"SF Mono",Menlo,monospace;font-size:14px}
+td input:hover{border-color:var(--line)}
+td:nth-last-child(2) input{min-width:220px}
+@media(min-width:761px){td.act,thead th:last-child{position:sticky;right:0;border-left:1px solid var(--line)}td.act{z-index:1}thead th:last-child{z-index:3}}
+td input.bad{border-color:var(--bad);background:var(--bad-soft)}
+td.num{width:1%;white-space:nowrap;text-align:center;color:var(--muted);font-size:13px}
+td.num .h{cursor:grab;display:inline-block;padding:4px 6px}
+td.act{width:1%;white-space:nowrap}
+tr.hit td{background:var(--ok-soft)}
+tr.hit td.num{box-shadow:inset 4px 0 0 var(--ok);color:var(--ok);font-weight:700}
+tr.err td.num{box-shadow:inset 4px 0 0 var(--bad);color:var(--bad)}
+tr.drop td{border-top:3px solid var(--accent)}
+td.y input{border-color:var(--ok)}
+td.n input{border-color:var(--bad);border-style:dashed}
+.under{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+aside{position:sticky;top:12px}
+@media(max-width:960px){aside{position:static}}
+aside label{display:block;font-weight:600;margin:10px 0 3px}
+aside label small{font-weight:400;color:var(--muted)}
+aside input,aside select{width:100%}
+#result{margin-top:14px;border-radius:12px;padding:12px;background:var(--soft);overflow-wrap:anywhere}
+#result.ok{background:var(--ok-soft)}
+#result.bad{background:var(--bad-soft)}
+#result .big{font-size:22px;font-weight:700;margin:4px 0}
+#result dl{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+#result dt{color:var(--muted)}
+#result dd{margin:0;font-weight:700}
+#why{font-size:13px;margin:8px 0 0;padding-left:18px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);width:min(680px,94vw);padding:16px}
+dialog::backdrop{background:#0008}
+dialog textarea{width:100%;height:46vh;font:13px/1.4 Consolas,Menlo,monospace}
+.kv{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px}
+dialog .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;max-width:92vw;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <h1>JDMn</h1>
+  <button id="bNew" data-t="new"></button>
+  <select id="examples"></select>
+  <button id="bOpen" data-t="open"></button>
+  <button id="bSave" class="primary" data-t="save"></button>
+  <button id="bExport" data-t="export"></button>
+  <button id="bUndo" data-t="undo"></button>
+  <span class="sp"></span>
+  <select id="lang" aria-label="Idioma / Language"><option value="pt">PT</option><option value="en">EN</option><option value="it">IT</option><option value="es">ES</option></select>
+  <button id="bTheme" class="icon">◐</button>
+  <input type="file" id="file" accept=".json,.payload,application/json" hidden>
+</header>
+
+<div id="empty" class="card">
+  <h2 data-t="welcome"></h2>
+  <p class="hint" data-t="welcomeSub"></p>
+  <div class="steps"><div><b data-t="s1"></b><span data-t="s1b"></span></div><div><b data-t="s2"></b><span data-t="s2b"></span></div><div><b data-t="s3"></b><span data-t="s3b"></span></div></div>
+  <p><button id="bStart" class="primary" data-t="start"></button></p>
+  <p class="hint" data-t="orExample"></p>
+  <div class="chips" id="chips"></div>
+</div>
+
+<main id="work" hidden>
+  <section class="card">
+    <input id="title">
+    <div id="assist"></div>
+    <div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="under">
+      <button id="bRule" class="primary" data-t="addRule"></button>
+      <button id="bCol" data-t="addCol"></button>
+    </div>
+    <p class="hint" data-t="order"></p>
+  </section>
+  <aside class="card">
+    <h2 data-t="test"></h2>
+    <p class="hint" data-t="testSub"></p>
+    <div id="form"></div>
+    <div id="result" role="status" aria-live="polite"></div>
+    <div class="under"><button id="bClear" data-t="clear"></button></div>
+  </aside>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="toast" hidden></div>
+
+<script id="engine">
+/* Motor do JDMn (porte de lib/JDMn.py): primeira regra verdadeira vence. */
+const JDMn = (() => {
+  const OPS = ['not in', '==', '!=', '<=', '>=', '<', '>', 'in'];
+  class Fail extends Error { constructor(code) { super(code); this.code = code; } }
+
+  function parseDate(s) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim());
+    if (!m) return null;
+    const d = +m[1], mo = +m[2], y = +m[3], x = new Date(Date.UTC(2000, mo - 1, d));
+    x.setUTCFullYear(y);
+    if (y < 1 || x.getUTCMonth() !== mo - 1 || x.getUTCDate() !== d) return null;
+    return { t: 'date', v: y * 10000 + mo * 100 + d };
+  }
+
+  /* Literais aceitos: número, 'texto', True, False, DD/MM/AAAA, [lista] e (lista). */
+  function parseValue(src) {
+    let i = 0;
+    const ws = () => { while (/\s/.test(src[i] || '')) i++; };
+    function value() {
+      ws();
+      const c = src[i];
+      if (c === "'" || c === '"') {
+        let out = ''; i++;
+        while (i < src.length && src[i] !== c) { if (src[i] === '\\' && i + 1 < src.length) i++; out += src[i++]; }
+        if (src[i] !== c) throw new Fail('quote');
+        i++;
+        return { t: 'str', v: out };
+      }
+      if (c === '[' || c === '(') {
+        const end = c === '[' ? ']' : ')', items = [];
+        let commas = 0; i++; ws();
+        while (i < src.length && src[i] !== end) {
+          items.push(value()); ws();
+          if (src[i] === ',') { i++; commas++; ws(); } else break;
+        }
+        if (src[i] !== end) throw new Fail('list');
+        i++;
+        if (end === ')' && items.length === 1 && !commas) return items[0];
+        return { t: 'list', v: items };
+      }
+      let m = /^\d{1,2}\/\d{1,2}\/\d{4}/.exec(src.slice(i));
+      if (m) { const d = parseDate(m[0]); if (!d) throw new Fail('date'); i += m[0].length; return d; }
+      m = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i));
+      if (m) { i += m[0].length; return { t: 'num', v: Number(m[0]) }; }
+      m = /^(True|False)(?![A-Za-z0-9_])/.exec(src.slice(i));
+      if (m) { i += m[0].length; return { t: 'bool', v: m[0] === 'True' }; }
+      throw new Fail('literal');
+    }
+    const v = value(); ws();
+    if (i < src.length) throw new Fail('extra');
+    return v;
+  }
+
+  /* Célula -> null (vale qualquer valor) ou {op, val}. Sem operador, usa ==. */
+  function parseCell(text) {
+    let s = String(text == null ? '' : text).trim();
+    if (!s) return null;
+    let op = OPS.find(o => s.startsWith(o) && (!/[a-z]$/.test(o) || /^[\s[(']/.test(s.slice(o.length))));
+    if (op) s = s.slice(op.length); else op = '==';
+    return { op, val: parseValue(s.trim()) };
+  }
+
+  const isNum = x => x.t === 'num' || x.t === 'bool';
+  const same = (a, b) => isNum(a) && isNum(b) ? Number(a.v) === Number(b.v)
+    : a.t !== b.t ? false
+    : a.t === 'list' ? a.v.length === b.v.length && a.v.every((x, i) => same(x, b.v[i])) : a.v === b.v;
+
+  function compare(left, op, right) {
+    if (op === '==') return same(left, right);
+    if (op === '!=') return !same(left, right);
+    if (op === 'in' || op === 'not in') {
+      let found;
+      if (right.t === 'list') found = right.v.some(x => same(left, x));
+      else if (right.t === 'str' && left.t === 'str') found = right.v.includes(left.v);
+      else throw new Fail('needList');
+      return op === 'in' ? found : !found;
+    }
+    const ok = (isNum(left) && isNum(right)) || (left.t === right.t && (left.t === 'str' || left.t === 'date'));
+    if (!ok) throw new Fail('mismatch');
+    const a = isNum(left) ? Number(left.v) : left.v, b = isNum(right) ? Number(right.v) : right.v;
+    return op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : a >= b;
+  }
+
+  /* Valor informado no teste -> valor tipado; null quando vazio. */
+  function cast(type, raw) {
+    if (raw === null || raw === undefined || raw === '') return null;
+    if (type === 'number') {
+      const s = String(raw).trim().replace(',', '.');
+      if (s === '' || !Number.isFinite(Number(s))) throw new Fail('badNumber');
+      return { t: 'num', v: Number(s) };
+    }
+    if (type === 'date') { const d = parseDate(raw); if (!d) throw new Fail('date'); return d; }
+    if (type === 'boolean') {
+      const s = String(raw).toLowerCase();
+      if (s !== 'true' && s !== 'false') throw new Fail('badBool');
+      return { t: 'bool', v: s === 'true' };
+    }
+    return { t: 'str', v: String(raw) };
+  }
+
+  function parseOutput(text) {
+    if (typeof text !== 'string') return text; /* número no arquivo continua número */
+    const s = String(text).replace(/'/g, '');
+    try { const o = JSON.parse(s); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (e) { /* texto */ }
+    return s;
+  }
+
+  function evaluate(table, data) {
+    const inputs = table.input.map(i => i.inputExpression);
+    const values = [], badInputs = [];
+    inputs.forEach((inp, i) => {
+      try { values[i] = cast(inp.typeRef, data[inp.label]); }
+      catch (e) { values[i] = null; badInputs.push({ input: i, code: e.code }); }
+    });
+    if (badInputs.length) return { result: null, hit: -1, rules: [], badInputs };
+    let hit = -1, anyError = false;
+    const rules = table.rule.map((rule, r) => {
+      const cells = [];
+      let match = true, error = null;
+      try {
+        /* Sintaxe de toda a linha primeiro; a comparação para na primeira falsa. */
+        const parsed = inputs.map((_, c) => {
+          try { return parseCell((rule.inputEntry[c] || {}).text); }
+          catch (e) { e.col = c; throw e; }
+        });
+        for (let c = 0; c < parsed.length && match; c++) {
+          const p = parsed[c];
+          let ok = true;
+          if (p) {
+            if (values[c] === null) ok = false;
+            else try { ok = compare(values[c], p.op, p.val); } catch (e) { e.col = c; throw e; }
+          }
+          cells[c] = ok; match = ok;
+        }
+      } catch (e) {
+        if (!(e instanceof Fail)) throw e;
+        match = false; anyError = true; error = { col: e.col, code: e.code };
+      }
+      if (match && hit < 0) hit = r;
+      return { match, cells, error };
+    });
+    const winner = hit >= 0 && !anyError ? hit : -1;
+    return { result: winner >= 0 ? parseOutput(table.rule[winner].outputEntry.text) : null, hit: winner, rules, badInputs: [] };
+  }
+
+  const TYPES = ['string', 'number', 'date', 'boolean'];
+  /* Aceita o arquivo do JDMn e também o .payload da API. */
+  function read(obj) {
+    const root = obj && obj.evaluate ? obj.evaluate.JDMn : obj;
+    const t = root && root.definitions && root.definitions.decision && root.definitions.decision.decisionTable;
+    if (!t || !Array.isArray(t.input) || !Array.isArray(t.rule)) throw new Fail('format');
+    const cols = t.input.map(i => {
+      const e = i && i.inputExpression;
+      if (!e || typeof e.label !== 'string') throw new Fail('format');
+      return { label: e.label, type: TYPES.includes(e.typeRef) ? e.typeRef : 'string' };
+    });
+    const txt = x => x == null || x.text == null ? '' : typeof x.text === 'object' ? JSON.stringify(x.text) : String(x.text);
+    const rules = t.rule.map(r => {
+      const rule = { in: cols.map((_, c) => txt(r && r.inputEntry && r.inputEntry[c])), out: txt(r && r.outputEntry) };
+      if (typeof (r && r.outputEntry && r.outputEntry.text) === 'number') rule.num = true;
+      return rule;
+    });
+    const cond = obj && obj.evaluate && obj.evaluate.condition;
+    return { cols, rules, condition: cond && typeof cond === 'object' ? cond : null };
+  }
+  function toTable(doc) {
+    return {
+      input: doc.cols.map(c => ({ inputExpression: { label: c.label, typeRef: c.type } })),
+      rule: doc.rules.map(r => ({ inputEntry: r.in.map(text => ({ text })), outputEntry: { text: r.num && r.out.trim() !== '' && Number.isFinite(Number(r.out)) ? Number(r.out) : r.out } }))
+    };
+  }
+  const toFile = doc => ({ definitions: { decision: { decisionTable: toTable(doc) } } });
+
+  return { OPS, TYPES, parseCell, parseDate, evaluate, read, toTable, toFile };
+})();
+</script>
+
+<script id="examples-data" type="application/json">[{"key":"exDish","values":{"season":"Summer","guestCount":"6"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"season","typeRef":"string"}},{"inputExpression":{"label":"guestCount","typeRef":"number"}}],"rule":[{"inputEntry":[{"text":"== 'Fall'"},{"text":"<= 8"}],"outputEntry":{"text":"'Spareribs'"}},{"inputEntry":[{"text":"== 'Winter'"},{"text":"<= 8"}],"outputEntry":{"text":"'Roastbeer'"}},{"inputEntry":[{"text":"== 'Spring'"},{"text":"<= 4"}],"outputEntry":{"text":"'Dry Aged Gourmet Steak'"}},{"inputEntry":[{"text":"== 'Spring'"},{"text":"<= 8"}],"outputEntry":{"text":"'Steak'"}},{"inputEntry":[{"text":"in [ 'Fall', 'Winter', 'Spring' ]"},{"text":"> 8"}],"outputEntry":{"text":"'Stew'"}},{"inputEntry":[{"text":"== 'Summer'"},{"text":""}],"outputEntry":{"text":"'Light Salad and a nice Steak'"}}]}}}}},{"key":"exBeverages","values":{"dish":"Stew","children":"false"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"dish","typeRef":"string"}},{"inputExpression":{"label":"children","typeRef":"boolean"}}],"rule":[{"inputEntry":[{"text":"== 'Spareribs'"},{"text":"==  False"}],"outputEntry":{"text":"'Aecht Schlenkerla Rauchbier'"}},{"inputEntry":[{"text":"== 'Stew'"},{"text":"==  False"}],"outputEntry":{"text":"'Guiness'"}},{"inputEntry":[{"text":"== 'Roastbeer'"},{"text":"==  False"}],"outputEntry":{"text":"'Bordeaux'"}},{"inputEntry":[{"text":"in [ 'Steak', 'Dry Aged Gourmet Steak', 'Light Salad and a nice Steak' ]"},{"text":"==  False"}],"outputEntry":{"text":"'Pinot Noir'"}},{"inputEntry":[{"text":""},{"text":"==  True"}],"outputEntry":{"text":"'Apple Juice'"}},{"inputEntry":[{"text":""},{"text":""}],"outputEntry":{"text":"'Water'"}}]}}}}},{"key":"exIr","values":{"base":"3000","competencia":"202401"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"base","typeRef":"number"}},{"inputExpression":{"label":"competencia","typeRef":"number"}}],"rule":[{"inputEntry":[{"text":"<= 2112.00"},{"text":">= 202305"}],"outputEntry":{"text":"{\"aliquota\": 0.00,  \"deducao\": 0.00}"}},{"inputEntry":[{"text":"<= 2826.65"},{"text":">= 202305"}],"outputEntry":{"text":"{\"aliquota\": 7.50,  \"deducao\": 158.40}"}},{"inputEntry":[{"text":"<= 3751.05"},{"text":">= 202305"}],"outputEntry":{"text":"{\"aliquota\": 15.00,  \"deducao\": 370.40}"}},{"inputEntry":[{"text":"<= 4664.80"},{"text":">= 202305"}],"outputEntry":{"text":"{\"aliquota\": 22.50,  \"deducao\": 651.73}"}},{"inputEntry":[{"text":"> 4664.68"},{"text":">= 202305"}],"outputEntry":{"text":"{\"aliquota\": 27.50,  \"deducao\": 884.96}"}},{"inputEntry":[{"text":"<= 1903.98"},{"text":">= 201504"}],"outputEntry":{"text":"{\"aliquota\": 0.00,  \"deducao\": 0.00}"}},{"inputEntry":[{"text":"<= 2826.65"},{"text":">= 201504"}],"outputEntry":{"text":"{\"aliquota\": 7.50,  \"deducao\": 142.80}"}},{"inputEntry":[{"text":"<= 3751.05"},{"text":">= 201504"}],"outputEntry":{"text":"{\"aliquota\": 15.00,  \"deducao\": 354.80}"}},{"inputEntry":[{"text":"<= 4664.68"},{"text":">= 201504"}],"outputEntry":{"text":"{\"aliquota\": 22.50,  \"deducao\": 636.13}"}},{"inputEntry":[{"text":"> 4664.68"},{"text":">= 201504"}],"outputEntry":{"text":"{\"aliquota\": 27.50,  \"deducao\": 869.36}"}}]}}}}},{"key":"exBonus","values":{"cargo":"gerente","desempenho":"bom"},"data":{"definitions":{"decision":{"informationRequirement":[{"requiredInput":""},{"requiredInput":""}],"decisionTable":{"input":[{"inputExpression":{"label":"cargo","typeRef":"string"}},{"inputExpression":{"label":"desempenho","typeRef":"string"}}],"output":"","rule":[{"inputEntry":[{"text":"'gerente'"},{"text":"'bom'"}],"outputEntry":{"text":0.2}},{"inputEntry":[{"text":"'gerente'"},{"text":"'regular'"}],"outputEntry":{"text":0.1}},{"inputEntry":[{"text":"'gerente'"},{"text":"'ruim'"}],"outputEntry":{"text":0}},{"inputEntry":[{"text":"'analista'"},{"text":"'bom'"}],"outputEntry":{"text":0.15}},{"inputEntry":[{"text":"'analista'"},{"text":"'regular'"}],"outputEntry":{"text":0.05}},{"inputEntry":[{"text":"'analista'"},{"text":"'ruim'"}],"outputEntry":{"text":0}},{"inputEntry":[{"text":"'assistente'"},{"text":"'bom'"}],"outputEntry":{"text":0.1}},{"inputEntry":[{"text":"'assistente'"},{"text":"'regular'"}],"outputEntry":{"text":0.03}},{"inputEntry":[{"text":"'assistente'"},{"text":"'ruim'"}],"outputEntry":{"text":0}}]}},"inputData":["",""]}}},{"key":"exDiscount","values":{"Preco":"600","Categoria":"vestuario"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"Preco","typeRef":"number"}},{"inputExpression":{"label":"Categoria","typeRef":"string"}}],"rule":[{"inputEntry":[{"text":"< 100"},{"text":""}],"outputEntry":{"text":"0"}},{"inputEntry":[{"text":">= 200"},{"text":"'eletronico'"}],"outputEntry":{"text":"15"}},{"inputEntry":[{"text":">= 100"},{"text":"'eletronico'"}],"outputEntry":{"text":"10"}},{"inputEntry":[{"text":">= 300"},{"text":"'vestuario'"}],"outputEntry":{"text":"10"}},{"inputEntry":[{"text":">= 100"},{"text":"'vestuario'"}],"outputEntry":{"text":"5"}},{"inputEntry":[{"text":">= 500"},{"text":""}],"outputEntry":{"text":"3"}},{"inputEntry":[{"text":""},{"text":""}],"outputEntry":{"text":"0"}}]}}}}},{"key":"exDate","values":{"data":"01/02/2023"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"data","typeRef":"date"}}],"rule":[{"inputEntry":[{"text":"< 01/01/2023"}],"outputEntry":{"text":"1"}},{"inputEntry":[{"text":"< 01/06/2023"}],"outputEntry":{"text":"2"}},{"inputEntry":[{"text":"< 31/12/2023"}],"outputEntry":{"text":"3"}},{"inputEntry":[{"text":"< 31/12/2024"}],"outputEntry":{"text":"4"}},{"inputEntry":[{"text":">= 31/12/2024"}],"outputEntry":{"text":"5"}},{"inputEntry":[{"text":""}],"outputEntry":{"text":"999999999"}}]}}}}},{"key":"exSet","values":{"colunaUm":"3"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"colunaUm","typeRef":"string"}}],"rule":[{"inputEntry":[{"text":"in  ['1','3','5']"}],"outputEntry":{"text":"1"}},{"inputEntry":[{"text":"in  ['2', '4', '6']"}],"outputEntry":{"text":"2"}},{"inputEntry":[{"text":""}],"outputEntry":{"text":"3"}}]}}}}},{"key":"exRisk","values":{"PAD":"60","Riscos":"3","CondClinicas":"N"},"data":{"definitions":{"decision":{"decisionTable":{"input":[{"inputExpression":{"label":"PAS","typeRef":"number"}},{"inputExpression":{"label":"PAD","typeRef":"number"}},{"inputExpression":{"label":"Riscos","typeRef":"number"}},{"inputExpression":{"label":"CondClinicas","typeRef":"string"}}],"rule":[{"inputEntry":[{"text":"< 120"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":"< 120"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":"< 120"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":"< 120"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":"<= 129"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":"<= 129"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":"<= 129"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":"<= 129"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":"<= 139"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":"<= 139"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":"<= 139"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":"<= 139"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":"<= 159"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":"<= 159"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":"<= 159"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":"<= 159"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":"<= 179"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":"<= 179"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":"<= 179"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":"<= 179"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":">= 180"},{"text":""},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":">= 180"},{"text":""},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":">= 180"},{"text":""},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":">= 180"},{"text":""},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":"< 80"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":""},{"text":"< 80"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":""},{"text":"< 80"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":""},{"text":"< 80"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":"<= 84"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":""},{"text":"<= 84"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":""},{"text":"<= 84"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":""},{"text":"<= 84"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":"<= 89"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Basal"}},{"inputEntry":[{"text":""},{"text":"<= 89"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":""},{"text":"<= 89"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":""},{"text":"<= 89"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":"<= 99"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Baixo"}},{"inputEntry":[{"text":""},{"text":"<= 99"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":""},{"text":"<= 99"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":""},{"text":"<= 99"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":"<= 109"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":""},{"text":"<= 109"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":""},{"text":"<= 109"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Moderado"}},{"inputEntry":[{"text":""},{"text":"<= 109"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":">= 110"},{"text":"< 1"},{"text":"'N'"}],"outputEntry":{"text":"Alto"}},{"inputEntry":[{"text":""},{"text":">= 110"},{"text":">= 3"},{"text":"'N'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":">= 110"},{"text":">= 2"},{"text":"'N'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":">= 110"},{"text":""},{"text":"'S'"}],"outputEntry":{"text":"Muito Alto"}},{"inputEntry":[{"text":""},{"text":""},{"text":""},{"text":""}],"outputEntry":{"text":"N/D"}}]}}}}}]</script>
+
+<script>
+(() => {
+'use strict';
+const I18N = {
+  docTitle:['JDMn: editor de tabelas de decisão','JDMn: decision table editor','JDMn: editor di tabelle di decisione','JDMn: editor de tablas de decisión'],
+  new:['Nova','New','Nuova','Nueva'], open:['Abrir','Open','Apri','Abrir'], save:['Salvar .json','Save .json','Salva .json','Guardar .json'],
+  export:['Exportar','Export','Esporta','Exportar'], undo:['Desfazer','Undo','Annulla','Deshacer'],
+  examples:['Exemplos…','Examples…','Esempi…','Ejemplos…'],
+  welcome:['Decisões em forma de tabela','Decisions as a table','Decisioni in forma di tabella','Decisiones en forma de tabla'],
+  welcomeSub:['Cada linha é uma regra. A primeira em que todas as condições são verdadeiras dá o resultado.','Each row is a rule. The first one whose conditions are all true gives the result.','Ogni riga è una regola. La prima con tutte le condizioni vere dà il risultato.','Cada fila es una regla. La primera con todas las condiciones verdaderas da el resultado.'],
+  s1:['1. Condições','1. Conditions','1. Condizioni','1. Condiciones'], s1b:['As colunas azuis são os dados de entrada, cada um com um tipo.','The teal columns are the input data, each with a type.','Le colonne azzurre sono i dati in ingresso, ognuno con un tipo.','Las columnas azules son los datos de entrada, cada uno con un tipo.'],
+  s2:['2. Regras','2. Rules','2. Regole','2. Reglas'], s2b:['Preencha as linhas. Célula vazia aceita qualquer valor.','Fill in the rows. An empty cell accepts any value.','Compila le righe. Una cella vuota accetta qualsiasi valore.','Rellene las filas. Una celda vacía acepta cualquier valor.'],
+  s3:['3. Teste','3. Test','3. Prova','3. Prueba'], s3b:['Digite valores ao lado e veja qual regra venceu.','Type values on the side and see which rule won.','Digita i valori a lato e guarda quale regola ha vinto.','Escriba valores al lado y vea qué regla ganó.'],
+  start:['Começar uma tabela','Start a table','Inizia una tabella','Empezar una tabla'],
+  orExample:['ou abra um exemplo pronto:','or open a ready-made example:','oppure apri un esempio pronto:','o abra un ejemplo listo:'],
+  untitled:['Minha decisão','My decision','La mia decisione','Mi decisión'], titleLabel:['Nome da tabela','Table name','Nome della tabella','Nombre de la tabla'],
+  cond:['Condição','Condition','Condizione','Condición'], outcome:['Então','Then','Allora','Entonces'], result:['Resultado','Result','Risultato','Resultado'],
+  string:['texto','text','testo','texto'], number:['número','number','numero','número'], date:['data','date','data','fecha'], boolean:['sim/não','yes/no','sì/no','sí/no'],
+  field:['campo','field','campo','campo'], any:['qualquer','any','qualsiasi','cualquiera'],
+  addRule:['+ Regra','+ Rule','+ Regola','+ Regla'], addCol:['+ Condição','+ Condition','+ Condizione','+ Condición'],
+  left:['Mover para a esquerda','Move left','Sposta a sinistra','Mover a la izquierda'], right:['Mover para a direita','Move right','Sposta a destra','Mover a la derecha'],
+  delCol:['Excluir condição','Delete condition','Elimina condizione','Eliminar condición'],
+  up:['Subir regra','Move rule up','Sposta su la regola','Subir regla'], down:['Descer regra','Move rule down','Sposta giù la regola','Bajar regla'],
+  dup:['Duplicar regra','Duplicate rule','Duplica regola','Duplicar regla'], del:['Excluir regra','Delete rule','Elimina regola','Eliminar regla'],
+  drag:['Arraste para mudar a ordem','Drag to reorder','Trascina per riordinare','Arrastre para reordenar'],
+  order:['A ordem importa: ponha os casos específicos em cima e o caso geral por último. Cole células de uma planilha com Ctrl+V.','Order matters: put specific cases on top and the catch-all last. Paste cells from a spreadsheet with Ctrl+V.','L’ordine conta: metti i casi specifici in alto e il caso generale per ultimo. Incolla celle da un foglio con Ctrl+V.','El orden importa: ponga los casos específicos arriba y el general al final. Pegue celdas de una hoja con Ctrl+V.'],
+  assistIdle:['Clique em uma célula para montar a condição com botões, sem decorar a sintaxe.','Click a cell to build the condition with buttons, no syntax to memorise.','Clicca su una cella per costruire la condizione con i pulsanti, senza ricordare la sintassi.','Haga clic en una celda para armar la condición con botones, sin memorizar la sintaxis.'],
+  ruleN:['Regra','Rule','Regola','Regla'], value:['valor','value','valore','valor'], listValue:['valores separados por vírgula','comma-separated values','valori separati da virgola','valores separados por coma'],
+  opAny:['qualquer','any','qualsiasi','cualquiera'], opIn:['é um de','is one of','è uno di','es uno de'], opNotIn:['não é nenhum de','is none of','non è nessuno di','no es ninguno de'],
+  yes:['Sim','Yes','Sì','Sí'], no:['Não','No','No','No'],
+  meansAny:['Esta célula aceita qualquer valor.','This cell accepts any value.','Questa cella accetta qualsiasi valore.','Esta celda acepta cualquier valor.'],
+  cellOk:['Célula válida.','Valid cell.','Cella valida.','Celda válida.'],
+  fields:['Vários campos…','Several fields…','Più campi…','Varios campos…'],
+  fieldsHelp:['Devolve mais de um dado. Fica gravado como um objeto JSON.','Returns more than one value. Stored as a JSON object.','Restituisce più di un dato. Viene salvato come oggetto JSON.','Devuelve más de un dato. Se guarda como objeto JSON.'],
+  addField:['+ Campo','+ Field','+ Campo','+ Campo'], ok:['Aplicar','Apply','Applica','Aplicar'], cancel:['Cancelar','Cancel','Annulla','Cancelar'], close:['Fechar','Close','Chiudi','Cerrar'],
+  test:['Testar','Test','Prova','Probar'], testSub:['O resultado muda enquanto você digita.','The result changes as you type.','Il risultato cambia mentre digiti.','El resultado cambia mientras escribe.'],
+  empty:['(vazio)','(empty)','(vuoto)','(vacío)'], clear:['Limpar valores','Clear values','Svuota valori','Borrar valores'],
+  waiting:['Informe os valores para ver o resultado.','Enter values to see the result.','Inserisci i valori per vedere il risultato.','Introduzca valores para ver el resultado.'],
+  won:['Venceu a regra','Winning rule:','Vince la regola','Gana la regla'],
+  none:['Nenhuma regra atende a esses valores.','No rule matches these values.','Nessuna regola soddisfa questi valori.','Ninguna regla cumple estos valores.'],
+  blocked:['Sem resultado: há regra com erro. Corrija as linhas em vermelho.','No result: some rule has an error. Fix the rows in red.','Nessun risultato: c’è una regola con errori. Correggi le righe in rosso.','Sin resultado: hay una regla con error. Corrija las filas en rojo.'],
+  noRules:['Acrescente uma regra.','Add a rule.','Aggiungi una regola.','Añada una regla.'],
+  anyWhy:['qualquer valor','any value','qualsiasi valore','cualquier valor'], col:['coluna','column','colonna','columna'],
+  quote:['Feche as aspas do texto.','Close the text quotes.','Chiudi le virgolette del testo.','Cierre las comillas del texto.'],
+  list:['Lista incompleta: use [\'a\', \'b\'].','Incomplete list: use [\'a\', \'b\'].','Elenco incompleto: usa [\'a\', \'b\'].','Lista incompleta: use [\'a\', \'b\'].'],
+  dateErr:['Data inválida: use DD/MM/AAAA.','Invalid date: use DD/MM/YYYY.','Data non valida: usa GG/MM/AAAA.','Fecha no válida: use DD/MM/AAAA.'],
+  literal:['Valor não reconhecido. Texto vai entre aspas simples; sim/não é True ou False.','Value not recognised. Text goes in single quotes; yes/no is True or False.','Valore non riconosciuto. Il testo va tra apici; sì/no è True o False.','Valor no reconocido. El texto va entre comillas simples; sí/no es True o False.'],
+  extra:['Sobrou texto depois do valor.','Unexpected text after the value.','Testo in più dopo il valore.','Sobra texto después del valor.'],
+  needList:['“é um de” precisa de uma lista.','“is one of” needs a list.','“è uno di” richiede un elenco.','“es uno de” necesita una lista.'],
+  mismatch:['Os tipos não se comparam (por exemplo, número com texto).','The types cannot be compared (for example, number with text).','I tipi non si possono confrontare (per esempio, numero con testo).','Los tipos no se pueden comparar (por ejemplo, número con texto).'],
+  badNumber:['não é um número','is not a number','non è un numero','no es un número'], badBool:['use sim ou não','use yes or no','usa sì o no','use sí o no'],
+  badName:['Cada condição precisa de um nome diferente.','Each condition needs a different name.','Ogni condizione richiede un nome diverso.','Cada condición necesita un nombre distinto.'],
+  format:['Este arquivo não é uma tabela JDMn.','This file is not a JDMn table.','Questo file non è una tabella JDMn.','Este archivo no es una tabla JDMn.'],
+  opened:['Tabela aberta.','Table opened.','Tabella aperta.','Tabla abierta.'], copied:['Copiado.','Copied.','Copiato.','Copiado.'],
+  replace:['Substituir a tabela atual? Desfazer a traz de volta.','Replace the current table? Undo brings it back.','Sostituire la tabella attuale? Annulla la ripristina.','¿Reemplazar la tabla actual? Deshacer la recupera.'],
+  exJson:['Tabela (.json)','Table (.json)','Tabella (.json)','Tabla (.json)'], exPayload:['Chamada da API (.payload)','API call (.payload)','Chiamata API (.payload)','Llamada a la API (.payload)'],
+  exPuml:['PlantUML (.puml)','PlantUML (.puml)','PlantUML (.puml)','PlantUML (.puml)'], copy:['Copiar','Copy','Copia','Copiar'], download:['Baixar','Download','Scarica','Descargar'],
+  exDish:['Prato do jantar','Dinner dish','Piatto per la cena','Plato de la cena'], exBeverages:['Bebida do jantar','Dinner drink','Bevanda per la cena','Bebida de la cena'],
+  exIr:['Imposto de renda mensal','Monthly income tax (Brazil)','Imposta sul reddito (Brasile)','Impuesto sobre la renta (Brasil)'], exDate:['Faixas por data','Date ranges','Fasce per data','Tramos por fecha'],
+  exSet:['Está na lista','Is in the list','È nell’elenco','Está en la lista'], exBonus:['Bônus por cargo','Bonus by role','Bonus per ruolo','Bono por cargo'],
+  exDiscount:['Desconto na compra','Purchase discount','Sconto sull’acquisto','Descuento en la compra'], exRisk:['Risco em hipertensos','Hypertension risk','Rischio negli ipertesi','Riesgo en hipertensos']
+};
+const LANGS = ['pt','en','it','es'];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem('jdmn.' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('jdmn.' + k, v); } catch (e) { /* sem armazenamento */ } }
+};
+let lang = [location.hash.slice(1), store.get('lang'), (navigator.language || '').slice(0, 2)].find(l => LANGS.includes(l)) || 'pt';
+const t = k => (I18N[k] || [k,k,k,k])[LANGS.indexOf(lang)];
+const errText = code => t(code === 'date' ? 'dateErr' : code);
+const EXAMPLES = JSON.parse($('examples-data').textContent);
+
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n && k !== 'list') n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  n.append(...kids.filter(x => x !== null && x !== undefined));
+  return n;
+}
+
+let doc = null, values = {}, sel = null, history = [];
+const clone = o => JSON.parse(JSON.stringify(o));
+const persist = () => store.set('doc', JSON.stringify({ doc, values }));
+function remember() {
+  history.push(JSON.stringify({ doc, values }));
+  if (history.length > 100) history.shift();
+  $('bUndo').disabled = false;
+}
+function change(fn) { remember(); fn(); persist(); render(); }
+function undo() {
+  if (!history.length) return;
+  ({ doc, values } = JSON.parse(history.pop()));
+  sel = null; persist(); render();
+}
+function toast(msg) {
+  $('toast').textContent = msg; $('toast').hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { $('toast').hidden = true; }, 3200);
+}
+function uniqueName(base) {
+  let n = 1, name = base;
+  while (doc.cols.some(c => c.label === name)) name = base + ' ' + (++n);
+  return name;
+}
+
+/* ---------- abrir e criar ---------- */
+function load(next) {
+  if (doc && !confirm(t('replace'))) return false;
+  remember(); doc = next.doc; values = next.values || {}; sel = null; persist(); render();
+  return true;
+}
+function fromObject(obj, name) {
+  const r = JDMn.read(obj);
+  const vals = {};
+  if (r.condition) r.cols.forEach(c => { const v = r.condition[c.label]; if (v !== null && v !== undefined) vals[c.label] = c.type === 'boolean' ? String(v).toLowerCase() : String(v); });
+  return { doc: { title: name, cols: r.cols, rules: r.rules }, values: vals };
+}
+function blank() {
+  return { doc: { title: t('untitled'), cols: [{ label: t('field') + ' 1', type: 'number' }], rules: [{ in: [''], out: '' }] } };
+}
+function openExample(key) {
+  const ex = EXAMPLES.find(e => e.key === key);
+  if (!ex) return;
+  const next = fromObject(ex.data, t(ex.key));
+  next.values = clone(ex.values);
+  load(next);
+}
+
+/* ---------- tabela ---------- */
+function cellError(text) {
+  try { JDMn.parseCell(text); return null; } catch (e) { return errText(e.code); }
+}
+function renderHead() {
+  const tr = el('tr', {}, el('th', {}, '#'));
+  doc.cols.forEach((c, i) => {
+    const move = d => change(() => {
+      const j = i + d;
+      [doc.cols[i], doc.cols[j]] = [doc.cols[j], doc.cols[i]];
+      doc.rules.forEach(r => { [r.in[i], r.in[j]] = [r.in[j], r.in[i]]; });
+      sel = null;
+    });
+    const name = el('input', { value: c.label, 'aria-label': t('cond') + ' ' + (i + 1), onchange: e => {
+      const v = e.target.value.trim();
+      if (!v || doc.cols.some((o, j) => j !== i && o.label === v)) { toast(t('badName')); e.target.value = c.label; return; }
+      change(() => { if (c.label in values) { values[v] = values[c.label]; delete values[c.label]; } c.label = v; });
+    } });
+    const type = el('select', { 'aria-label': t('cond') + ': ' + c.label, onchange: e => change(() => { c.type = e.target.value; delete values[c.label]; sel = null; }) },
+      ...JDMn.TYPES.map(k => el('option', { value: k }, t(k))));
+    type.value = c.type;
+    tr.append(el('th', { className: 'in' }, el('span', { className: 'kind' }, t('cond')), name,
+      el('div', { className: 'tools' }, type,
+        el('button', { className: 'icon', title: t('left'), 'aria-label': t('left'), disabled: i === 0, onclick: () => move(-1) }, '←'),
+        el('button', { className: 'icon', title: t('right'), 'aria-label': t('right'), disabled: i === doc.cols.length - 1, onclick: () => move(1) }, '→'),
+        el('button', { className: 'icon', title: t('delCol'), 'aria-label': t('delCol'), disabled: doc.cols.length === 1, onclick: () => change(() => {
+          delete values[c.label]; doc.cols.splice(i, 1); doc.rules.forEach(r => r.in.splice(i, 1)); sel = null; }) }, '×'))));
+  });
+  tr.append(el('th', { className: 'out' }, el('span', { className: 'kind' }, t('outcome')), el('strong', {}, t('result'))), el('th', {}));
+  $('thead').replaceChildren(tr);
+}
+let dragFrom = null;
+function moveRule(from, to) {
+  if (to < 0 || to >= doc.rules.length || from === to) return;
+  change(() => { doc.rules.splice(to, 0, doc.rules.splice(from, 1)[0]); sel = null; });
+}
+function cellInput(r, c) {
+  const isOut = c === doc.cols.length;
+  const rule = doc.rules[r];
+  const text = isOut ? rule.out : rule.in[c];
+  let before = null;
+  const inp = el('input', {
+    value: text, placeholder: isOut ? t('result') : t('any'), spellcheck: false,
+    'aria-label': t('ruleN') + ' ' + (r + 1) + ', ' + (isOut ? t('result') : doc.cols[c].label),
+    onfocus: () => { before = JSON.stringify({ doc, values }); sel = { r, c }; renderAssist(); },
+    oninput: () => {
+      if (before) { history.push(before); before = null; $('bUndo').disabled = false; }
+      setCell(r, c, inp.value); renderAssist();
+    },
+    onpaste: e => paste(e, r, c),
+    onkeydown: e => {
+      const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' || e.key === 'Enter' ? 1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      if (e.key === 'Enter' && r === doc.rules.length - 1) change(addRule);
+      focusCell(r + d, c);
+    }
+  });
+  inp.dataset.r = r; inp.dataset.c = c;
+  const err = isOut ? null : cellError(text);
+  if (err) { inp.className = 'bad'; inp.title = err; }
+  return inp;
+}
+function setCell(r, c, v) {
+  const isOut = c === doc.cols.length;
+  if (isOut) doc.rules[r].out = v; else doc.rules[r].in[c] = v;
+  const inp = $('tbody').querySelector(`input[data-r="${r}"][data-c="${c}"]`);
+  if (inp) {
+    if (inp.value !== v) inp.value = v;
+    const err = isOut ? null : cellError(v);
+    inp.className = err ? 'bad' : ''; inp.title = err || '';
+  }
+  persist(); run();
+}
+function focusCell(r, c) { const n = $('tbody').querySelector(`input[data-r="${r}"][data-c="${c}"]`); if (n) n.focus(); }
+function paste(e, r, c) {
+  const data = e.clipboardData.getData('text/plain').replace(/\r/g, '').replace(/\n+$/, '');
+  if (!/[\t\n]/.test(data)) return;
+  e.preventDefault();
+  change(() => {
+    data.split('\n').forEach((line, i) => {
+      while (doc.rules.length <= r + i) addRule();
+      line.split('\t').forEach((v, j) => {
+        if (c + j > doc.cols.length) return;
+        if (c + j === doc.cols.length) doc.rules[r + i].out = v; else doc.rules[r + i].in[c + j] = v;
+      });
+    });
+    sel = null;
+  });
+}
+function addRule() { doc.rules.push({ in: doc.cols.map(() => ''), out: '' }); }
+function renderBody() {
+  const rows = doc.rules.map((rule, r) => {
+    const handle = el('span', { className: 'h', title: t('drag'), draggable: true,
+      ondragstart: e => { dragFrom = r; e.dataTransfer.setData('text/plain', String(r)); e.dataTransfer.effectAllowed = 'move'; },
+      ondragend: () => { dragFrom = null; } }, '⠿ ' + (r + 1));
+    const tr = el('tr', {
+      ondragover: e => { if (dragFrom === null) return; e.preventDefault(); tr.classList.add('drop'); },
+      ondragleave: () => tr.classList.remove('drop'),
+      ondrop: e => { if (dragFrom === null) return; e.preventDefault(); tr.classList.remove('drop'); const f = dragFrom; dragFrom = null; moveRule(f, r); }
+    }, el('td', { className: 'num' }, handle));
+    for (let c = 0; c <= doc.cols.length; c++) tr.append(el('td', {}, cellInput(r, c)));
+    const b = (label, sign, fn, off) => el('button', { className: 'icon', title: t(label), 'aria-label': t(label) + ' ' + (r + 1), disabled: !!off, onclick: fn }, sign);
+    tr.append(el('td', { className: 'act' },
+      b('up', '↑', () => moveRule(r, r - 1), r === 0), ' ',
+      b('down', '↓', () => moveRule(r, r + 1), r === doc.rules.length - 1), ' ',
+      b('dup', '⧉', () => change(() => { doc.rules.splice(r + 1, 0, clone(rule)); sel = null; })), ' ',
+      b('del', '×', () => change(() => { doc.rules.splice(r, 1); sel = null; }))));
+    return tr;
+  });
+  $('tbody').replaceChildren(...rows);
+}
+
+/* ---------- assistente da célula ---------- */
+const OP_BUTTONS = { number: ['==','!=','<','<=','>','>='], date: ['==','!=','<','<=','>','>='], string: ['==','!=','in','not in'], boolean: ['=='] };
+const OP_SIGN = { '==': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥' };
+const quote = s => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+function plain(v) {
+  if (v.t === 'list') return v.v.map(plain).join(', ');
+  if (v.t === 'date') { const s = String(v.v).padStart(8, '0'); return `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`; }
+  if (v.t === 'bool') return v.v ? 'True' : 'False';
+  return String(v.v);
+}
+function compose(type, op, raw) {
+  const lit = x => {
+    x = x.trim();
+    if (type === 'string') return quote(x);
+    if (type === 'number') return x.replace(',', '.');
+    return x;
+  };
+  if (op === 'in' || op === 'not in') return op + ' [' + raw.split(',').filter(x => x.trim()).map(lit).join(', ') + ']';
+  return op + ' ' + lit(raw);
+}
+function renderAssist() {
+  const box = $('assist');
+  if (!sel || !doc.rules[sel.r]) { box.replaceChildren(el('div', { className: 'msg' }, t('assistIdle'))); return; }
+  const { r, c } = sel;
+  if (c === doc.cols.length) {
+    box.replaceChildren(el('div', { className: 'row' }, el('span', { className: 'what' }, `${t('ruleN')} ${r + 1} · ${t('result')}`),
+      el('button', { onclick: () => fieldsDialog(r) }, t('fields'))), el('div', { className: 'msg' }, t('fieldsHelp')));
+    return;
+  }
+  const col = doc.cols[c], text = doc.rules[r].in[c];
+  let cell = null, error = null;
+  try { cell = JDMn.parseCell(text); } catch (e) { error = errText(e.code); }
+  /* Não reconstrói enquanto a pessoa digita no próprio assistente. */
+  if (box.contains(document.activeElement) && document.activeElement.dataset.assist) return;
+  const op = cell ? cell.op : (text.trim() ? null : 'any');
+  const raw = cell ? plain(cell.val) : '';
+  const row = el('div', { className: 'row' }, el('span', { className: 'what' }, `${t('ruleN')} ${r + 1} · ${col.label}`));
+  const apply = v => { remember(); setCell(r, c, v); renderAssist(); };
+  const defaultRaw = () => col.type === 'number' ? '0' : col.type === 'date' ? '01/01/' + new Date().getFullYear() : col.type === 'boolean' ? 'True' : '';
+  const btn = (key, label, fn) => el('button', { 'aria-pressed': String(op === key), onclick: fn }, label);
+  row.append(btn('any', t('opAny'), () => apply('')));
+  if (col.type === 'boolean') {
+    row.append(el('button', { 'aria-pressed': String(!!cell && raw === 'True'), onclick: () => apply('== True') }, t('yes')),
+      el('button', { 'aria-pressed': String(!!cell && raw === 'False'), onclick: () => apply('== False') }, t('no')));
+  } else {
+    OP_BUTTONS[col.type].forEach(o => row.append(btn(o, o === 'in' ? t('opIn') : o === 'not in' ? t('opNotIn') : OP_SIGN[o],
+      () => { apply(compose(col.type, o, raw || defaultRaw())); const v = box.querySelector('[data-assist]'); if (v) { v.focus(); v.select(); } })));
+    if (op && op !== 'any') {
+      const list = op === 'in' || op === 'not in';
+      const v = el('input', { value: raw, placeholder: t(list ? 'listValue' : 'value'), 'aria-label': t('value'),
+        oninput: () => { if (!v.dataset.saved) { remember(); v.dataset.saved = '1'; } setCell(r, c, compose(col.type, op, v.value)); } });
+      v.dataset.assist = '1';
+      row.append(v);
+    }
+  }
+  box.replaceChildren(row, el('div', { className: 'msg' + (error ? ' bad' : '') }, error || t(cell ? 'cellOk' : 'meansAny')));
+}
+
+/* ---------- diálogos ---------- */
+function showDialog(...kids) { const d = $('dlg'); d.replaceChildren(...kids); if (!d.open) d.showModal(); }
+function fieldsDialog(r) {
+  let obj = null;
+  try { const o = JSON.parse(doc.rules[r].out.replace(/'/g, '')); if (o && typeof o === 'object' && !Array.isArray(o)) obj = o; } catch (e) { /* texto simples */ }
+  const list = el('div');
+  const add = (k, v) => {
+    const line = el('div', { className: 'kv' },
+      el('input', { value: k, placeholder: t('field'), 'aria-label': t('field') }),
+      el('input', { value: v, placeholder: t('value'), 'aria-label': t('value') }),
+      el('button', { className: 'icon', 'aria-label': t('cancel'), onclick: () => line.remove() }, '×'));
+    list.append(line);
+  };
+  if (obj) Object.entries(obj).forEach(([k, v]) => add(k, typeof v === 'string' ? v : JSON.stringify(v)));
+  else add(t('field') + ' 1', doc.rules[r].out.replace(/'/g, ''));
+  showDialog(el('h2', {}, t('fields')), el('p', { className: 'hint' }, t('fieldsHelp')), list,
+    el('button', { onclick: () => add('', '') }, t('addField')),
+    el('div', { className: 'row' }, el('button', { onclick: () => $('dlg').close() }, t('cancel')),
+      el('button', { className: 'primary', onclick: () => {
+        const out = {};
+        for (const line of list.children) {
+          const [k, v] = line.querySelectorAll('input');
+          if (!k.value.trim()) continue;
+          let val = v.value;
+          try { const p = JSON.parse(val); if (typeof p === 'number' || typeof p === 'boolean' || (p && typeof p === 'object')) val = p; } catch (e) { /* texto */ }
+          Object.defineProperty(out, k.value.trim(), { value: val, enumerable: true, configurable: true, writable: true });
+        }
+        remember(); setCell(r, doc.cols.length, JSON.stringify(out)); $('dlg').close();
+      } }, t('ok'))));
+}
+function condition() {
+  const out = {};
+  doc.cols.forEach(c => {
+    const v = values[c.label];
+    out[c.label] = v === undefined || v === '' ? null : c.type === 'number' && Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : c.type === 'boolean' ? v === 'true' : v;
+  });
+  return out;
+}
+const fileName = ext => (doc.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'jdmn') + ext;
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportText(kind) {
+  if (kind === 'exJson') return [fileName('.json'), JSON.stringify(JDMn.toFile(doc), null, 4)];
+  if (kind === 'exPayload') return [fileName('.payload'), JSON.stringify({ evaluate: { JDMn: JDMn.toFile(doc), condition: condition() } }, null, 4)];
+  return [fileName('.puml'), '@startjson\n' + JSON.stringify(JDMn.toFile(doc), null, 4) + '\n@endjson\n'];
+}
+function exportDialog(kind) {
+  const [name, text] = exportText(kind);
+  const area = el('textarea', { value: text, readOnly: true, 'aria-label': name });
+  showDialog(el('div', { className: 'chips' }, ...['exJson','exPayload','exPuml'].map(k =>
+      el('button', { className: k === kind ? 'primary' : '', onclick: () => exportDialog(k) }, t(k)))), el('p'), area,
+    el('div', { className: 'row' }, el('button', { onclick: () => $('dlg').close() }, t('close')),
+      el('button', { onclick: () => {
+        const done = () => toast(t('copied'));
+        const old = () => { area.select(); document.execCommand('copy'); done(); };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, old); else old();
+      } }, t('copy')),
+      el('button', { className: 'primary', onclick: () => download(name, text) }, t('download'))));
+}
+
+/* ---------- teste ---------- */
+function renderForm() {
+  $('form').replaceChildren(...doc.cols.map((c, i) => {
+    const id = 'v' + i, v = values[c.label] || '';
+    const set = x => { values[c.label] = x; persist(); run(); };
+    let field;
+    if (c.type === 'boolean') {
+      field = el('select', { id, onchange: e => set(e.target.value) }, el('option', { value: '' }, t('empty')), el('option', { value: 'true' }, t('yes')), el('option', { value: 'false' }, t('no')));
+      field.value = v;
+    } else {
+      field = el('input', { id, value: v, placeholder: c.type === 'date' ? 'DD/MM/AAAA' : t('empty'), inputMode: c.type === 'number' ? 'decimal' : 'text', autocomplete: 'off', oninput: e => set(e.target.value) });
+    }
+    return el('div', {}, el('label', { htmlFor: id }, c.label + ' ', el('small', {}, t(c.type))), field);
+  }));
+}
+function run() {
+  const rows = $('tbody').children;
+  for (const tr of rows) { tr.classList.remove('hit', 'err'); tr.querySelectorAll('td.y,td.n').forEach(td => td.classList.remove('y', 'n')); }
+  const box = $('result');
+  const say = (cls, ...kids) => { box.className = cls; box.replaceChildren(...kids); };
+  const filled = doc.cols.some(c => (values[c.label] || '') !== '');
+  const res = JDMn.evaluate(JDMn.toTable(doc), values);
+  res.rules.forEach((x, r) => { if (x.error && rows[r]) rows[r].classList.add('err'); });
+  if (res.badInputs.length) return say('bad', ...res.badInputs.map(b => el('div', {}, `${doc.cols[b.input].label}: ${errText(b.code)}`)));
+  if (!doc.rules.length) return say('', t('noRules'));
+  if (res.rules.some(x => x.error)) {
+    return say('bad', el('div', {}, t('blocked')), el('ul', { id: 'why' }, ...res.rules.map((x, r) => x.error
+      ? el('li', {}, `${t('ruleN')} ${r + 1}, ${x.error.col === undefined ? '' : doc.cols[x.error.col].label}: ${errText(x.error.code)}`) : null)));
+  }
+  if (!filled) return say('', t('waiting'));
+  if (res.hit < 0) return say('bad', t('none'));
+  const tr = rows[res.hit];
+  tr.classList.add('hit');
+  doc.cols.forEach((_, c) => { if (doc.rules[res.hit].in[c].trim()) tr.children[c + 1].classList.add('y'); });
+  const out = res.result;
+  say('ok', el('div', {}, `✓ ${t('won')} ${res.hit + 1}`),
+    typeof out === 'object'
+      ? el('dl', {}, ...Object.entries(out).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, typeof v === 'string' ? v : JSON.stringify(v))]))
+      : el('div', { className: 'big' }, out === '' ? t('empty') : out),
+    el('ul', { id: 'why' }, ...doc.cols.map((col, c) => {
+      const cellText = doc.rules[res.hit].in[c].trim();
+      return el('li', {}, cellText ? `${col.label} (${values[col.label]}) ${cellText}` : `${col.label}: ${t('anyWhy')}`);
+    })));
+}
+
+/* ---------- geral ---------- */
+function render() {
+  $('empty').hidden = !!doc; $('work').hidden = !doc;
+  $('bSave').disabled = $('bExport').disabled = !doc;
+  $('bUndo').disabled = !history.length;
+  if (!doc) return;
+  $('title').value = doc.title; $('title').setAttribute('aria-label', t('titleLabel'));
+  renderHead(); renderBody(); renderForm(); renderAssist(); run();
+}
+function applyLang() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  document.title = t('docTitle'); $('lang').value = lang;
+  document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
+  $('examples').replaceChildren(el('option', { value: '' }, t('examples')), ...EXAMPLES.map(e => el('option', { value: e.key }, t(e.key))));
+  $('examples').setAttribute('aria-label', t('examples'));
+  $('chips').replaceChildren(...EXAMPLES.map(e => el('button', { onclick: () => openExample(e.key) }, t(e.key))));
+  $('bTheme').setAttribute('aria-label', 'Tema / Theme');
+  render();
+}
+function theme(v) { document.documentElement.dataset.theme = v; store.set('theme', v); }
+theme(store.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('bTheme').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+$('lang').onchange = e => { lang = e.target.value; store.set('lang', lang); if (location.hash) location.hash = lang; applyLang(); };
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (LANGS.includes(h) && h !== lang) { lang = h; applyLang(); } });
+$('bNew').onclick = $('bStart').onclick = () => load(blank());
+$('examples').onchange = e => { openExample(e.target.value); e.target.value = ''; };
+$('bOpen').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const next = fromObject(JSON.parse((await f.text()).replace(/^\uFEFF/, '')), f.name.replace(/\.[^.]+$/, ''));
+    if (load(next)) toast(t('opened'));
+  } catch (err) { toast(t('format')); }
+};
+$('bSave').onclick = () => download(...exportText('exJson'));
+$('bExport').onclick = () => exportDialog('exJson');
+$('bUndo').onclick = undo;
+$('bRule').onclick = () => { change(addRule); focusCell(doc.rules.length - 1, 0); };
+$('bCol').onclick = () => change(() => { doc.cols.push({ label: uniqueName(t('field')), type: 'number' }); doc.rules.forEach(r => r.in.push('')); sel = null; });
+$('bClear').onclick = () => { values = {}; persist(); renderForm(); run(); };
+$('title').onchange = e => change(() => { doc.title = e.target.value.trim() || t('untitled'); });
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !$('dlg').open) { e.preventDefault(); undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (doc) download(...exportText('exJson')); }
+});
+try {
+  const saved = JSON.parse(store.get('doc'));
+  if (saved && saved.doc && Array.isArray(saved.doc.cols)) ({ doc, values } = saved);
+} catch (e) { /* começa vazio */ }
+applyLang();
+})();
+</script>
+</body>
+</html>
