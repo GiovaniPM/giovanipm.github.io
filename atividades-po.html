@@ -97,6 +97,7 @@ tbody tr:hover{background:var(--surface2)}
 .fhint{font-size:12px;color:var(--muted);margin-top:2px}
 .rm-how{padding:12px 14px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--muted);line-height:1.5}
 .rm-how ol{margin:4px 0 0;padding-left:20px}.rm-how b{color:var(--text)}
+.rm-tools{display:flex;justify-content:flex-end;margin-bottom:8px}
 .rm-stnote{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--warn);background:var(--surface2);border-radius:4px;color:var(--text)}
 td.rm-pos{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;width:3.5em}
 .rm-why{display:block;font-size:11.5px;color:var(--muted);font-weight:400;min-width:16em}
@@ -1218,7 +1219,7 @@ document.addEventListener('keydown', e=>{ if (e.key==='Escape' && !rmPop.hidden)
 window.addEventListener('scroll', ()=>{ if (rmPop.hidden) return; const tr = rmPopFocus && document.activeElement && document.activeElement.closest && document.activeElement.closest('.rm-table tbody tr[data-id]'); if (tr) rmPopShow(tr); else rmPopHide(); }, {passive:true});
 function roadmapHTML(rows){
   const list = roadmap(rows), fin = rows.length - list.length;
-  const how = `<div class="rm-how"><b>Ordem do road map</b>, critério a critério; o seguinte só desempata o anterior:<ol>
+  const how = `<div class="rm-how">${list.length ? '<div class="rm-tools"><button type="button" class="btn sm" data-rm-pdf>Exportar PDF</button></div>' : ''}<b>Ordem do road map</b>, critério a critério; o seguinte só desempata o anterior:<ol>
     <li>Predecessor concluído: atividade cujo predecessor ainda não está em Finished nem em Canceled vem depois de todas as outras e nunca à frente do próprio predecessor</li>
     <li>Priorizado Gestão</li><li>Legal</li><li>Auditoria</li><li>Em andamento: status WIP, SIT, UAT ou Deploy</li>
     <li>Maior Retorno</li><li>Menos horas: a soma das horas dos times, da menor para a maior; desempata atividades com o mesmo Retorno</li><li>Mais antiga: data de criação ou, sem ela, o início mais antigo entre os times</li></ol>
@@ -1232,6 +1233,106 @@ function roadmapHTML(rows){
         `<td>${flagTags(a) ? `<div class="flagset">${flagTags(a)}</div>` : '<span class="muted">—</span>'}</td>` +
         `<td class="money">${retCell(a)}${per!=null && nt>1 ? `<span class="rm-per">${esc(fmtBRL(per))} por time</span>` : ''}</td><td class="money">${horasCell(a)}</td></tr>`; }).join('') + `</tbody></table>`;
 }
+
+/* ---------- road map em PDF ----------
+   PDF montado aqui mesmo, sem biblioteca: A4 deitado, Helvetica (mesmas larguras da Arial, medidas no canvas) e texto em WinAnsi. */
+const PDF_EXTRA = {'€':128,'‚':130,'„':132,'…':133,'‰':137,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
+const PDF_SWAP = {'→':'->','←':'<-','↳':'>','≥':'>=','≤':'<=','≠':'!=','✓':'v','⚠':'!'};
+// caracteres que a fonte não tem (emoji, outros alfabetos) viram “?”
+const pdfText = v => Array.from(String(v ?? '').normalize('NFC').replace(/[→←↳≥≤≠✓⚠]/g, c=>PDF_SWAP[c]).replace(/\s+/g, ' '),
+  c => { const n = c.codePointAt(0); return (n >= 32 && n < 127) || (n >= 160 && n < 256) || PDF_EXTRA[c] ? c : '?'; }).join('');
+const pdfBytes = s => Uint8Array.from(s, c => PDF_EXTRA[c] || c.charCodeAt(0));
+function rmPdfBlob(list, info){
+  const W = 842, H = 595, M = 30, PAD = 3, SIZE = 8, LH = 10;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const width = (t, size, bold) => { ctx.font = `${bold ? 'bold ' : ''}100px Helvetica, Arial, sans-serif`; return ctx.measureText(t).width * size / 100; };
+  const wrap = (text, max, bold) => {
+    const out = []; let line = '';
+    for (let word of pdfText(text).split(' ').filter(Boolean)){
+      const next = line ? line + ' ' + word : word;
+      if (width(next, SIZE, bold) <= max){ line = next; continue; }
+      if (line){ out.push(line); line = ''; }
+      while (width(word, SIZE, bold) > max && word.length > 1){
+        let n = word.length - 1; while (n > 1 && width(word.slice(0, n), SIZE, bold) > max) n--;
+        out.push(word.slice(0, n)); word = word.slice(n);
+      }
+      line = word;
+    }
+    if (line) out.push(line);
+    return out;
+  };
+  const cols = [['#',24,true],['Request',68],['Descrição',222],['Status',48],['Sistema originador',76],['Times',92],['Marcadores',94],['Retorno',92,true],['Horas',66,true]];
+  const pages = []; let ops, y;
+  const text = (t, x, yy, size = SIZE, bold = false, gray = 0) => ops.push(`BT /F${bold ? 2 : 1} ${size} Tf ${gray} g ${x.toFixed(2)} ${yy.toFixed(2)} Td (${t.replace(/[\\()]/g, '\\$&')}) Tj ET`);
+  const rule = (yy, gray) => ops.push(`${gray} G 0.5 w ${M} ${yy.toFixed(2)} m ${W - M} ${yy.toFixed(2)} l S`);
+  const cell = (lines, x, w, right, bold) => lines.forEach((l, i) => text(l.t, right ? x + w - PAD - width(l.t, SIZE, bold) : x + PAD, y - LH * (i + 1) + 1, SIZE, bold, l.g || 0));
+  const header = () => {
+    ops.push(`0.92 g ${M} ${(y - LH - 5).toFixed(2)} ${W - 2 * M} ${LH + 5} re f`);
+    let x = M; y -= 2;
+    for (const [label, w, right] of cols){ cell([{t:pdfText(label)}], x, w, right, true); x += w; }
+    y -= LH + 6;
+  };
+  const newPage = () => {
+    ops = []; pages.push(ops); y = H - M;
+    if (pages.length === 1){
+      text(pdfText('Road map'), M, y - 14, 16, true); y -= 22;
+      for (const l of info.flatMap(t => wrap(t, W - 2 * M))){ text(l, M, y - LH, SIZE, false, 0.35); y -= LH; }
+      y -= 8;
+    }
+    header();
+  };
+  newPage();
+  list.forEach((a, i) => {
+    const wait = rmWait(a), why = rmWhy(a, list[i+1]), h = horasTotal(a);
+    const values = [String(i + 1), a.request || '(sem request)', a.descricao, a.status || '—', a.sistema || '—',
+      db.times.filter(t=>a.times[t]).join(', ') || 'nenhum', FLAGS.filter(([k])=>a[k]===true).map(([,l])=>l).join(', ') || '—',
+      typeof a.retorno === 'number' ? fmtBRL(a.retorno) : '—', fmtH(h) || '—'];
+    const cells = values.map((v, c) => wrap(v, cols[c][1] - 2 * PAD).map(t => ({t})));
+    const notes = [wait && '! ' + wait, [why, rmSince(a).l].filter(Boolean).join(' · ')].filter(Boolean);
+    cells[2].push(...notes.flatMap(n => wrap(n, cols[2][1] - 2 * PAD)).map(t => ({t, g:0.4})));
+    // linha mais alta que a página é cortada em pedaços, para nada se perder
+    const total = Math.max(1, ...cells.map(c => c.length));
+    for (let from = 0; from < total;){
+      let fit = Math.floor((y - M - 14) / LH);
+      if (fit < Math.min(total - from, 12)){ newPage(); fit = Math.floor((y - M - 14) / LH); }
+      const n = Math.min(fit, total - from);
+      let x = M;
+      cells.forEach((c, k) => { cell(c.slice(from, from + n), x, cols[k][1], cols[k][2], false); x += cols[k][1]; });
+      y -= n * LH + 4; rule(y + 1, 0.82); from += n;
+    }
+  });
+  pages.forEach((p, i) => { ops = p; const t = pdfText(`Página ${i + 1} de ${pages.length}`); text(t, W - M - width(t, SIZE), 18, SIZE, false, 0.4); });
+  // objetos: 1 catálogo, 2 páginas, 3 e 4 fontes; depois um par (página, conteúdo) por página
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+  pages.forEach((p, i) => {
+    const body = p.join('\n');
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`,
+      `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+  });
+  let out = '%PDF-1.4\n'; const at = [];
+  objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('') +
+    `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([pdfBytes(out)], {type:'application/pdf'});
+}
+function rmExportPdf(){
+  const rows = filtered(true), list = roadmap(rows), fin = rows.length - list.length, now = new Date();
+  const used = [['fSistema','Sistema'],['fTipo','Tipo'],['fTime','Time'],['fPrior','Priorização'],['fFlag','Marcadores'],['fPred','Predecessor']]
+    .filter(([id])=>msSel[id].size).map(([id,l])=>`${l}: ${[...msSel[id]].map(v => id==='fFlag' ? (FLAGS.find(f=>f[0]===v)||[v,v])[1] : v === PRIOR_NONE ? 'Sem priorização' : id==='fPred' ? ({aguarda:'aguarda predecessor',com:'com predecessor',sem:'sem predecessor',eh:'é predecessora'}[v]||v) : v).join(', ')}`);
+  if ($('#q').value.trim()) used.unshift(`Busca: “${$('#q').value.trim()}”`);
+  const info = [`Gerado em ${now.toLocaleString('pt-BR')} · ${list.length} ${plural(list.length,'atividade em aberto','atividades em aberto')}${fin ? ` · ${fin} ${plural(fin,'encerrada fica','encerradas ficam')} de fora` : ''}`,
+    'Ordem: predecessor concluído, Priorizado Gestão, Legal, Auditoria, em andamento, maior Retorno, menos horas, mais antiga.'];
+  if (used.length) info.push('Filtros aplicados: ' + used.join(' · '));
+  const two = n => String(n).padStart(2, '0');
+  const el = document.createElement('a'); el.href = URL.createObjectURL(rmPdfBlob(list, info));
+  el.download = `road-map ${now.getFullYear()}${two(now.getMonth()+1)}${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.pdf`;
+  document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(el.href), 1000);
+}
+$('#content').addEventListener('click', e=>{ if (e.target.closest('[data-rm-pdf]')) rmExportPdf(); });
 
 /* ---------- advisor ----------
    Analisa cada atividade com regras fixas, no próprio navegador: nada é enviado para fora e não há IA.
