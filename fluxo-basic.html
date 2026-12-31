@@ -1080,7 +1080,7 @@ const I18N = {
   exNotepad:['Bloco de notas do Windows','Windows Notepad','Blocco note di Windows','Bloc de notas de Windows'],
   exCalc17:['Calculadora estilo HP-17BII','HP-17BII style calculator','Calcolatrice in stile HP-17BII','Calculadora estilo HP-17BII'],
   exTicTac:['Jogo da velha contra o computador','Tic-tac-toe against the computer','Tris contro il computer','Tres en raya contra el ordenador'], exQuiz:['Quiz de conhecimentos','Knowledge quiz','Quiz di cultura','Cuestionario'],
-  exShop:['Caixa de loja','Shop checkout','Cassa del negozio','Caja de tienda'], exSort:['Ordenação animada (bolha)','Animated bubble sort','Ordinamento animato (bolle)','Ordenación animada (burbuja)'], exCatch:['Pegue a bola','Catch the ball','Prendi la palla','Atrapa la pelota'],
+  exShop:['Caixa de loja','Shop checkout','Cassa del negozio','Caja de tienda'], exSort:['Ordenação animada (bolha)','Animated bubble sort','Ordinamento animato (bolle)','Ordenación animada (burbuja)'], exCatch:['Pegue a bola','Catch the ball','Prendi la palla','Atrapa la pelota'], exNaval:['Batalha Naval','Naval Battle','Battaglia navale','Batalla naval'],
   docTitle:['FluxoBasic: programação com fluxogramas','FluxoBasic: programming with flowcharts','FluxoBasic: programmare con diagrammi di flusso','FluxoBasic: programar con diagramas de flujo'],
   new:['Novo','New','Nuovo','Nuevo'], open:['Abrir','Open','Apri','Abrir'], save:['Salvar','Save','Salva','Guardar'], makeApp:['Gerar app','Make app','Crea app','Generar app'], undo:['Desfazer','Undo','Annulla','Deshacer'],
   run:['▶ Executar','▶ Run','▶ Esegui','▶ Ejecutar'], cont:['▶ Continuar','▶ Continue','▶ Continua','▶ Continuar'], stop:['■ Parar','■ Stop','■ Ferma','■ Parar'], step:['Passo ⏭','Step ⏭','Passo ⏭','Paso ⏭'],
@@ -7227,6 +7227,387 @@ endsub`, words, {}));
 }
 
 /* ---------- programas completos ---------- */
+/* ---------- Batalha Naval, baseada em BatalhaNaval.html: frota clássica, navios sem encostar ---------- */
+const NAVAL = `
+sub Form_Load
+  sizes = [5, 4, 3, 3, 2]
+  names = [{carrier}, {battleship}, {cruiser}, {sub}, {destroyer}]
+  dxs = [1, -1, 0, 0]
+  dys = [0, 0, 1, -1]
+  wins = 0
+  losses = 0
+  Combo1.ListIndex = 2
+  call NewGame
+endsub
+sub NewGame
+  # newgame
+  Timer1.Enabled = False
+  over = False
+  myturn = True
+  started = False
+  shots = 0
+  hits = 0
+  sfoe = []
+  smine = []
+  for i = 1 to 100
+    sfoe[i] = 0
+    smine[i] = 0
+  end
+  call Place
+  foe = board
+  call Place
+  mine = board
+  foeLeft = Copy(sizes)
+  myLeft = Copy(sizes)
+  listclear List1
+  call DrawAll
+  call Fleets
+  Label1.Text = {start}
+endsub
+sub Place
+  # place
+  board = []
+  for i = 1 to 100
+    board[i] = 0
+  end
+  for s = 1 to 5
+    placed = False
+    while Not placed
+      dir = Random(0, 1)
+      x = Random(1, IIf(dir = 0, 11 - sizes[s], 10))
+      y = Random(1, IIf(dir = 1, 11 - sizes[s], 10))
+      fits = True
+      for k = 0 to sizes[s] - 1
+        cx = x + IIf(dir = 0, k, 0)
+        cy = y + IIf(dir = 1, k, 0)
+        for ny = Max2(1, cy - 1) to Min2(10, cy + 1)
+          for nx = Max2(1, cx - 1) to Min2(10, cx + 1)
+            if board[(ny - 1) * 10 + nx] <> 0
+              fits = False
+            end
+          end
+        end
+      end
+      if fits
+        for k = 0 to sizes[s] - 1
+          cx = x + IIf(dir = 0, k, 0)
+          cy = y + IIf(dir = 1, k, 0)
+          board[(cy - 1) * 10 + cx] = s
+        end
+        placed = True
+      end
+    end
+  end
+endsub
+sub PaintFoe
+  # paintfoe
+  r = Int((cell - 1) / 10) + 1
+  color = "#1f6797"
+  if over And foe[cell] <> 0
+    color = "#8a96a0"
+  end
+  if sfoe[cell] = 1
+    color = "#d6ecff"
+  elif sfoe[cell] = 2
+    color = "#ff7a1f"
+  elif sfoe[cell] = 3
+    color = "#4a2418"
+  end
+  DrawGrid1.Row = r
+  DrawGrid1.Col = cell - (r - 1) * 10
+  DrawGrid1.Cells = color
+endsub
+sub PaintMine
+  r = Int((cell - 1) / 10) + 1
+  color = "#1f6797"
+  if mine[cell] <> 0
+    color = "#8a96a0"
+  end
+  if smine[cell] = 1
+    color = "#d6ecff"
+  elif smine[cell] = 2
+    color = "#ff7a1f"
+  elif smine[cell] = 3
+    color = "#4a2418"
+  end
+  DrawGrid2.Row = r
+  DrawGrid2.Col = cell - (r - 1) * 10
+  DrawGrid2.Cells = color
+endsub
+sub DrawAll
+  for cell = 1 to 100
+    call PaintFoe
+    call PaintMine
+  end
+  DrawGrid1.Row = 1
+  DrawGrid1.Col = 1
+  DrawGrid2.Row = 1
+  DrawGrid2.Col = 1
+endsub
+sub Fleets
+  # fleets
+  a = ""
+  b = ""
+  for i = 1 to 5
+    if foeLeft[i] > 0
+      a = a & names[i] & " (" & sizes[i] & ")  "
+    end
+    if myLeft[i] > 0
+      b = b & names[i] & " " & myLeft[i] & "/" & sizes[i] & "  "
+    end
+  end
+  Label2.Text = {enemyleft} & a
+  Label3.Text = {myleft} & b
+  Label4.Text = {wins} & wins & {losses} & losses & {accuracy} & IIf(shots = 0, 0, Round(100 * hits / Max2(1, shots))) & "%"
+endsub
+sub DrawGrid1_Click
+  # fire
+  if over Or Not myturn
+    exit
+  end
+  row = DrawGrid1.Row
+  col = DrawGrid1.Col
+  cell = (row - 1) * 10 + col
+  if sfoe[cell] <> 0
+    Label1.Text = {again}
+    exit
+  end
+  started = True
+  shots = shots + 1
+  coord = Mid("ABCDEFGHIJ", col, 1) & row
+  if foe[cell] = 0
+    sfoe[cell] = 1
+    call PaintFoe
+    result = {miss}
+    myturn = False
+  else
+    hits = hits + 1
+    s = foe[cell]
+    foeLeft[s] = foeLeft[s] - 1
+    sfoe[cell] = 2
+    call PaintFoe
+    result = {hit}
+    if foeLeft[s] = 0
+      call SinkFoe
+      result = {sunk} & names[s]
+    end
+    myturn = Check1.Value
+  end
+  DrawGrid1.Row = row
+  DrawGrid1.Col = col
+  Label1.Text = {you} & coord & ": " & result
+  listadd List1, Label1.Text
+  call Fleets
+  call CheckEnd
+  if Not over And Not myturn
+    Timer1.Enabled = True
+  end
+endsub
+sub SinkFoe
+  for cell = 1 to 100
+    if foe[cell] = s
+      sfoe[cell] = 3
+      call PaintFoe
+    end
+  end
+endsub
+sub Timer1_Timer
+  # computer
+  Timer1.Enabled = False
+  if over
+    exit
+  end
+  call Aim
+  row = Int((target - 1) / 10) + 1
+  col = target - (row - 1) * 10
+  coord = Mid("ABCDEFGHIJ", col, 1) & row
+  again = False
+  cell = target
+  if mine[target] = 0
+    smine[target] = 1
+    call PaintMine
+    result = {miss}
+  else
+    s = mine[target]
+    myLeft[s] = myLeft[s] - 1
+    smine[target] = 2
+    call PaintMine
+    result = {hit}
+    if myLeft[s] = 0
+      for cell = 1 to 100
+        if mine[cell] = s
+          smine[cell] = 3
+          call PaintMine
+        end
+      end
+      result = {sunk} & names[s]
+    end
+    again = Check1.Value
+  end
+  DrawGrid2.Row = row
+  DrawGrid2.Col = col
+  Label1.Text = {computer} & coord & ": " & result
+  listadd List1, Label1.Text
+  call Fleets
+  call CheckEnd
+  if over
+    exit
+  end
+  if again
+    Timer1.Enabled = True
+  else
+    myturn = True
+  end
+endsub
+sub Aim
+  # aim
+  target = 0
+  if Combo1.ListIndex = 2
+    line = []
+    near = []
+    for c = 1 to 100
+      if smine[c] = 2
+        cr = Int((c - 1) / 10) + 1
+        cc = c - (cr - 1) * 10
+        for d = 1 to 4
+          nx = cc + dxs[d]
+          ny = cr + dys[d]
+          if nx >= 1 And nx <= 10 And ny >= 1 And ny <= 10
+            n = (ny - 1) * 10 + nx
+            if smine[n] = 0
+              near[Len(near) + 1] = n
+              bx = cc - dxs[d]
+              by = cr - dys[d]
+              if bx >= 1 And bx <= 10 And by >= 1 And by <= 10
+                if smine[(by - 1) * 10 + bx] = 2
+                  line[Len(line) + 1] = n
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+    if Len(line) > 0
+      target = line[Random(1, Len(line))]
+    elif Len(near) > 0
+      target = near[Random(1, Len(near))]
+    end
+  end
+  if target = 0
+    open = []
+    even = []
+    for c = 1 to 100
+      if smine[c] = 0
+        cr = Int((c - 1) / 10) + 1
+        cc = c - (cr - 1) * 10
+        useful = True
+        if Combo1.ListIndex = 2
+          for ny = Max2(1, cr - 1) to Min2(10, cr + 1)
+            for nx = Max2(1, cc - 1) to Min2(10, cc + 1)
+              if smine[(ny - 1) * 10 + nx] = 3
+                useful = False
+              end
+            end
+          end
+        end
+        if useful
+          open[Len(open) + 1] = c
+          if Int((cr + cc) / 2) * 2 = cr + cc
+            even[Len(even) + 1] = c
+          end
+        end
+      end
+    end
+    if Combo1.ListIndex = 2 And Len(even) > 0
+      open = even
+    end
+    target = open[Random(1, Len(open))]
+  end
+endsub
+sub CheckEnd
+  # end
+  foeSum = 0
+  mySum = 0
+  for i = 1 to 5
+    foeSum = foeSum + foeLeft[i]
+    mySum = mySum + myLeft[i]
+  end
+  if foeSum = 0 Or mySum = 0
+    over = True
+    myturn = False
+    Timer1.Enabled = False
+    if foeSum = 0
+      wins = wins + 1
+      Label1.Text = {win}
+    else
+      losses = losses + 1
+      Label1.Text = {lose}
+    end
+    call DrawAll
+    call Fleets
+    msg Label1.Text
+  end
+endsub
+sub Command1_Click
+  call NewGame
+endsub
+sub Command2_Click
+  if started
+    Label1.Text = {late}
+    exit
+  end
+  call Place
+  mine = board
+  call DrawAll
+endsub
+`;
+function navalExample(p, add) {
+  const words = {
+    carrier: T('Porta-aviões','Carrier','Portaerei','Portaaviones'), battleship: T('Encouraçado','Battleship','Corazzata','Acorazado'), cruiser: T('Cruzador','Cruiser','Incrociatore','Crucero'), sub: T('Submarino','Submarine','Sottomarino','Submarino'), destroyer: T('Contratorpedeiro','Destroyer','Cacciatorpediniere','Destructor'),
+    start: T('Sua vez: clique numa casa das águas inimigas.','Your turn: click a square in enemy waters.','Tocca a te: fai clic su una casella delle acque nemiche.','Su turno: pulse una casilla de las aguas enemigas.'),
+    again: T('Você já atirou nessa casa.','You already fired there.','Hai già sparato lì.','Ya disparó en esa casilla.'),
+    miss: T('água.','miss.','acqua.','agua.'), hit: T('acertou!','hit!','colpito!','¡tocado!'), sunk: T('afundou: ','sunk: ','affondata: ','hundido: '),
+    you: T('Você, ','You, ','Tu, ','Usted, '), computer: T('Computador, ','Computer, ','Computer, ','Ordenador, '),
+    enemyleft: T('Navios inimigos: ','Enemy ships: ','Navi nemiche: ','Barcos enemigos: '), myleft: T('Sua frota: ','Your fleet: ','La tua flotta: ','Su flota: '),
+    wins: T('Vitórias: ','Wins: ','Vittorie: ','Victorias: '), losses: T('   Derrotas: ','   Losses: ','   Sconfitte: ','   Derrotas: '), accuracy: T('   Pontaria: ','   Accuracy: ','   Precisione: ','   Puntería: '),
+    win: T('Vitória! A frota inimiga foi afundada.','Victory! The enemy fleet is sunk.','Vittoria! La flotta nemica è affondata.','¡Victoria! La flota enemiga está hundida.'),
+    lose: T('Derrota: sua frota foi afundada.','Defeat: your fleet is sunk.','Sconfitta: la tua flotta è affondata.','Derrota: su flota ha sido hundida.'),
+    late: T('A batalha já começou.','The battle has already started.','La battaglia è già iniziata.','La batalla ya ha empezado.')
+  };
+  const notes = {
+    newgame: T('Zera os tiros e sorteia as duas frotas','Clear the shots and place both fleets','Azzera i colpi e posiziona le due flotte','Borra los disparos y sortea las dos flotas'),
+    place: T('Sorteia posição e direção até o navio caber sem encostar em outro, nem na diagonal','Draw position and direction until the ship fits without touching another, not even diagonally','Estrae posizione e direzione finché la nave sta senza toccarne altre, nemmeno in diagonale','Sortea posición y dirección hasta que el barco quepa sin tocar otro, ni en diagonal'),
+    paintfoe: T('0 nada, 1 água, 2 acerto, 3 afundado; no fim, mostra o que faltou','0 nothing, 1 miss, 2 hit, 3 sunk; at the end, reveal the rest','0 niente, 1 acqua, 2 colpito, 3 affondato; alla fine mostra il resto','0 nada, 1 agua, 2 tocado, 3 hundido; al final muestra lo que faltó'),
+    fleets: T('Atualiza os rótulos com o que resta de cada frota','Update the labels with what is left of each fleet','Aggiorna le etichette con ciò che resta di ogni flotta','Actualiza los rótulos con lo que queda de cada flota'),
+    fire: T('Seu tiro: a grade informa a linha e a coluna clicadas','Your shot: the grid reports the clicked row and column','Il tuo colpo: la griglia indica riga e colonna','Su disparo: la rejilla indica la fila y la columna pulsadas'),
+    computer: T('A resposta do computador vem depois de uma pausa','The computer answers after a pause','Il computer risponde dopo una pausa','El ordenador responde tras una pausa'),
+    aim: T('Difícil: termina o navio atingido e procura em xadrez; fácil: casa livre qualquer','Hard: finish the damaged ship and search in a checkerboard; easy: any free square','Difficile: finisce la nave colpita e cerca a scacchiera; facile: casella libera a caso','Difícil: remata el barco tocado y busca en ajedrez; fácil: cualquier casilla libre'),
+    end: T('Fim quando uma das frotas não tem mais casas','Game over when one fleet has no squares left','Fine quando una flotta non ha più caselle','Fin cuando una flota no tiene casillas')
+  };
+  p.procs = blocksFromText(NAVAL, words, notes);
+  p.w = 520; p.h = 540;
+  /* coordenadas: letras nas colunas, números nas linhas */
+  let n = 4;
+  const label = (x, y, w, text, extra) => add('Label', 'Label' + (++n), x, y, Object.assign({ w, h: 18, size: 12, text }, extra));
+  [[24, T('Águas inimigas (atire aqui)','Enemy waters (fire here)','Acque nemiche (spara qui)','Aguas enemigas (dispare aquí)')], [280, T('Sua frota','Your fleet','La tua flotta','Su flota')]].forEach(([gx, title]) => {
+    label(gx, 8, 231, title, { bold: true, size: 13 });
+    for (let i = 0; i < 10; i++) { label(gx + i * 23 + 7, 30, 16, 'ABCDEFGHIJ'[i]); label(gx - 18, 51 + i * 23, 17, String(i + 1)); }
+  });
+  add('DrawGrid', 'DrawGrid1', 24, 48, { w: 231, h: 231, rows: 10, cols: 10 });
+  add('DrawGrid', 'DrawGrid2', 280, 48, { w: 231, h: 231, rows: 10, cols: 10 });
+  add('Label', 'Label1', 8, 288, { w: 504, h: 40, size: 15, bold: true, text: '' });
+  add('Label', 'Label2', 8, 332, { w: 250, h: 66, size: 12, text: '' });
+  add('Label', 'Label3', 264, 332, { w: 248, h: 66, size: 12, text: '' });
+  add('List', 'List1', 8, 402, { w: 270, h: 104 });
+  add('Combo', 'Combo1', 288, 402, { w: 224, items: [T('Recruta (fácil)','Recruit (easy)','Recluta (facile)','Recluta (fácil)'), T('Almirante (difícil)','Admiral (hard)','Ammiraglio (difficile)','Almirante (difícil)')] });
+  add('Check', 'Check1', 288, 438, { w: 224, text: T('Acertou, atira de novo','Hit: shoot again','Colpito: spari ancora','Acierto: dispara otra vez') });
+  add('Command', 'Command1', 288, 470, { w: 122, text: T('Novo jogo','New game','Nuova partita','Nueva partida') });
+  add('Command', 'Command2', 416, 470, { w: 96, text: T('Sortear','Shuffle','Rimescola','Sortear') });
+  add('Label', 'Label4', 8, 512, { w: 504, h: 20, size: 12, text: '' });
+  add('Timer', 'Timer1', 480, 508, { interval: 700 });
+}
+
 function bigExample(key, p, project2, { add, set, iff, q }) {
   const forE = (v, from, to, body) => ({ t: 'for', v, from: String(from), to: String(to), step: '1', body });
   const whileE = (cond, body) => ({ t: 'while', cond, body });
@@ -7239,6 +7620,7 @@ function bigExample(key, p, project2, { add, set, iff, q }) {
   if (key === 'exNotepad') notepad(p, project2, add);
   if (key === 'exDbSqlite' || key === 'exDbJson') dbExample(key, p, add);
   if (key === 'exStock') stockExample(p, add);
+  if (key === 'exNaval') navalExample(p, add);
 
   if (key === 'exTicTac') {
     const board = n('casa','cell','casella','casilla'), lines = n('linhas','lines','linee','lineas'), over = n('acabou','over','finito','terminado'),
@@ -7508,7 +7890,7 @@ function examples(key) {
   return project2;
 }
 const EXAMPLES = ['exHello','exCalc','exGuess','exTable','exBall','exDialog','exControls'];
-const BIG = ['exCalc27','exCalc17','exNotepad','exDbSqlite','exStock','exDbJson','exTicTac','exQuiz','exShop','exSort','exCatch'];
+const BIG = ['exCalc27','exCalc17','exNotepad','exDbSqlite','exStock','exDbJson','exTicTac','exQuiz','exShop','exSort','exCatch','exNaval'];
 
 /* ================= estado do editor ================= */
 let tab = 'form', proc = 'Form_Load', selCtl = null, selBlock = null, history = [], future = [], clipboard = null;
