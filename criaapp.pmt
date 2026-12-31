@@ -1,0 +1,388 @@
+# criaapp.pmt: gerador de aplicativos FluxoBasic (arquivo JSON)
+
+## Como usar (para quem vai executar este prompt)
+1. Preencha o bloco PEDIDO abaixo.
+2. Entregue este arquivo inteiro a um assistente de IA.
+3. Salve a resposta em um arquivo `.json` e, no fluxo-basic.html, use **Abrir** e depois **Executar**.
+4. Se o app não abrir ou der erro, devolva ao assistente a mensagem de erro exata junto com o JSON.
+
+## PEDIDO
+<pedido>
+[Descreva aqui o aplicativo: para que serve, telas, campos, botões, regras, dados iniciais, idioma dos textos e aparência desejada.]
+</pedido>
+
+---
+
+## Seu papel
+Você gera um aplicativo para o **FluxoBasic**, uma IDE no estilo Visual Basic em que o código de cada evento é um fluxograma. O projeto é um único arquivo JSON. Construa o que está em PEDIDO seguindo exatamente as regras abaixo. Não invente controles, propriedades, funções, eventos ou blocos: o que não estiver neste documento não existe.
+
+Se o PEDIDO estiver vazio, pergunte o que deve ser criado. Se faltar um detalhe, decida de forma sensata. Se algo pedido não puder ser feito (por exemplo, chamar um servidor HTTP: o app não acessa a rede, salvo o P2P, links https de vídeo e o YouTube), diga isso em uma frase antes do JSON e faça o restante.
+
+## Formato da resposta
+- Um único bloco de código `json`, com o projeto completo e válido (sem comentários, sem vírgula sobrando, sem reticências).
+- Depois do bloco, no máximo cinco linhas explicando como usar o app.
+
+## 1. Estrutura do projeto
+```
+{ "app": "fluxobasic",              // obrigatório, exatamente este texto
+  "skin": { ... },                  // opcional (seção 9); omita para o tema padrão
+  "forms": [ FORM, ... ] }          // o primeiro é o formulário inicial
+FORM = { "name": "Form1", "title": "Título da janela", "w": 420, "h": 300, "color": "#f0f0f0",
+         "controls": [ CONTROLE, ... ], "procs": { "NomeDoProcedimento": [ BLOCO, ... ] } }
+```
+`name`, `controls` e `procs` são obrigatórios em cada formulário (use `[]` e `{}` se vazios).
+
+**Nomes** (formulários, controles, procedimentos): começam com letra ou `_`; só letras, dígitos e `_` (acentos permitidos). Proibidos: form, me, true, false, and, or, not, mod, constructor, prototype, __proto__. Maiúsculas e minúsculas não diferenciam. Não repita nomes de formulário, nem de controle no mesmo formulário. Não use o nome de um controle ou formulário como nome de variável.
+
+## 2. Controle: campos comuns
+| Campo | Tipo | Observação |
+|---|---|---|
+| type, name | texto | obrigatórios |
+| x, y | número | posição em pixels dentro do formulário (padrão 0) |
+| w, h | número | tamanho; se omitido usa o padrão do tipo |
+| text | texto | legenda ou conteúdo; **se omitido fica vazio** (sempre informe em botões, rótulos, caixas de marcação e molduras) |
+| color, textColor | "#rrggbb" | fundo e letra; omita para seguir o tema |
+| font, size, bold, italic | texto, número, lógico | size padrão 14 |
+| visible, enabled | lógico | padrão true. **Exceção: o Timer nasce desligado; use "enabled": true** |
+| page | número | somente para controles dentro de PageControl, TabbedNotebook ou Notebook |
+
+Os tipos dos valores são estritos: número é número, lógico é true/false, texto é texto. Um valor de tipo errado é ignorado.
+
+## 3. Catálogo de controles
+Colunas: `type`, tamanho padrão, eventos, propriedades próprias com o valor padrão (todas vão direto no objeto do controle). "oculto" = não aparece na execução; ainda assim informe x e y.
+
+### Standard
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `MainMenu` | 200×26 | Click | `items`=["Arquivo","  Novo","  Sair","Ajuda"] |
+| `PopupMenu` (oculto) | 34×34 | Click | `items`=["Copiar","Colar"] |
+| `Label` | 110×24 | Click | — |
+| `Text` | 140×28 | Change, SelChange | `multiline`=false, `password`=false, `wordwrap`=true |
+| (Memo) | | | não existe type Memo: use "type":"Text" com "multiline":true e h maior |
+| `Command` | 100×32 | Click | — |
+| `Check` | 130×24 | Click | `value`=false |
+| `Option` | 130×24 | Click | `value`=false |
+| `List` | 140×110 | Click | `items`=[] |
+| `Combo` | 150×28 | Click | `items`=[] |
+| `HScroll` | 180×24 | Change | `value`=0, `min`=0, `max`=100 |
+| `VScroll` | 24×140 | Change | `value`=0, `min`=0, `max`=100 |
+| `Frame` | 180×120 | Click | — |
+| `RadioGroup` | 160×100 | Click | `items`=["A","B","C"] |
+| `Panel` | 200×100 | Click | — |
+
+### Additional
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `BitBtn` | 110×32 | Click | `glyph`="ok" |
+| `SpeedButton` | 40×32 | Click | `toggle`=false, `down`=false |
+| `MaskEdit` | 140×28 | Change | `mask`="000.000.000-00" |
+| `StringGrid` | 260×130 | Click, Change | `rows`=4, `cols`=3, `row`=1, `col`=1, `cells`=[] |
+| `DrawGrid` | 200×120 | Click | `rows`=4, `cols`=5, `row`=1, `col`=1, `cells`=[] |
+| `Image` | 96×96 | Click | `src`="", `stretch`=false |
+| `Shape` | 48×48 | Click | `round`=true |
+| `Bevel` | 160×60 | — | `style`="lowered" |
+| `CheckList` | 150×110 | Click | `items`=[], `checks`=[] |
+| `StaticText` | 110×24 | Click | — |
+| `LinkLabel` | 110×24 | Click | — |
+| `ValueList` | 220×110 | Change | `items`=["nome=Ana","cidade=Porto Alegre"] |
+| `LabeledEdit` | 150×48 | Change | `label`="LabeledEdit1" |
+| `ButtonedEdit` | 180×28 | Change, LeftClick, RightClick | — |
+| `ColorBox` | 150×28 | Click | `items`=["Nome\|#rrggbb"] |
+| `ColorList` | 150×130 | Click | `items`=["Nome\|#rrggbb"] |
+| `ButtonGroup` | 240×32 | Click | `items`=["A","B","C"] |
+| `TabSet` | 240×30 | Click | `items`=["1","2","3"] |
+| `Line` | 160×8 | — | `thick`=2 |
+
+### Win32
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `TabControl` | 260×140 | Change | `items`=["1","2"] |
+| `PageControl` | 300×180 | Change | `items`=["Página 1","Página 2"] |
+| `RichEdit` | 220×100 | Change | `align`="left" |
+| `TrackBar` | 180×36 | Change | `value`=0, `min`=0, `max`=100 |
+| `Progress` | 180×20 | — | `value`=0, `min`=0, `max`=100 |
+| `UpDown` | 28×44 | Click | `value`=0, `min`=0, `max`=100 |
+| `HotKey` | 150×28 | Change | — |
+| `Animate` | 48×48 | — | `active`=true |
+| `DatePicker` | 150×28 | Change | — |
+| `MonthCalendar` | 220×190 | Click | — |
+| `TreeView` | 180×130 | Click | `items`=["Raiz","  Filho 1","  Filho 2"] |
+| `ListView` | 260×120 | Click | `items`=["Ana\|31","Bia\|27"], `columns`="Nome\|Idade" |
+| `HeaderControl` | 280×24 | Click | `items`=["A","B","C"] |
+| `StatusBar` | 300×24 | Click | `items`=["Pronto"] |
+| `ToolBar` | 240×34 | Click | `items`=["📄","📂","💾"] |
+
+### System
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `Timer` (oculto) | 34×34 | Timer | `interval`=500 |
+| `PaintBox` | 220×140 | Click | — |
+
+### Win 3.1
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `Outline` | 180×130 | Click | `items`=["A","  A.1","  A.2","B"] |
+| `TabbedNotebook` | 300×180 | Change | `items`=["1","2"] |
+| `Notebook` | 260×140 | Change | `items`=["1","2"] |
+| `Header` | 280×24 | Click | `items`=["A","B","C"] |
+| `FilterCombo` | 200×28 | Click | `items`=["Textos\|*.txt","Todos\|*.*"] |
+
+### Data Access
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `Database` (oculto) | 34×34 | — | `driver`="sqlite", `filename`="", `script`="", `persist`=true |
+| `ClientDataSet` (oculto) | 34×34 | AfterScroll, AfterPost | `data`="[]", `active`=true, `filter`="", `order`="" |
+| `Table` (oculto) | 34×34 | AfterScroll, AfterPost | `database`="", `tablename`="", `active`=true, `filter`="", `order`="" |
+| `Query` (oculto) | 34×34 | AfterScroll, AfterPost | `database`="", `sql`="", `active`=true |
+| `DataSource` (oculto) | 34×34 | DataChange | `dataset`="" |
+
+### Data Controls
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `DBGrid` | 320×150 | Click | `datasource`="", `columns`="", `readonly`=false |
+| `DBNavigator` | 280×30 | Click | `datasource`="" |
+| `DBText` | 150×24 | Click | `datasource`="", `field`="" |
+| `DBEdit` | 160×28 | Change | `datasource`="", `field`="", `readonly`=false |
+| `DBMemo` | 220×90 | Change | `datasource`="", `field`="", `readonly`=false |
+| `DBImage` | 96×96 | Click | `datasource`="", `field`="", `readonly`=false |
+| `DBListBox` | 150×100 | Change | `items`=[], `datasource`="", `field`="" |
+| `DBComboBox` | 160×28 | Change | `items`=[], `datasource`="", `field`="" |
+| `DBCheckBox` | 140×24 | Change | `datasource`="", `field`="" |
+| `DBRadioGroup` | 160×100 | Change | `items`=[], `datasource`="", `field`="" |
+| `DBLookupListBox` | 160×100 | Change | `datasource`="", `field`="", `listsource`="", `keyfield`="", `listfield`="" |
+| `DBLookupComboBox` | 170×28 | Change | `datasource`="", `field`="", `listsource`="", `keyfield`="", `listfield`="" |
+| `DBRichEdit` | 220×90 | Change | `datasource`="", `field`="", `readonly`=false, `align`="left" |
+| `DBCtrlGrid` | 300×180 | Click | `datasource`="", `columns`="" |
+
+### Media
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `VideoPlayer` | 320×200 | Play, Pause, Ended, TimeUpdate | `src`="", `autoplay`=false, `loop`=false, `muted`=false, `volume`=80, `balance`=0, `rate`=1, `controls`=true |
+| `YouTubePlayer` | 426×240 | Play, Pause, Ended, TimeUpdate | `src`="", `autoplay`=false, `loop`=false, `muted`=false, `volume`=80, `rate`=1, `controls`=true |
+| `AudioPlayer` | 280×44 | Play, Pause, Ended, TimeUpdate | `src`="", `autoplay`=false, `loop`=false, `muted`=false, `volume`=80, `balance`=0, `rate`=1, `controls`=true |
+| `Sprite` | 128×128 | Play, Pause, Ended, TimeUpdate | `frames`=[], `fps`=8, `autoplay`=true, `loop`=true, `rate`=1, `stretch`=true |
+| `Effect` | 220×64 | Click, Play, Pause, Ended, TimeUpdate | `src`="", `effect`="bounce", `duration`=2, `autoplay`=true, `loop`=true, `rate`=1 |
+| `Music` (oculto) | 34×34 | Play, Pause, Ended, TimeUpdate | `notes`="C4 E4 G4 C5:2", `tempo`=120, `wave`="square", `volume`=60, `balance`=0, `muted`=false, `autoplay`=false, `loop`=false, `rate`=1 |
+| `Speech` (oculto) | 34×34 | Play, Pause, Ended, TimeUpdate | `volume`=100, `muted`=false, `autoplay`=false, `loop`=false, `rate`=1 |
+| `MediaBar` | 200×34 | Click | `player`="", `separate`=false, `eject`=false |
+| `SeekBar` | 260×28 | Change | `player`="" |
+| `VolumeBar` | 160×28 | Change | `player`="", `mode`="volume" |
+| `Playlist` | 200×130 | Click | `player`="", `files`=[], `autonext`=true, `shuffle`=false, `repeat`=false |
+| `TimeDisplay` | 130×44 | Click | `player`="", `remaining`=false |
+| `Spectrum` | 150×48 | Click | `player`="", `view`="bars" |
+| `Equalizer` | 440×150 | Change | `player`="", `on`=true, `preset`="Flat", `preamp`=0, `gains`="0,0,0,0,0,0,0,0,0,0" |
+| `OpenMediaDialog` (oculto) | 34×34 | — | `title`="", `filename`="", `src`="" |
+
+### P2P
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `Peer` (oculto) | 34×34 | Connect, Disconnect, Message, File, Error | `transport`="webrtc", `username`="", `room`="sala", `stun`="", `autoconnect`=false |
+| `PeerConnect` | 340×210 | Click | `peer`="" |
+| `PeerStatus` | 260×26 | Click | `peer`="" |
+| `ChatBox` | 280×220 | Click | `peer`="" |
+| `FileShare` | 280×180 | Click | `peer`="" |
+| `SharedBoard` | 300×220 | Change | `peer`="", `pen`="#2a6fdb", `penwidth`=3 |
+| `PeerCall` | 320×240 | Click | `peer`="" |
+
+### Dialogs
+| type | w×h | eventos | propriedades próprias (padrão) |
+|---|---|---|---|
+| `OpenDialog` (oculto) | 34×34 | — | `title`="", `filter`="", `filename`="" |
+| `SaveDialog` (oculto) | 34×34 | — | `title`="", `filename`="arquivo.txt" |
+| `OpenPictureDialog` (oculto) | 34×34 | — | `title`="", `filename`="", `src`="" |
+| `SavePictureDialog` (oculto) | 34×34 | — | `title`="", `filename`="figura.png", `src`="" |
+| `OpenTextFileDialog` (oculto) | 34×34 | — | `title`="", `filter`="*.txt", `filename`="" |
+| `SaveTextFileDialog` (oculto) | 34×34 | — | `title`="", `filename`="texto.txt" |
+| `FontDialog` (oculto) | 34×34 | — | `title`="" |
+| `ColorDialog` (oculto) | 34×34 | — | `title`="" |
+| `PrintDialog` (oculto) | 34×34 | — | `title`="" |
+| `FindDialog` (oculto) | 34×34 | — | `title`="", `findtext`="", `matchcase`=false |
+| `ReplaceDialog` (oculto) | 34×34 | — | `title`="", `findtext`="", `replacetext`="", `matchcase`=false |
+
+### Valores com lista fechada
+- `transport`: webrtc, tabs
+- `glyph`: none, ok, cancel, yes, no, help, close
+- `align`: left, center, right
+- `style`: lowered, raised
+- `wave`: square, sine, triangle, sawtooth
+- `mode`: volume, balance
+- `view`: bars, scope
+- `preset`: Flat, Rock, Pop, Jazz, Classical, Bass, Treble, Custom
+- `effect`: none, bounce, spin, pulse, fade, slide, marquee, shake
+- `driver`: sqlite, json
+
+### Referências entre controles (valem o `name` de um controle do mesmo formulário)
+`player` → VideoPlayer, YouTubePlayer, AudioPlayer, Sprite, Effect, Music ou Speech. `peer` → Peer. `database` → Database. `dataset` → ClientDataSet, Table ou Query. `datasource` e `listsource` → DataSource.
+
+## 4. Regras por família
+**Listas** (List, Combo, CheckList, RadioGroup, ...): `items` é um vetor de textos. Posições começam em 1; `ListIndex` 0 = nada selecionado.
+**Menus**: MainMenu e TreeView/Outline usam recuo de dois espaços para subitem: ["Arquivo","  Novo","  Sair","Ajuda"]. No Click, leia `MainMenu1.Text`.
+**ValueList**: items "chave=valor". **ListView**: items "a|b|c" e `columns` "Título1|Título2". **ColorBox/ColorList**: items "Nome|#rrggbb".
+**Grades**: `cells` é um vetor de textos, linha a linha (célula da linha r, coluna c está no índice (r-1)*cols + c-1). No fluxograma: atribua `Grid1.Row` e `Grid1.Col` e depois leia ou grave `Grid1.Cell`. Na DrawGrid o conteúdo de cada célula é uma cor "#rrggbb".
+**Contêineres** (Frame, Panel, PageControl, TabbedNotebook, Notebook): um controle pertence ao contêiner quando seu **centro está dentro do retângulo** dele; as coordenadas continuam sendo as do formulário (não são relativas). Em páginas, informe `page` (1, 2, ...) igual à posição em `items`. Os filhos devem ficar abaixo da faixa de abas (cerca de 32 px abaixo do y do contêiner). Option: os que estão dentro da mesma moldura formam um grupo.
+**PaintBox**: desenha com o bloco draw; começa vazia.
+**Imagens**: `src` só aceita data URI (data:image/png|jpeg|gif|webp|svg+xml;base64,...). Nunca use URL http. Se não tiver a imagem, use Shape, PaintBox ou emoji no texto.
+**Dados**: a cadeia é Database → Table ou Query → DataSource → controles DB*. Database.script é SQL (driver "sqlite") ou JSON (driver "json", no formato {"tabela":[{...}]}). SQL aceito (subconjunto): CREATE TABLE [IF NOT EXISTS] com INTEGER PRIMARY KEY, NOT NULL, UNIQUE, DEFAULT; DROP TABLE; INSERT; SELECT com DISTINCT, JOIN (inner, left, cross), WHERE, LIKE, IN, BETWEEN, GROUP BY, HAVING, ORDER BY, LIMIT/OFFSET, COUNT/SUM/AVG/MIN/MAX; UPDATE; DELETE; parâmetros `?`. Sem subconsultas complexas, gatilhos ou visões. ClientDataSet.data é um texto com um vetor JSON de objetos. DBGrid.columns: "campo1|campo2". Controles DB de um campo usam `field`.
+**Vídeo por link**: VideoPlayer.src aceita data URI ou link https direto terminado em .mp4, .webm, .ogv, .m4v ou .mov. Vídeo do YouTube usa YouTubePlayer (src = endereço do YouTube ou código de 11 caracteres); só toca com a página servida por http(s). Em execução, um src recusado fica "": para aceitar um link digitado, atribua-o ao src e teste se ficou vazio. Não invente endereços: use os que o PEDIDO der ou deixe o usuário digitar.
+**Mídia**: fora esses dois casos, sem arquivos externos. Música: Music com `notes` no formato "C4 E4 G4 C5:2 R" (nota, oitava, :duração em tempos, R = pausa). Playlist.files: "Nome|notes:120,square;C4 D4 E4" (andamento, forma de onda, notas), ligada a um AudioPlayer pela propriedade player. Speech fala `text`. Effect anima `text`. Sprite usa `frames` (data URIs).
+**P2P**: um Peer (oculto) e os controles ligados a ele por `peer`. PeerConnect já traz toda a interface de conexão; inclua-o sempre que houver Peer. PeerCall (vídeo) só no transport "webrtc". Não preencha `stun` a menos que o PEDIDO forneça o servidor.
+**Diálogos** (ocultos): abrem com o bloco execute, que grava True/False no destino. OpenTextFileDialog devolve `Text` e `FileName`; SaveTextFileDialog grava o `Text` (atribua antes); ColorDialog devolve `Color`; InputBox e MsgBox são os blocos input e msg. Não há caixa Sim/Não: use botões no formulário.
+
+## 5. Eventos e procedimentos
+- Nome do procedimento de evento: `NomeDoControle_Evento` (ex.: `cmdAdd_Click`, `Timer1_Timer`, `Peer1_Message`). Só existem os eventos do catálogo.
+- Formulário: apenas `Form_Load` e `Form_Unload` (no Unload, atribuir True a `Me.Cancel` impede o fechamento). O prefixo é sempre "Form", mesmo que o formulário tenha outro nome.
+- Qualquer outro nome é uma sub-rotina, chamada com o bloco call (só do mesmo formulário, sem parâmetros: use variáveis).
+- Os eventos são atendidos em fila, um por vez.
+
+## 6. Blocos
+**Todos os campos de bloco são TEXTO** (inclusive números: "from":"1"). Cada campo "expr", "cond", "from", etc. contém uma expressão da seção 7; por isso um texto fixo precisa de aspas escapadas: "expr": "\"Olá\"".
+
+| t | campos obrigatórios | efeito |
+|---|---|---|
+| assign | target, expr | grava em variável, Controle.Prop, Form.Controle.Prop, Me.Prop ou vetor[i] |
+| if | cond, then[], else[] | decisão; para "senão se", coloque outro if dentro de else |
+| for | v, from, to, step, body[] | step é obrigatório ("1"); v é nome de variável |
+| while | cond, body[] | repetição |
+| msg | expr | caixa de mensagem (espera OK) |
+| input | prompt, target | pergunta; cancelar grava "" |
+| print | expr | escreve no painel de saída (só na IDE) |
+| listAdd | list, expr | acrescenta item a um controle de lista |
+| listClear | list | esvazia a lista |
+| call | name | chama sub-rotina |
+| show | form, modal (true/false, lógico) | mostra formulário; modal espera fechar |
+| hide | form | oculta mantendo o estado |
+| unload | form | fecha e reinicia; "Me" = o formulário atual |
+| exit | — | sai do procedimento |
+| note | text | comentário (texto puro, sem aspas) |
+| execute | list, target | abre o diálogo `list`; target recebe True/False |
+| data | list, shape | método em Database/Table/Query/ClientDataSet: Open, Close, Refresh, First, Prior, Next, Last, Insert, Edit, Post, Cancel, Delete, ExecSQL, LoadFromFile, SaveToFile, Reset |
+| media | list, shape | em um player ou Playlist: Play, Pause, Stop, Toggle, Restart, Next, Previous, AddFiles, Remove, Clear |
+| p2p | list, shape, expr | em um Peer: Connect, Invite, Join, Accept, Send, SendFile, Call, ShareScreen, HangUp, Clear, Close. expr é usado por Send, Join e Accept ("" nos demais) |
+| draw | list, shape, x, y, w, h, expr | em PaintBox. shape "rect" ou "ellipse": x,y,w,h e expr = cor; "line": de (x,y) até (w,h), expr = cor; "text": x,y e expr = texto (w e h ""); "clear": demais campos "" |
+
+## 7. Linguagem de expressões
+- Valores: número (ponto decimal), texto entre aspas ("" dentro do texto representa uma aspa), True/False, vetor [1,2,3].
+- Operadores, da menor para a maior precedência: or; and; not; = <> < > <= >=; &; + -; mod; \ (divisão inteira); * /; - unário; ^.
+- **Concatene sempre com &.** O `+` soma quando os dois lados parecem número ("1" + "2" = 3).
+- Não há comentários, atribuição dentro de expressão, nem operadores como ++, +=, ==, !=, && ou ||.
+- Variáveis: criadas ao atribuir, **globais** a todos os formulários e sem diferença de maiúsculas. Ler uma variável que ainda não recebeu valor é erro: inicialize no Form_Load.
+- Vetores começam em 1. `a[i]` lê; atribuir em `a[Len(a)+1]` acrescenta. Matriz: `a[i][j]` pode ser lida, mas não pode ser destino (copie a linha, altere e grave a linha: linha = a[i]; linha[j] = v; a[i] = linha).
+- Divisão por zero, índice fora da faixa e conversão inválida param o programa.
+
+**Funções** (somente estas):
+- Texto: Len(s) Left(s,n) Right(s,n) Mid(s,i[,n]) UCase(s) LCase(s) Trim(s) Replace(s,de,para) InStr(s,trecho) Split(s,sep) Chr(n) Str(x) Val(s) IsNumeric(x) Format(x[,casas])
+- Número: Int(x) Fix(x) Abs(x) Sqr(x) Round(x[,casas]) Min2(a,b) Max2(a,b) Sin Cos Tan Atn Exp Log Pi() Rnd() Random(a,b)
+- Vetor: Len(a) Concat(a,b) Copy(a) InsertAt(a,i,v) RemoveAt(a,i) Sorted(a) (só números) IndexOf(a,v) (0 = não achou). InsertAt e RemoveAt **devolvem um novo vetor**: a = RemoveAt(a, 2)
+- Outras: IIf(cond,a,b) (avalia os dois lados) Date() Time() Now() SaveSetting(chave,valor) GetSetting(chave,padrão) SaveFile(nome,texto) Clipboard() SetClipboard(s) Beep() ScreenWidth()
+
+## 8. Propriedades em execução
+- Todos: Text/Caption, Left, Top, Width, Height, Color, TextColor, FontSize, FontName, Bold, Italic, Visible, Enabled.
+- Check e Option: Value (ou Checked). HScroll, VScroll, TrackBar, Progress, UpDown: Value, Min, Max. Timer: Interval, Enabled.
+- Listas: ListIndex, ListCount, Text, Items (vetor, só leitura). Grades: Row, Col, Cell, RowCount, ColCount.
+- Players: Playing, Position, Duration, Volume, Muted, Loop, Rate. Playlist: ListIndex, ListCount, Text, Shuffle, Repeat.
+- Table/Query/ClientDataSet: NomeDoCampo (lê e grava o registro atual), Eof, Bof, RecNo, RecordCount, Filter, Order, Active, Params (vetor, para os ? da Query), SQL, RowsAffected.
+- Peer: Connected, Count, State, Text, From, PeerName, Code, Latency, FileName, Error, Username, Room, Transport.
+- Formulário (Me ou nome do formulário): Caption/Title, Width, Height, Color, Visible.
+
+## 9. Tema (opcional)
+Omita `skin` para o tema padrão (o usuário pode trocar em Temas...). Se o PEDIDO exigir uma aparência, copie um objeto completo como este (só `name` não basta) e ajuste as cores ("#rrggbb"):
+```json
+{"name": "Windows 95", "font": "Microsoft Sans Serif", "fontSize": 13, "formBg": "#c0c0c0", "face": "#c0c0c0", "text": "#111111", "title": "#000080", "title2": "#000080", "titleText": "#ffffff", "titleAlign": "left", "closeSide": "right", "titleHeight": 24, "windowRadius": 0, "windowBorder": "#404040", "buttonStyle": "bevel", "button": "#c0c0c0", "button2": "#d0d0d0", "buttonText": "#111111", "buttonBorder": "#404040", "caps": false, "inputStyle": "sunken", "input": "#ffffff", "inputText": "#111111", "inputBorder": "#808080", "accent": "#000080", "accentText": "#ffffff", "focusColor": "#000080", "focusWidth": 3, "borderWidth": 1, "radius": 0, "buttonRadius": 0, "buttonWidth": 75, "buttonHeight": 25, "inputHeight": 22, "rowHeight": 18}
+```
+
+## 10. Layout
+- Alinhe em uma grade de 8 px, margem de 12 a 16 px, 8 px entre controles.
+- Todo controle visível precisa caber no formulário: x+w ≤ w do form e y+h ≤ h do form. Sem sobreposição (exceto filhos dentro de contêineres).
+- Largura máxima recomendada 760 e altura 560. Controles ocultos podem ficar no rodapé.
+- Botões com pelo menos 80×28 e legendas que caibam neles.
+
+## 11. Dois exemplos completos (válidos e testados)
+### Exemplo A: lista, validação, sub-rotina, laço e segundo formulário modal
+```json
+{
+  "app": "fluxobasic",
+  "forms": [
+    {
+      "name": "Form1", "title": "Lista de compras", "w": 360, "h": 340, "color": "#f0f0f0",
+      "controls": [
+        { "type": "Label", "name": "Label1", "x": 16, "y": 16, "w": 80, "h": 24, "text": "Item:" },
+        { "type": "Text", "name": "txtItem", "x": 100, "y": 14, "w": 244, "h": 28 },
+        { "type": "Command", "name": "cmdAdd", "x": 16, "y": 52, "w": 100, "h": 32, "text": "Adicionar" },
+        { "type": "Command", "name": "cmdClear", "x": 124, "y": 52, "w": 100, "h": 32, "text": "Limpar" },
+        { "type": "Command", "name": "cmdAbout", "x": 244, "y": 52, "w": 100, "h": 32, "text": "Sobre" },
+        { "type": "List", "name": "lstItems", "x": 16, "y": 96, "w": 328, "h": 180, "items": [] },
+        { "type": "Label", "name": "lblTotal", "x": 16, "y": 290, "w": 328, "h": 24, "text": "", "bold": true }
+      ],
+      "procs": {
+        "Form_Load": [ { "t": "call", "name": "Atualizar" } ],
+        "cmdAdd_Click": [
+          { "t": "if", "cond": "Trim(txtItem.Text) = \"\"",
+            "then": [ { "t": "msg", "expr": "\"Digite um item.\"" }, { "t": "exit" } ],
+            "else": [] },
+          { "t": "listAdd", "list": "lstItems", "expr": "Trim(txtItem.Text)" },
+          { "t": "assign", "target": "txtItem.Text", "expr": "\"\"" },
+          { "t": "call", "name": "Atualizar" }
+        ],
+        "cmdClear_Click": [
+          { "t": "listClear", "list": "lstItems" },
+          { "t": "call", "name": "Atualizar" }
+        ],
+        "cmdAbout_Click": [ { "t": "show", "form": "frmSobre", "modal": true } ],
+        "Atualizar": [
+          { "t": "assign", "target": "letras", "expr": "0" },
+          { "t": "for", "v": "i", "from": "1", "to": "lstItems.ListCount", "step": "1", "body": [
+            { "t": "assign", "target": "lstItems.ListIndex", "expr": "i" },
+            { "t": "assign", "target": "letras", "expr": "letras + Len(lstItems.Text)" }
+          ] },
+          { "t": "assign", "target": "lblTotal.Text", "expr": "\"Itens: \" & lstItems.ListCount & \"  Letras: \" & letras" }
+        ]
+      }
+    },
+    {
+      "name": "frmSobre", "title": "Sobre", "w": 260, "h": 130, "color": "#f0f0f0",
+      "controls": [
+        { "type": "Label", "name": "lblInfo", "x": 16, "y": 20, "w": 228, "h": 40, "text": "Exemplo do padrão FluxoBasic." },
+        { "type": "Command", "name": "cmdOk", "x": 80, "y": 78, "w": 100, "h": 32, "text": "OK" }
+      ],
+      "procs": { "cmdOk_Click": [ { "t": "unload", "form": "Me" } ] }
+    }
+  ]
+}
+```
+### Exemplo B: banco de dados com grade e navegador
+```json
+{
+  "app": "fluxobasic",
+  "forms": [
+    {
+      "name": "Form1", "title": "Contatos", "w": 460, "h": 320, "color": "#f0f0f0",
+      "controls": [
+        { "type": "Database", "name": "Database1", "x": 8, "y": 280, "driver": "sqlite", "persist": true,
+          "script": "CREATE TABLE contatos (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, fone TEXT);\nINSERT INTO contatos (nome, fone) VALUES ('Ana', '5551-0001'), ('Bruno', '5551-0002');" },
+        { "type": "Table", "name": "Table1", "x": 48, "y": 280, "database": "Database1", "tablename": "contatos" },
+        { "type": "DataSource", "name": "DataSource1", "x": 88, "y": 280, "dataset": "Table1" },
+        { "type": "DBGrid", "name": "DBGrid1", "x": 16, "y": 16, "w": 428, "h": 180, "datasource": "DataSource1", "columns": "nome|fone" },
+        { "type": "DBNavigator", "name": "DBNavigator1", "x": 16, "y": 204, "w": 428, "h": 30, "datasource": "DataSource1" },
+        { "type": "Label", "name": "lblStatus", "x": 16, "y": 244, "w": 428, "h": 24, "text": "" }
+      ],
+      "procs": {
+        "Form_Load": [ { "t": "call", "name": "Status" } ],
+        "DataSource1_DataChange": [ { "t": "call", "name": "Status" } ],
+        "Status": [
+          { "t": "assign", "target": "lblStatus.Text", "expr": "\"Registro \" & Table1.RecNo & \" de \" & Table1.RecordCount" }
+        ]
+      }
+    }
+  ]
+}
+```
+
+## 12. Conferência obrigatória antes de responder
+1. O JSON é válido e tem "app": "fluxobasic".
+2. Todo `type` está no catálogo; todo bloco `t` está na seção 6 e tem todos os campos obrigatórios, como texto.
+3. Todo procedimento de evento aponta para um controle existente e um evento que o tipo dele possui.
+4. Todo controle citado em expressão ou bloco existe (controle de outro formulário: Form2.Text1).
+5. Toda variável é inicializada antes de ser lida; todo `call` tem a sub-rotina no mesmo formulário.
+6. Textos fixos dentro de expressões estão entre aspas escapadas; concatenação usa &.
+7. Botões, rótulos e caixas de marcação têm `text`; cada Timer tem "enabled": true.
+8. Fora links de vídeo, YouTube e P2P pedidos, nada depende de internet, de arquivo externo ou de função que não está na seção 7.

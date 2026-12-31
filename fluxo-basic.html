@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob: https:; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FluxoBasic</title>
 <style>
@@ -151,6 +151,11 @@ textarea.ctl.Text{resize:none;white-space:pre-wrap}
 .ctl.Equalizer input[type=range]{writing-mode:vertical-lr;direction:rtl;flex:1;min-height:0;width:18px;margin:0;padding:0;border:0;background:transparent}
 .ctl.Playlist button.sel{background:#3B5BDB;color:#fff}
 .ctl.Playlist{user-select:none}
+.ctl.YouTubePlayer{background:#000;color:#eee;display:flex;align-items:center;justify-content:center}
+.ytBox{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.ytBox iframe{flex:1;width:100%;min-height:0;border:0}
+.ytBox p{margin:0;padding:4px 8px;font-size:12px}
+.ytBox a{color:#8ab4ff}
 .ctl.PeerConnect,.ctl.ChatBox,.ctl.FileShare,.ctl.SharedBoard,.ctl.PeerCall{display:flex;flex-direction:column;gap:4px;overflow:auto;border:1px solid var(--sk-inborder,#999);padding:4px}
 .ctl.SharedBoard{padding:0;gap:0}
 :is(.PeerConnect,.ChatBox,.FileShare,.SharedBoard,.PeerCall) .row{display:flex;gap:4px;align-items:center;flex:none;min-width:0}
@@ -1169,6 +1174,10 @@ const I18N = {
   min:['Mínimo','Minimum','Minimo','Mínimo'], max:['Máximo','Maximum','Massimo','Máximo'], position:['Valor','Value','Valore','Valor'], multiline:['Várias linhas','Multiline','Più righe','Varias líneas'], password:['Senha','Password','Password','Contraseña'], stretch:['Esticar','Stretch','Adatta','Estirar'], picture:['Figura','Picture','Figura','Imagen'], thick:['Espessura','Thickness','Spessore','Grosor'],
   media:['Mídia','Media','Multimedia','Multimedia'],
   p2p:['P2P','P2P','P2P','P2P'],
+  YouTubePlayer:['Player do YouTube','YouTube player','Lettore YouTube','Reproductor de YouTube'],
+  link:['Link (https)','Link (https)','Link (https)','Enlace (https)'],
+  ytFile:['O YouTube não toca em páginas abertas direto do disco.','YouTube does not play in pages opened straight from disk.','YouTube non funziona nelle pagine aperte dal disco.','YouTube no funciona en páginas abiertas desde el disco.'],
+  ytOpen:['Abrir no YouTube','Open on YouTube','Apri su YouTube','Abrir en YouTube'],
   logBtn:['Log','Log','Log','Log'], logOn:['Log de execução ativo','Execution log is on','Log di esecuzione attivo','Registro de ejecución activo'], logOff:['Log de execução desligado','Execution log is off','Log di esecuzione disattivato','Registro de ejecución desactivado'],
   logTitle:['Log de execução','Execution log','Log di esecuzione','Registro de ejecución'],
   logEnable:['Registrar a execução','Record execution','Registra l’esecuzione','Registrar la ejecución'],
@@ -1371,7 +1380,7 @@ const PALETTE = [
   ['Win 3.1', ['Outline','TabbedNotebook','Notebook','Header','FilterCombo']],
   ['Data Access', ['Database','ClientDataSet','Table','Query','DataSource']],
   ['Data Controls', ['DBGrid','DBNavigator','DBText','DBEdit','DBMemo','DBImage','DBListBox','DBComboBox','DBCheckBox','DBRadioGroup','DBLookupListBox','DBLookupComboBox','DBRichEdit','DBCtrlGrid']],
-  ['Media', ['VideoPlayer','AudioPlayer','Sprite','Effect','Music','Speech','MediaBar','SeekBar','VolumeBar','Playlist','TimeDisplay','Spectrum','Equalizer','OpenMediaDialog']],
+  ['Media', ['VideoPlayer','YouTubePlayer','AudioPlayer','Sprite','Effect','Music','Speech','MediaBar','SeekBar','VolumeBar','Playlist','TimeDisplay','Spectrum','Equalizer','OpenMediaDialog']],
   ['P2P', ['Peer','PeerConnect','PeerStatus','ChatBox','FileShare','SharedBoard','PeerCall']],
   ['Dialogs', ['OpenDialog','SaveDialog','OpenPictureDialog','SavePictureDialog','OpenTextFileDialog','SaveTextFileDialog','FontDialog','ColorDialog','PrintDialog','FindDialog','ReplaceDialog']]
 ];
@@ -1445,6 +1454,7 @@ const EXTRA = {
   FontDialog: [34, 34, [], '🔤', () => ({ title: '' })],
   ColorDialog: [34, 34, [], '🌈', () => ({ title: '' })],
   VideoPlayer: [320, 200, ['Play','Pause','Ended','TimeUpdate'], '🎬', () => ({ src: '', autoplay: false, loop: false, muted: false, volume: 80, balance: 0, rate: 1, controls: true })],
+  YouTubePlayer: [426, 240, ['Play','Pause','Ended','TimeUpdate'], '▶', () => ({ src: '', autoplay: false, loop: false, muted: false, volume: 80, rate: 1, controls: true })],
   AudioPlayer: [280, 44, ['Play','Pause','Ended','TimeUpdate'], '🎵', () => ({ src: '', autoplay: false, loop: false, muted: false, volume: 80, balance: 0, rate: 1, controls: true })],
   Sprite: [128, 128, ['Play','Pause','Ended','TimeUpdate'], '🎞', () => ({ frames: [], fps: 8, autoplay: true, loop: true, rate: 1, stretch: true })],
   Effect: [220, 64, ['Click', ...['Play','Pause','Ended','TimeUpdate']], '✨', () => ({ src: '', effect: 'bounce', duration: 2, autoplay: true, loop: true, rate: 1 })],
@@ -2052,7 +2062,7 @@ const DATA_CONTROLS = ['DBGrid','DBNavigator','DBText','DBEdit','DBMemo','DBImag
 const isData = c => DATA_ACCESS.includes(c.type) || DATA_CONTROLS.includes(c.type);
 const METHODS = ['Open','Close','Refresh','First','Prior','Next','Last','Insert','Edit','Post','Cancel','Delete','ExecSQL','LoadFromFile','SaveToFile','Reset'];
 /* propriedades que apontam para outro componente */
-const REFS = { peer: ['Peer'], database: ['Database'], dataset: DATASETS, datasource: ['DataSource'], listsource: ['DataSource'], player: ['VideoPlayer','AudioPlayer','Sprite','Effect','Music','Speech'] };
+const REFS = { peer: ['Peer'], database: ['Database'], dataset: DATASETS, datasource: ['DataSource'], listsource: ['DataSource'], player: ['VideoPlayer','YouTubePlayer','AudioPlayer','Sprite','Effect','Music','Speech'] };
 const bound = extra => () => Object.assign({ datasource: '' }, extra);
 Object.assign(EXTRA, {
   Database: [34, 34, [], '🗄', () => ({ driver: 'sqlite', filename: '', script: '', persist: true })],
@@ -2740,14 +2750,16 @@ const IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/;
 /* ================= mídia =================
    Todo player responde à mesma interface (play, pause, stop, seek, time, duration); os controles de mídia
    se ligam a um deles pela propriedade player, como os Data Controls se ligam a um DataSource.
-   Nada vem da rede: os arquivos ficam no projeto (data:) ou são escolhidos na execução (blob:). */
-const PLAYERS = ['VideoPlayer','AudioPlayer','Sprite','Effect','Music','Speech'];
+   Os arquivos ficam no projeto (data:) ou são escolhidos na execução (blob:). A rede só é usada por link https de vídeo no VideoPlayer
+   e pelo YouTubePlayer, e só durante a execução. */
+const PLAYERS = ['VideoPlayer','YouTubePlayer','AudioPlayer','Sprite','Effect','Music','Speech'];
 const MEDIA_LINKED = ['MediaBar','SeekBar','VolumeBar','Playlist','TimeDisplay','Spectrum','Equalizer'];
 const MEDIA = [...PLAYERS, ...MEDIA_LINKED];
 const MEDIA_EVENTS = ['Play','Pause','Ended','TimeUpdate'];
 const MEDIA_METHODS = ['Play','Pause','Stop','Toggle','Restart','Next','Previous','AddFiles','Remove','Clear'];
 const MEDIA_DATA = {
-  VideoPlayer: /^data:video\/[\w.+-]+[;,]/,
+  VideoPlayer: { test: v => /^data:video\/[\w.+-]+[;,]/.test(v) || VIDEO_LINK.test(v) },
+  YouTubePlayer: { test: v => !!ytId(v) },
   AudioPlayer: /^data:(audio\/[\w.+-]+|video\/(mp4|webm|ogg))[;,]/,
   Effect: IMAGE, Playlist: /^(data:(audio|video)\/[\w.+-]+[;,]|notes:\d)/
 };
@@ -2777,14 +2789,93 @@ function parseNotes(text, tempo) {
   return { notes: out, length: at };
 }
 
+/* ---------- rede: só links https de vídeo no VideoPlayer e o player incorporado do YouTube ---------- */
+const VIDEO_LINK = /^https:\/\/[^\s"'<>\\]+\.(mp4|webm|ogv|m4v|mov)([?#][^\s"'<>]*)?$/i;
+const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+/* aceita o código de 11 caracteres ou um endereço do próprio YouTube; qualquer outro site é recusado */
+function ytId(value) {
+  const text = String(value).trim();
+  if (/^[\w-]{11}$/.test(text)) return text;
+  let url;
+  try { url = new URL(/^https?:/i.test(text) ? text : 'https://' + text); } catch (e) { return ''; }
+  const host = url.hostname.replace(/^(www|m|music)\./, ''), path = url.pathname.split('/').filter(Boolean);
+  const id = host === 'youtu.be' ? path[0] : host === 'youtube.com' || host === 'youtube-nocookie.com' ? (['embed','shorts','live','v'].includes(path[0]) ? path[1] : url.searchParams.get('v')) : '';
+  return /^[\w-]{11}$/.test(id || '') ? id : '';
+}
+/* o player do YouTube é um iframe: os comandos e a situação vão e voltam por mensagens */
+function youtubeEngine(c) {
+  const box = el('div', { className: 'ytBox' });
+  let frame = null, shown = '', ready = false, wanted = false, state = -1, at = 0, total = 0, hello = null, sent = '';
+  const send = (func, ...args) => { if (frame && ready) frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN); };
+  const settings = () => {
+    const now = [c.volume, !!c.muted, c.rate].join();
+    if (!ready || now === sent) return;
+    sent = now; send('setVolume', Math.min(100, Math.max(0, c.volume))); send(c.muted ? 'mute' : 'unMute'); send('setPlaybackRate', c.rate || 1);
+  };
+  const listen = e => {
+    if (!frame || e.source !== frame.contentWindow || e.origin !== YT_ORIGIN || api.dead) return;
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    clearInterval(hello);
+    if (!ready) { ready = true; sent = ''; settings(); if (wanted) send('playVideo'); }
+    const info = m && m.info;
+    if (!info || typeof info !== 'object') { if (m && m.event === 'onStateChange') changed(info); return; }
+    if (Number.isFinite(info.duration)) total = info.duration;
+    if (Number.isFinite(info.currentTime) && Math.abs(info.currentTime - at) >= .25) { at = info.currentTime; mediaNotify(c, 'TimeUpdate'); }
+    if (Number.isFinite(info.playerState)) changed(info.playerState);
+  };
+  const changed = next => {
+    if (!Number.isFinite(next) || next === state) return;
+    state = next;
+    if (next === 1) mediaNotify(c, 'Play');
+    else if (next === 2) { wanted = false; mediaNotify(c, 'Pause'); }
+    else if (next === 0) { if (c.loop) { send('seekTo', 0, true); send('playVideo'); } else { wanted = false; mediaNotify(c, 'Ended'); } }
+  };
+  const load = id => {
+    shown = id; ready = false; state = -1; at = total = 0; clearInterval(hello);
+    box.replaceChildren(); frame = null;
+    if (!id) return;
+    /* aberto direto do disco não há endereço de origem e o YouTube recusa o player: fica só o aviso, sem contatar o Google */
+    if (!/^https?:$/.test(location.protocol)) { box.append(el('p', {}, t('ytFile') + ' ', el('a', { href: 'https://www.youtube.com/watch?v=' + id, target: '_blank', rel: 'noopener noreferrer' }, t('ytOpen')))); return; }
+    const query = new URLSearchParams({ enablejsapi: 1, playsinline: 1, rel: 0, controls: c.controls ? 1 : 0, autoplay: wanted ? 1 : 0, origin: location.origin });
+    frame = el('iframe', { title: 'YouTube', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen' });
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = `${YT_ORIGIN}/embed/${id}?${query}`;
+    /* cada carga do iframe zera a conversa: pede o aviso até o player responder */
+    frame.addEventListener('load', () => {
+      ready = false; clearInterval(hello);
+      let tries = 0;
+      hello = setInterval(() => { if (++tries > 40 || !frame) clearInterval(hello); else frame.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), YT_ORIGIN); }, 250);
+    });
+    box.append(frame);
+  };
+  addEventListener('message', listen);
+  const api = {
+    element: box, dead: false,
+    play() { if (!ytId(c.src)) return; wanted = true; api.apply(); send('playVideo'); },
+    pause() { wanted = false; send('pauseVideo'); },
+    stop() { wanted = false; at = 0; state = -1; send('stopVideo'); },
+    playing: () => state === 1 || state === 3,
+    time: () => at,
+    duration: () => total,
+    seek(s) { at = Math.max(0, s); send('seekTo', at, true); },
+    apply() { const id = ytId(c.src); if (id !== shown) load(id); else settings(); },
+    destroy() { api.dead = true; clearInterval(hello); removeEventListener('message', listen); box.replaceChildren(); frame = null; shown = ''; }
+  };
+  return api;
+}
+
 /* motor de vídeo e áudio: o próprio elemento do navegador */
 function tagEngine(c, tag) {
-  const m = el(tag, { preload: 'metadata', className: 'mediaEl' });
-  if (tag === 'video') m.playsInline = true;
+  let m;
+  const create = () => { m = el(tag, { preload: 'metadata', className: 'mediaEl' }); if (tag === 'video') m.playsInline = true; };
+  create();
   const api = {
     element: m, dead: false,
     play() { if (!c.src) return; if (needsChain(c)) api.route(); if (api.routed) audioCtx(); m.play().catch(() => {}); },
     route() {
+      /* vídeo de outro site sem permissão CORS sairia mudo pelo Web Audio */
+      if (/^https:/i.test(c.src)) return;
       if (!api.routed) { const ch = chainOf(c); if (!ch) return; try { audioContext.createMediaElementSource(m).connect(ch.input); api.routed = true; } catch (e) { return; } }
       audioCtx(); tune(c);
     },
@@ -2795,6 +2886,7 @@ function tagEngine(c, tag) {
     seek(s) { if (m.readyState) m.currentTime = Math.min(api.duration() || 0, Math.max(0, s)); else api.wanted = s; },
     duration: () => Number.isFinite(m.duration) ? m.duration : 0,
     apply() {
+      if (api.routed && /^https:/i.test(c.src)) { const old = m; old.pause(); create(); bind(); old.replaceWith(m); api.element = m; api.routed = false; }
       if ((m.dataset.src || '') !== c.src) { m.dataset.src = c.src; if (c.src) m.src = c.src.startsWith('notes:') ? synthWav(c.src) : c.src; else { m.removeAttribute('src'); m.load(); } }
       if (api.routed) tune(c); else if (c.balance && !m.paused) api.route();
       m.volume = Math.min(100, Math.max(0, c.volume)) / 100; m.muted = !!c.muted; m.loop = !!c.loop;
@@ -2802,7 +2894,8 @@ function tagEngine(c, tag) {
     },
     destroy() { api.dead = true; m.pause(); m.removeAttribute('src'); m.load(); }
   };
-  const on = (name, fn) => m.addEventListener(name, () => { if (!api.dead) fn(); });
+  const bind = () => {
+  const own = m, on = (name, fn) => own.addEventListener(name, () => { if (!api.dead && own === m) fn(); });
   on('play', () => mediaNotify(c, 'Play'));
   on('pause', () => mediaNotify(c, m.ended ? null : 'Pause'));
   on('ended', () => mediaNotify(c, 'Ended'));
@@ -2811,6 +2904,8 @@ function tagEngine(c, tag) {
   on('volumechange', () => { c.volume = Math.round(m.volume * 100); c.muted = m.muted; mediaNotify(c); });
   on('seeked', () => mediaNotify(c));
   on('error', () => { if (c.src) output(`${c.name}: ${t('mediaBad')}`, true); });
+  };
+  bind();
   return api;
 }
 
@@ -2952,7 +3047,7 @@ function speechEngine(c) {
 function engine(c) {
   let e = engines.get(c);
   if (!e) {
-    e = c.type === 'VideoPlayer' ? tagEngine(c, 'video') : c.type === 'AudioPlayer' ? tagEngine(c, 'audio')
+    e = c.type === 'VideoPlayer' ? tagEngine(c, 'video') : c.type === 'YouTubePlayer' ? youtubeEngine(c) : c.type === 'AudioPlayer' ? tagEngine(c, 'audio')
       : c.type === 'Sprite' ? spriteEngine(c) : c.type === 'Effect' ? effectEngine(c) : c.type === 'Music' ? musicEngine(c) : speechEngine(c);
     if (!e.route) e.route = () => {};
     engines.set(c, e); R.media.add(e); e.apply();
@@ -3304,6 +3399,11 @@ function paintMedia(node, c, running) {
     const e = engine(c);
     if (e.element.parentNode !== node) node.replaceChildren(e.element);
     e.apply(); e.element.style.pointerEvents = c.enabled ? '' : 'none';
+  } else if (c.type === 'YouTubePlayer') {
+    if (!running) { node.replaceChildren(placeholder(c.src ? clip(c.src, 40) : t('noMedia'))); return; }
+    const e = engine(c);
+    if (e.element.parentNode !== node) node.replaceChildren(e.element);
+    e.apply(); e.element.style.pointerEvents = c.enabled ? '' : 'none';
   } else if (c.type === 'Sprite') {
     if (!running) { node.replaceChildren(c.frames.length ? el('img', { src: c.frames[0], alt: c.name, draggable: false, className: c.stretch ? 'stretch' : '' }) : placeholder()); return; }
     const e = engine(c);
@@ -3401,7 +3501,10 @@ function mediaFields(c, live) {
   const out = [];
   for (const [k, v] of Object.entries(ownProps(c.type))) {
     const set = x => { c[k] = x; live(); };
-    if (k === 'src') {
+    const link = () => field('link', /^data:/.test(c.src) ? '' : c.src, x => { const v = x.trim(); if (!v || srcOk(c.type, v)) set(v); });
+    if (k === 'src' && c.type === 'YouTubePlayer') out.push(link());
+    else if (k === 'src') {
+      if (c.type === 'VideoPlayer') out.push(link());
       const accept = c.type === 'VideoPlayer' ? 'video/*' : c.type === 'AudioPlayer' ? 'audio/*,video/mp4,video/webm' : 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml';
       out.push(picker('src', 'mediaFile', accept, false, (files, data) => { if (srcOk(c.type, data[0])) c.src = data[0]; else toast(t('mediaBad')); }));
       if (c.src) out.push(clear(() => { c.src = ''; }));
@@ -10895,7 +10998,7 @@ function multiFields(list, live) {
   });
   return out;
 }
-const NOTEXT = ['SharedBoard','PeerCall','TimeDisplay','Spectrum','Equalizer','VideoPlayer','AudioPlayer','Sprite','VolumeBar','Shape','Image','Line','Progress','HScroll','VScroll','Bevel','TrackBar','Animate','PaintBox','DrawGrid'];
+const NOTEXT = ['YouTubePlayer','SharedBoard','PeerCall','TimeDisplay','Spectrum','Equalizer','VideoPlayer','AudioPlayer','Sprite','VolumeBar','Shape','Image','Line','Progress','HScroll','VScroll','Bevel','TrackBar','Animate','PaintBox','DrawGrid'];
 /* editores das propriedades próprias: o tipo do valor escolhe o campo */
 function ownFields(c, check, num, live) {
   if (MEDIA.includes(c.type)) return mediaFields(c, live);
@@ -11041,7 +11144,7 @@ function render() {
   $('bRun').textContent = t(running && R.step ? 'cont' : 'run');
   $('bStop').disabled = !running;
   logButton();
-  if (running) { $('designer').replaceChildren(R.desk); }
+  if (running) { if (R.desk.parentNode !== $('designer')) $('designer').replaceChildren(R.desk); }
   else if (tab === 'form') renderDesigner();
   if (!running && tab === 'flow') { emptyList = F().procs[proc] ? null : []; drawFlow($('flow'), F().procs[proc] || emptyList, true); }
   if (!running && tab === 'code') $('code').firstChild.textContent = allCode();
