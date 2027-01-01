@@ -2028,6 +2028,7 @@ const I18N = {
   subName:['Nome do procedimento','Procedure name','Nome della procedura','Nombre del procedimiento'],
   badName:['Nome inválido ou já usado. Use letras, números e _.','Invalid or duplicate name. Use letters, digits and _.','Nome non valido o già usato. Usa lettere, cifre e _.','Nombre no válido o repetido. Use letras, números y _.'],
   replace:['Substituir o projeto atual? Desfazer o traz de volta.','Replace the current project? Undo brings it back.','Sostituire il progetto attuale? Annulla lo ripristina.','¿Reemplazar el proyecto actual? Deshacer lo recupera.'],
+  exFail:['Não foi possível carregar o exemplo.','Could not load the example.','Impossibile caricare l’esempio.','No se pudo cargar el ejemplo.'],
   badFile:['Este arquivo não é um projeto FluxoBasic.','This file is not a FluxoBasic project.','Questo file non è un progetto FluxoBasic.','Este archivo no es un proyecto FluxoBasic.'],
   started:['— executando —','— running —','— in esecuzione —','— ejecutando —'], stopped:['— encerrado —','— stopped —','— terminato —','— detenido —'],
   errorIn:['Erro em','Error in','Errore in','Error en'],
@@ -4750,7 +4751,7 @@ function readProject(o) {
 }
 
 /* ================= exemplos ================= */
-/* os exemplos são projetos em JSON em fluxo-basic-exemplos/<idioma>/, abertos pelo botão Abrir; o "Olá, mundo" carrega na primeira visita */
+/* os exemplos são projetos em JSON em fluxo-basic-exemplos/<idioma>/, abertos pelo botão Abrir ou por um link ?exemplo=<nome>; o "Olá, mundo" carrega na primeira visita */
 async function loadExample(key) {
   const r = await fetch(`fluxo-basic-exemplos/${lang}/${key}.json`);
   if (!r.ok) throw new Error(r.status);
@@ -6499,7 +6500,13 @@ if (EMBEDDED) {
   if (first) project = emptyProject();
   formName = project.forms[0].name;
   applyLang();
-  if (first && location.protocol !== 'file:') {
+  /* ?exemplo=exCalc48 abre o exemplo; o nome sai do endereço para que recarregar não desfaça as alterações */
+  const asked = new URLSearchParams(location.search).get('exemplo');
+  if (asked !== null) {
+    window.history.replaceState(null, '', location.pathname + location.hash);
+    if (/^ex[A-Za-z0-9]{1,30}$/.test(asked)) loadExample(asked).then(next => { if (!R) openProject(next); }).catch(() => toast(t('exFail')));
+    else toast(t('exFail'));
+  } else if (first && location.protocol !== 'file:') {
     const blank = JSON.stringify(project);
     loadExample('exHello').then(next => { if (!R && JSON.stringify(project) === blank) { project = next; formName = project.forms[0].name; render(); } }).catch(() => {});
   }
