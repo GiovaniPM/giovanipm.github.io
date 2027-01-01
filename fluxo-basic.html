@@ -204,6 +204,10 @@ textarea.ctl.Text{resize:none;white-space:pre-wrap}
 .ctl.MonthCalendar div button{border:0;background:transparent;padding:0;border-radius:3px}
 .ctl.MonthCalendar div button.sel{background:#3B5BDB;color:#fff;border:0}
 .ctl.PaintBox{border:1px solid #999;background:#fff}
+.ctl.ColumnChart,.ctl.BarChart,.ctl.LineChart,.ctl.AreaChart,.ctl.StepChart,.ctl.ComboChart,.ctl.ParetoChart,.ctl.WaterfallChart,.ctl.HistogramChart,.ctl.ScatterChart,.ctl.BubbleChart,.ctl.CandleChart,.ctl.BoxPlotChart,.ctl.PieChart,.ctl.DonutChart,.ctl.PolarChart,.ctl.RadarChart,.ctl.GaugeChart,.ctl.ThermometerChart,.ctl.FunnelChart,.ctl.PyramidChart,.ctl.HeatMapChart,.ctl.TreeMapChart,.ctl.Draw{background:#fff;color:#222;border:1px solid #ddd}
+.ctl.HP48Screen{display:flex;align-items:center;justify-content:center;background:#c3cbab}
+.ctl canvas,.ctl svg{display:block}
+#designer .ctl:not(.live)>canvas,#designer .ctl:not(.live)>svg{pointer-events:none}
 .ctl.PaintBox svg{display:block}
 .ctl.DBText{border:1px inset #ccc;padding:2px 4px;overflow:hidden;white-space:nowrap}
 .ctl.DBEdit input,.ctl.DBMemo textarea,.ctl.DBRichEdit textarea,.ctl.DBComboBox select,.ctl.DBLookupComboBox select{width:100%;height:100%;min-width:0;resize:none;font-weight:inherit;font-style:inherit}
@@ -1493,6 +1497,11 @@ const RPL = (() => {
       if (what === 'cst') { const v = lookup(m, 'CST'); if (!v || v.dir) return []; const o = parse(v)[0]; return (o.t === 'l' ? o.v : [o]).map(x => x.t === 'n' || x.t === 'a' ? x.n + '|v:' + x.n : text(x) + '|t:' + text(x) + ' '); }
       return '';
     },
+    /* expressão algébrica compilada para desenho: devolve f(variáveis) -> número ou NaN */
+    compile(src, unit) {
+      const tree = alg(String(src).replace(/\bsqrt(?=\s*\()/gi, '√').replace(/\bpi\b/gi, 'π')), m = { angle: unit === 'DEG' ? 'DEG' : 'RAD', home: {}, path: [] };
+      return vars => { try { const v = calc(tree, m, vars); return Number.isFinite(v) ? v : NaN; } catch (e) { return NaN; } };
+    },
     /* para o gráfico: y = EQ(X); "" quando não existe */
     f(mem, x) {
       const m = load(mem), eq = lookup(m, 'EQ');
@@ -1711,6 +1720,67 @@ const Lang = (() => {
 
 /* ================= textos ================= */
 const I18N = {
+  ColumnChart:['Gráfico de colunas','Column chart','Grafico a colonne','Gráfico de columnas'],
+  BarChart:['Gráfico de barras','Bar chart','Grafico a barre','Gráfico de barras'],
+  LineChart:['Gráfico de linhas','Line chart','Grafico a linee','Gráfico de líneas'],
+  AreaChart:['Gráfico de área','Area chart','Grafico ad area','Gráfico de área'],
+  StepChart:['Gráfico em degraus','Step chart','Grafico a gradini','Gráfico escalonado'],
+  ComboChart:['Colunas com linha','Column and line chart','Colonne con linea','Columnas con línea'],
+  ParetoChart:['Gráfico de Pareto','Pareto chart','Diagramma di Pareto','Diagrama de Pareto'],
+  WaterfallChart:['Gráfico cascata','Waterfall chart','Grafico a cascata','Gráfico de cascada'],
+  HistogramChart:['Histograma','Histogram','Istogramma','Histograma'],
+  ScatterChart:['Dispersão','Scatter chart','Grafico a dispersione','Gráfico de dispersión'],
+  BubbleChart:['Bolhas','Bubble chart','Grafico a bolle','Gráfico de burbujas'],
+  CandleChart:['Velas (candlestick)','Candlestick chart','Grafico a candele','Gráfico de velas'],
+  BoxPlotChart:['Diagrama de caixa','Box plot','Diagramma a scatola','Diagrama de caja'],
+  PieChart:['Pizza','Pie chart','Grafico a torta','Gráfico circular'],
+  DonutChart:['Rosca','Donut chart','Grafico ad anello','Gráfico de anillo'],
+  PolarChart:['Área polar','Polar area chart','Grafico ad area polare','Gráfico de área polar'],
+  RadarChart:['Radar','Radar chart','Grafico radar','Gráfico de radar'],
+  GaugeChart:['Velocímetro','Gauge','Indicatore a lancetta','Velocímetro'],
+  ThermometerChart:['Termômetro','Thermometer','Termometro','Termómetro'],
+  FunnelChart:['Funil','Funnel chart','Grafico a imbuto','Gráfico de embudo'],
+  PyramidChart:['Pirâmide','Pyramid chart','Grafico a piramide','Gráfico de pirámide'],
+  HeatMapChart:['Mapa de calor','Heat map','Mappa di calore','Mapa de calor'],
+  TreeMapChart:['Mapa de árvore','Treemap','Mappa ad albero','Mapa de árbol'],
+  HP48Screen:['Tela gráfica HP 48G','HP 48G graphics screen','Schermo grafico HP 48G','Pantalla gráfica HP 48G'],
+  Draw:['Desenho de equações 2D/3D','2D/3D equation plot','Disegno di equazioni 2D/3D','Dibujo de ecuaciones 2D/3D'],
+  labels:['Rótulos','Labels','Etichette','Etiquetas'],
+  values:['Valores (uma série por linha)','Values (one series per line)','Valori (una serie per riga)','Valores (una serie por línea)'],
+  threed:['3D','3D','3D','3D'],
+  legend:['Legenda','Legend','Legenda','Leyenda'],
+  showvalues:['Mostrar valores','Show values','Mostra valori','Mostrar valores'],
+  palette:['Paleta','Palette','Tavolozza','Paleta'],
+  depth:['Profundidade 3D','3D depth','Profondità 3D','Profundidad 3D'],
+  elevation:['Inclinação (graus)','Elevation (degrees)','Inclinazione (gradi)','Inclinación (grados)'],
+  stacked:['Empilhado','Stacked','Impilato','Apilado'],
+  smooth:['Suavizado','Smooth','Curvo','Suavizado'],
+  range:['Faixa (mín, máx)','Range (min, max)','Intervallo (min, max)','Rango (mín, máx)'],
+  bins:['Classes','Bins','Classi','Clases'],
+  hole:['Furo (%)','Hole (%)','Foro (%)','Agujero (%)'],
+  equation:['Equações (EQ)','Equations (EQ)','Equazioni (EQ)','Ecuaciones (EQ)'],
+  equations:['Equações (uma por linha)','Equations (one per line)','Equazioni (una per riga)','Ecuaciones (una por línea)'],
+  plottype:['Tipo de gráfico','Plot type','Tipo di grafico','Tipo de gráfico'],
+  angleunit:['Ângulo','Angle','Angolo','Ángulo'],
+  xrange:['Faixa de X','X range','Intervallo X','Rango de X'],
+  yrange:['Faixa de Y','Y range','Intervallo Y','Rango de Y'],
+  zrange:['Faixa de Z (vazio: automática)','Z range (empty: automatic)','Intervallo Z (vuoto: automatico)','Rango de Z (vacío: automático)'],
+  trange:['Faixa de t / u','t / u range','Intervallo t / u','Rango t / u'],
+  vrange:['Faixa de v','v range','Intervallo v','Rango de v'],
+  indep:['Faixa do parâmetro','Parameter range','Intervallo del parametro','Rango del parámetro'],
+  res:['Passo em pontos (0: todos)','Step in pixels (0: all)','Passo in punti (0: tutti)','Paso en puntos (0: todos)'],
+  initial:['Valor inicial (EDO)','Initial value (ODE)','Valore iniziale (EDO)','Valor inicial (EDO)'],
+  points:['Dados (x, y por linha)','Data (x, y per line)','Dati (x, y per riga)','Datos (x, y por línea)'],
+  axes:['Eixos','Axes','Assi','Ejes'],
+  connect:['Ligar os pontos','Connect points','Collega i punti','Unir los puntos'],
+  showmenu:['Mostrar menu','Show menu','Mostra menu','Mostrar menú'],
+  autodraw:['Desenhar ao mudar','Draw on change','Disegna alle modifiche','Dibujar al cambiar'],
+  command:['Comando inicial','Command','Comando','Comando'],
+  kind:['Tipo de equação','Equation kind','Tipo di equazione','Tipo de ecuación'],
+  resolution:['Resolução 3D','3D resolution','Risoluzione 3D','Resolución 3D'],
+  shade:['Superfície','Surface','Superficie','Superficie'],
+  grid:['Grade','Grid','Griglia','Cuadrícula'],
+  rotation:['Rotação (graus)','Rotation (degrees)','Rotazione (gradi)','Rotación (grados)'],
   data:['Dados','Data','Dati','Datos'],
   method:['Método','Method','Metodo','Método'],
   Database:['Banco de dados','Database','Database','Base de datos'],
@@ -2084,6 +2154,7 @@ const PALETTE = [
   ['Win 3.1', ['Outline','TabbedNotebook','Notebook','Header','FilterCombo']],
   ['Data Access', ['Database','ClientDataSet','Table','Query','DataSource']],
   ['Data Controls', ['DBGrid','DBNavigator','DBText','DBEdit','DBMemo','DBImage','DBListBox','DBComboBox','DBCheckBox','DBRadioGroup','DBLookupListBox','DBLookupComboBox','DBRichEdit','DBCtrlGrid']],
+  ['Graphic', ['ColumnChart','BarChart','LineChart','AreaChart','StepChart','ComboChart','ParetoChart','WaterfallChart','HistogramChart','ScatterChart','BubbleChart','CandleChart','BoxPlotChart','PieChart','DonutChart','PolarChart','RadarChart','GaugeChart','ThermometerChart','FunnelChart','PyramidChart','HeatMapChart','TreeMapChart','HP48Screen','Draw']],
   ['Media', ['VideoPlayer','YouTubePlayer','AudioPlayer','Sprite','Effect','Music','Speech','MediaBar','SeekBar','VolumeBar','Playlist','TimeDisplay','Spectrum','Equalizer','OpenMediaDialog']],
   ['P2P', ['Peer','PeerConnect','PeerStatus','ChatBox','FileShare','SharedBoard','PeerCall']],
   ['Dialogs', ['OpenDialog','SaveDialog','OpenPictureDialog','SavePictureDialog','OpenTextFileDialog','SaveTextFileDialog','FontDialog','ColorDialog','PrintDialog','FindDialog','ReplaceDialog']]
@@ -2091,7 +2162,7 @@ const PALETTE = [
 /* itens da paleta que são um controle existente já configurado */
 const PRESET = { Memo: ['Text', { multiline: true, w: 180, h: 80 }] };
 const DELPHI = { MediaBar: 'TMediaPlayer', Text: 'TEdit', Command: 'TButton', Check: 'TCheckBox', Option: 'TRadioButton', List: 'TListBox', Combo: 'TComboBox', HScroll: 'TScrollBar', VScroll: 'TScrollBar', Frame: 'TGroupBox', CheckList: 'TCheckListBox', ValueList: 'TValueListEditor', ColorList: 'TColorListBox', Progress: 'TProgressBar', DatePicker: 'TDateTimePicker', FilterCombo: 'TFilterComboBox', Database: 'TFDConnection', Table: 'TFDTable', Query: 'TFDQuery', Line: '—' };
-const delphi = k => DELPHI[k] || 'T' + k;
+const delphi = k => DELPHI[k] || (/Chart$/.test(k) ? 'TChart' : k === 'HP48Screen' ? 'HP 48G' : k === 'Draw' ? 'Canvas' : 'T' + k);
 
 const DIALOGS = [...PALETTE.find(g => g[0] === 'Dialogs')[1], 'OpenMediaDialog'];
 const PAGED = ['PageControl','TabbedNotebook','Notebook'];
@@ -2103,7 +2174,7 @@ const GLYPHS = { none: '', ok: '✔', cancel: '✖', yes: '👍', no: '👎', he
 const FONTS = ['', 'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Times New Roman', 'Georgia', 'Courier New', 'Consolas', 'Comic Sans MS', 'Impact', 'serif', 'sans-serif', 'monospace'];
 const fontList = current => FONTS.includes(current) ? FONTS : [...FONTS, current];
 const cssFont = name => { const n = String(name || '').replace(/["\\;]/g, '').trim(); return !n ? '' : /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i.test(n) ? n : `"${n}", sans-serif`; };
-const ENUMS = { transport: ['webrtc','tabs'], glyph: Object.keys(GLYPHS), align: ['left','center','right'], style: ['lowered','raised'], wave: ['square','sine','triangle','sawtooth'], mode: ['volume','balance'], view: ['bars','scope'], preset: ['Flat','Rock','Pop','Jazz','Classical','Bass','Treble','Custom'], effect: ['none','bounce','spin','pulse','fade','slide','marquee','shake'], driver: ['sqlite','json'] };
+const ENUMS = { transport: ['webrtc','tabs'], glyph: Object.keys(GLYPHS), align: ['left','center','right'], style: ['lowered','raised'], wave: ['square','sine','triangle','sawtooth'], mode: ['volume','balance'], view: ['bars','scope'], preset: ['Flat','Rock','Pop','Jazz','Classical','Bass','Treble','Custom'], effect: ['none','bounce','spin','pulse','fade','slide','marquee','shake'], driver: ['sqlite','json'], ...{ palette: ['vivid','pastel','ocean','warm','gray'], plottype: ['function','polar','parametric','conic','truth','diffeq','scatter','bar','histogram'], angleunit: ['RAD','DEG'], kind: ['auto','function','polar','parametric','implicit','surface'], shade: ['shaded','wireframe','both'] } };
 const SHAPES = ['rect','ellipse','line','text','clear'];
 
 const colors = () => [T('Preto','Black','Nero','Negro') + '|#000000', T('Vermelho','Red','Rosso','Rojo') + '|#d62828', T('Verde','Green','Verde','Verde') + '|#2a9d3f', T('Azul','Blue','Blu','Azul') + '|#1d4ed8', T('Amarelo','Yellow','Giallo','Amarillo') + '|#ffd60a', T('Branco','White','Bianco','Blanco') + '|#ffffff'];
@@ -2183,6 +2254,780 @@ const EXTRA = {
   FindDialog: [34, 34, [], '🔍', () => ({ title: '', findtext: '', matchcase: false })],
   ReplaceDialog: [34, 34, [], '🔁', () => ({ title: '', findtext: '', replacetext: '', matchcase: false })]
 };
+
+/* ================= gráficos: gráficos de dados (2D e 3D), tela da HP 48G e desenho de equações =================
+   Tudo desenhado aqui, em SVG (gráficos) e canvas (tela e equações), sem biblioteca. As equações usam o
+   interpretador algébrico da biblioteca RPL: não há eval. */
+const GFX = (() => {
+  const CHARTS = ['ColumnChart','BarChart','LineChart','AreaChart','StepChart','ComboChart','ParetoChart','WaterfallChart','HistogramChart',
+    'ScatterChart','BubbleChart','CandleChart','BoxPlotChart','PieChart','DonutChart','PolarChart','RadarChart','GaugeChart','ThermometerChart',
+    'FunnelChart','PyramidChart','HeatMapChart','TreeMapChart'];
+  const ALL = [...CHARTS, 'HP48Screen', 'Draw'];
+  const PALETTES = {
+    vivid: ['#3B5BDB','#F08C00','#2B8A3E','#C92A2A','#7048E8','#0C8599','#D6336C','#5C940D'],
+    pastel: ['#8EA7F0','#FFC078','#8CD9A0','#FFA8A8','#C0AFF5','#86D6E0','#F7A8C4','#C0E58A'],
+    ocean: ['#0B4F8A','#1C7ED6','#15AABF','#0CA678','#5C7CFA','#66D9E8','#364FC7','#099268'],
+    warm: ['#C92A2A','#E8590C','#F59F00','#D6336C','#A61E4D','#FF8787','#D9480F','#FAB005'],
+    gray: ['#212529','#495057','#868E96','#ADB5BD','#343A40','#6C757D','#CED4DA','#5C636A']
+  };
+  const RANGES = { depth: [2, 60], elevation: [5, 90], rotation: [-180, 180], bins: [1, 100], hole: [10, 90], resolution: [8, 80], res: [0, 20], value: [-1e12, 1e12] };
+  const ENUMS = { palette: Object.keys(PALETTES), plottype: ['function','polar','parametric','conic','truth','diffeq','scatter','bar','histogram'],
+    angleunit: ['RAD','DEG'], kind: ['auto','function','polar','parametric','implicit','surface'], shade: ['shaded','wireframe','both'] };
+  const AREAS = ['values','equations','equation','points'];
+  const ICONS = { ColumnChart: '📊', BarChart: '▤', LineChart: '📈', AreaChart: '◭', StepChart: '⌐', ComboChart: '⨁', ParetoChart: '◣', WaterfallChart: '▙', HistogramChart: '▇', ScatterChart: '⁘', BubbleChart: '◍', CandleChart: '╫', BoxPlotChart: '⊟', PieChart: '◔', DonutChart: '◎', PolarChart: '✺', RadarChart: '⬠', GaugeChart: '◠', ThermometerChart: '🌡', FunnelChart: '▽', PyramidChart: '△', HeatMapChart: '▦', TreeMapChart: '▣', HP48Screen: '⌗', Draw: '∿' };
+
+  function defs(T) {
+    const months = T('Jan, Fev, Mar, Abr, Mai, Jun','Jan, Feb, Mar, Apr, May, Jun','Gen, Feb, Mar, Apr, Mag, Giu','Ene, Feb, Mar, Abr, May, Jun');
+    const two = `2025: 12, 19, 9, 22, 17, 25\n2026: 15, 14, 18, 20, 24, 28`;
+    const one = '34, 27, 19, 12, 8';
+    const parts = 'A, B, C, D, E';
+    const chart = (labels, values, more) => () => Object.assign({ title: '', labels, values, threed: false, legend: true, showvalues: false, palette: 'vivid', depth: 16 }, more || {});
+    const D = {
+      ColumnChart: chart(months, two, { stacked: false }), BarChart: chart(months, two, { stacked: false }), LineChart: chart(months, two, { smooth: false }),
+      AreaChart: chart(months, two, { stacked: false, smooth: false }), StepChart: chart(months, two), ComboChart: chart(months, two), ParetoChart: chart(parts, '12, 45, 8, 27, 5'),
+      WaterfallChart: chart(months, '100, 35, -20, 40, -55, 25'), HistogramChart: chart('', '3,5,7,8,8,9,10,11,11,11,12,12,13,14,14,15,17,18,21,24', { bins: 7 }),
+      ScatterChart: chart('', '1, 3\n2, 5\n3, 4\n4, 8\n5, 7\n6, 11\n7, 10'), BubbleChart: chart('', '1, 3, 8\n2, 6, 20\n3, 4, 5\n4, 8, 14\n5, 5, 30'),
+      CandleChart: chart(months, '10, 15, 8, 13\n13, 18, 12, 17\n17, 19, 11, 12\n12, 16, 10, 15\n15, 22, 14, 21\n21, 23, 17, 18'),
+      BoxPlotChart: chart('A, B, C', '7,8,9,10,12,13,15,22\n4,6,7,7,8,9,11,12\n10,13,14,16,18,19,21,30'),
+      PieChart: chart(parts, one, { elevation: 35 }), DonutChart: chart(parts, one, { elevation: 35, hole: 55 }), PolarChart: chart(parts, one, { elevation: 35 }),
+      RadarChart: chart(T('Força, Agilidade, Vigor, Técnica, Foco','Strength, Agility, Stamina, Skill, Focus','Forza, Agilità, Vigore, Tecnica, Concentrazione','Fuerza, Agilidad, Vigor, Técnica, Enfoque'), '8, 6, 7, 5, 9\n5, 9, 6, 8, 6', { elevation: 55 }),
+      GaugeChart: chart('', '', { value: 68, range: '0, 100' }), ThermometerChart: chart('', '', { value: 36.5, range: '30, 45' }),
+      FunnelChart: chart(T('Visitas, Contatos, Propostas, Vendas','Visits, Leads, Proposals, Sales','Visite, Contatti, Proposte, Vendite','Visitas, Contactos, Propuestas, Ventas'), '1000, 620, 300, 140'),
+      PyramidChart: chart(parts, '10, 20, 30, 45, 60'), HeatMapChart: chart(T('Seg, Ter, Qua, Qui, Sex','Mon, Tue, Wed, Thu, Fri','Lun, Mar, Mer, Gio, Ven','Lun, Mar, Mié, Jue, Vie'), '8h: 3, 5, 2, 6, 4\n12h: 7, 9, 6, 8, 5\n18h: 4, 6, 9, 7, 2'),
+      TreeMapChart: chart(parts, '48, 26, 14, 8, 4')
+    };
+    const out = {};
+    for (const k of CHARTS) out[k] = [k === 'GaugeChart' ? 220 : k === 'ThermometerChart' ? 90 : 320, k === 'GaugeChart' ? 170 : 220, ['Click'], ICONS[k], D[k]];
+    out.HP48Screen = [393, 192, ['Click','Change'], ICONS.HP48Screen, () => ({ equation: 'SIN(X)', plottype: 'function', angleunit: 'RAD', xrange: '-6.5, 6.5', yrange: '-1.6, 1.6', indep: '0, 6.2832', res: 0, initial: '1', points: '1, 2\n2, 3.5\n3, 3\n4, 5\n5, 4.2', axes: true, connect: true, showmenu: true, autodraw: true, command: '' })];
+    out.Draw = [360, 280, ['Click','Change'], ICONS.Draw, () => ({ title: '', equations: 'cos(2*sqrt(x*x+y*y))/(1+0.25*(x*x+y*y))', kind: 'auto', angleunit: 'RAD', xrange: '-4, 4', yrange: '-4, 4', zrange: '', trange: '0, 6.2832', vrange: '0, 3.1416', resolution: 36, shade: 'both', axes: true, grid: true, legend: true, elevation: 30, rotation: -35, palette: 'vivid' })];
+    return out;
+  }
+
+  /* ---------- utilidades ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const S = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids.filter(x => x !== null && x !== undefined && x !== false)); return n; };
+  const words = s => String(s).split(/[,;|\n]/).map(x => x.trim()).filter(Boolean);
+  const numbers = s => String(s).split(/[,;\s]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+  const series = s => String(s).split('\n').filter(l => l.trim()).slice(0, 60).map(l => { const m = /^([^:]*):(.*)$/.exec(l); return { name: m ? m[1].trim() : '', v: numbers(m ? m[2] : l).slice(0, 2000) }; });
+  const pair = (s, d) => { const v = numbers(s); return v.length === 2 && v[1] > v[0] ? v : d; };
+  const fmt = v => { const a = Math.abs(v); return a >= 1e6 || (a && a < 1e-3) ? v.toExponential(1) : String(Number(v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2))); };
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(Math.max(0, Math.min(255, k < 0 ? v * (1 + k) : v + (255 - v) * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; };
+  const ticks = (lo, hi, n = 5) => { if (!(hi > lo)) hi = lo + 1; const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw); const a = Math.floor(lo / step) * step, out = []; for (let v = a; v < hi + step * .999 && out.length < 30; v += step) out.push(Number(v.toPrecision(12))); return out; };
+  const poly = (pts, attrs) => S('polygon', Object.assign({ points: pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') }, attrs));
+  const path = (d, attrs) => S('path', Object.assign({ d }, attrs));
+
+  /* ---------- gráficos de dados ---------- */
+  const picked = new WeakMap();
+  function chart(c) {
+    const W = Math.max(40, c.w), H = Math.max(40, c.h), fs = Math.max(8, Math.round(c.size * .75)), ink = c.textColor || '#222222';
+    const svg = S('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': c.title || c.type, 'font-size': fs });
+    const pal = PALETTES[c.palette] || PALETTES.vivid, color = i => pal[i % pal.length];
+    const text = (x, y, s, anchor = 'middle', more) => S('text', Object.assign({ x, y, fill: ink, 'text-anchor': anchor, 'pointer-events': 'none' }, more), String(s));
+    const mark = (node, s, i, value, label) => { node.setAttribute('data-s', s); node.setAttribute('data-i', i); node.setAttribute('data-v', value); node.setAttribute('data-l', label); node.append(S('title', {}, `${label}: ${fmt(value)}`)); return node; };
+    const labels = words(c.labels), data = series(c.values), label = i => labels[i] === undefined ? String(i + 1) : labels[i];
+    const d = c.threed ? Math.max(2, Math.min(60, c.depth)) : 0, dx = d * .8, dy = d * .55;
+    let top = 6 + (c.title ? fs + 8 : 0);
+    if (c.title) svg.append(text(W / 2, fs + 6, c.title, 'middle', { 'font-weight': 700, 'font-size': fs + 3 }));
+    const legend = names => {
+      if (!c.legend || !names.length) return 0;
+      const items = names.map((n, i) => ({ n, w: n.length * fs * .58 + 20, i })), rows = [[]]; let used = 0;
+      for (const it of items) { if (used + it.w > W - 8 && rows[rows.length - 1].length) { rows.push([]); used = 0; } rows[rows.length - 1].push(it); used += it.w; }
+      const h = Math.min(rows.length, 3) * (fs + 4) + 4;
+      rows.slice(0, 3).forEach((row, r) => { let x = (W - row.reduce((s, it) => s + it.w, 0)) / 2; const y = H - h + r * (fs + 4) + fs; row.forEach(it => { svg.append(S('rect', { x, y: y - fs + 2, width: 10, height: 10, fill: color(it.i) }), text(x + 14, y, it.n, 'start')); x += it.w; }); });
+      return h;
+    };
+    const names = data.length > 1 || data[0] && data[0].name ? data.map((s, i) => s.name || String(i + 1)) : [];
+
+    /* caixa: coluna ou barra, com as faces de cima e do lado quando é 3D */
+    const box = (x, y, w, h, fill, s, i, value, lab) => {
+      const g = S('g', {});
+      if (d) g.append(poly([[x, y], [x + dx, y - dy], [x + w + dx, y - dy], [x + w, y]], { fill: shade(fill, .25) }), poly([[x + w, y], [x + w + dx, y - dy], [x + w + dx, y + h - dy], [x + w, y + h]], { fill: shade(fill, -.3) }));
+      g.append(S('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), fill }));
+      return mark(g, s, i, value, lab);
+    };
+    /* eixos cartesianos; devolve a área e as conversões */
+    const frame = (lo, hi, cats, opt = {}) => {
+      const marks = ticks(lo, hi); lo = marks[0]; hi = marks[marks.length - 1];
+      const left = 8 + Math.max(...marks.map(v => fmt(v).length), opt.flip ? Math.max(...cats.map(x => x.length), 1) : 1) * fs * .6, bottom = (opt.legend || 0) + fs + 10, right = W - 8 - dx - (opt.right || 0), base = H - bottom, y0 = top + dy;
+      const pw = right - left, ph = base - y0, scale = v => opt.flip ? left + (v - lo) / (hi - lo) * pw : base - (v - lo) / (hi - lo) * ph;
+      if (d) svg.append(poly([[left, y0], [left + dx, y0 - dy], [right + dx, y0 - dy], [right + dx, base - dy], [left + dx, base - dy], [left, base]], { fill: 'rgba(128,128,128,.07)' }), poly([[left, base], [right, base], [right + dx, base - dy], [left + dx, base - dy]], { fill: 'rgba(128,128,128,.16)' }));
+      for (const v of marks) {
+        const p = scale(v);
+        if (opt.flip) svg.append(S('line', { x1: p + dx, y1: y0 - dy, x2: p + dx, y2: base - dy, stroke: '#cccccc' }), text(p, base + fs + 2, fmt(v)));
+        else svg.append(S('line', { x1: left + dx, y1: p - dy, x2: right + dx, y2: p - dy, stroke: '#cccccc' }), text(left - 4, p + fs * .35, fmt(v), 'end'));
+      }
+      const slot = (opt.flip ? ph : pw) / Math.max(1, cats.length), every = opt.flip ? 1 : Math.ceil(cats.reduce((m, x) => Math.max(m, x.length), 1) * fs * .6 / Math.max(1, slot));
+      cats.forEach((x, i) => { if (i % every) return; if (opt.flip) svg.append(text(left - 4, y0 + slot * (i + .5) + fs * .35, x, 'end')); else svg.append(text(left + slot * (i + .5), base + fs + 2, x)); });
+      svg.append(path(opt.flip ? `M${left} ${y0}V${base}H${right}` : `M${left} ${y0}V${base}H${right}`, { fill: 'none', stroke: '#888888' }));
+      return { left, right, base, y0, pw, ph, slot, scale, lo, hi };
+    };
+    const extent = (vals, zero = true) => { let lo = Math.min(...vals), hi = Math.max(...vals); if (!vals.length) return [0, 1]; if (zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); } if (hi === lo) hi = lo + 1; return [lo, hi]; };
+    const linePath = (pts, smooth) => pts.map((p, i) => {
+      if (!i) return `M${p[0]} ${p[1]}`;
+      if (!smooth) return `L${p[0]} ${p[1]}`;
+      const a = pts[i - 2] || pts[i - 1], b = pts[i - 1], e = pts[i + 1] || p;
+      return `C${b[0] + (p[0] - a[0]) / 6} ${b[1] + (p[1] - a[1]) / 6} ${p[0] - (e[0] - b[0]) / 6} ${p[1] - (e[1] - b[1]) / 6} ${p[0]} ${p[1]}`;
+    }).join('');
+    const dot = (x, y, r, fill, s, i, value, lab) => {
+      if (!d) return mark(S('circle', { cx: x, cy: y, r, fill }), s, i, value, lab);
+      const id = 'g' + Math.random().toString(36).slice(2, 9);
+      svg.append(S('defs', {}, S('radialGradient', { id, cx: .35, cy: .3, r: .75 }, S('stop', { offset: 0, 'stop-color': shade(fill, .65) }), S('stop', { offset: 1, 'stop-color': shade(fill, -.25) }))));
+      return mark(S('circle', { cx: x, cy: y, r: r * 1.1, fill: `url(#${id})` }), s, i, value, lab);
+    };
+    const count = Math.max(0, ...data.map(s => s.v.length));
+    const cats = Array.from({ length: count }, (_, i) => label(i));
+    const values = data.flatMap(s => s.v);
+
+    const t = c.type;
+    if (t === 'ColumnChart' || t === 'BarChart' || t === 'ComboChart') {
+      const flip = t === 'BarChart', lg = legend(names);
+      const stacked = c.stacked && t !== 'ComboChart';
+      const sums = stacked ? cats.flatMap((_, i) => [data.reduce((a, s) => a + Math.max(0, s.v[i] || 0), 0), data.reduce((a, s) => a + Math.min(0, s.v[i] || 0), 0)]) : values;
+      const f = frame(...extent(sums), cats, { flip, legend: lg });
+      const bars = t === 'ComboChart' ? Math.max(1, data.length - 1) : data.length;
+      const each = f.slot * .78 / (stacked ? 1 : bars);
+      cats.forEach((lab, i) => {
+        let up = 0, down = 0;
+        data.slice(0, t === 'ComboChart' && data.length > 1 ? data.length - 1 : data.length).forEach((s, k) => {
+          const v = s.v[i]; if (v === undefined) return;
+          const from = stacked ? (v >= 0 ? up : down) : 0, to = from + v; if (stacked) { if (v >= 0) up = to; else down = to; }
+          const a = f.scale(from), b = f.scale(to), at = (flip ? f.y0 : f.left) + f.slot * i + f.slot * .11 + (stacked ? 0 : each * k);
+          svg.append(flip ? box(Math.min(a, b), at, Math.abs(b - a), each * .94, color(k), k + 1, i + 1, v, lab) : box(at, Math.min(a, b), each * .94, Math.abs(b - a), color(k), k + 1, i + 1, v, lab));
+          if (c.showvalues) svg.append(flip ? text(Math.max(a, b) + dx + 3, at + each / 2 + fs * .3, fmt(v), 'start') : text(at + each / 2 + dx / 2, Math.min(a, b) - dy - 3, fmt(v)));
+        });
+      });
+      if (t === 'ComboChart' && data.length > 1) {
+        const s = data[data.length - 1], k = data.length - 1, pts = s.v.map((v, i) => [f.left + f.slot * (i + .5) + dx / 2, f.scale(v) - dy / 2]);
+        svg.append(path(linePath(pts), { fill: 'none', stroke: color(k), 'stroke-width': 3 }), ...pts.map((p, i) => dot(p[0], p[1], 4, color(k), k + 1, i + 1, s.v[i], label(i))));
+      }
+    } else if (t === 'LineChart' || t === 'AreaChart' || t === 'StepChart') {
+      const lg = legend(names), area = t === 'AreaChart', stacked = area && c.stacked;
+      const acc = data.map(() => []), under = data.map(() => []);
+      cats.forEach((_, i) => { let sum = 0; data.forEach((s, k) => { const v = s.v[i] || 0; under[k][i] = stacked ? sum : 0; sum += v; acc[k][i] = stacked ? sum : s.v[i]; }); });
+      const f = frame(...extent(acc.flat().filter(Number.isFinite), area), cats, { legend: lg });
+      const order = data.map((_, k) => k); if (area) order.reverse();
+      for (const k of order) {
+        const pts = acc[k].map((v, i) => [f.left + f.slot * (i + .5), f.scale(v)]).filter(p => Number.isFinite(p[1]));
+        if (!pts.length) continue;
+        let line = linePath(pts, c.smooth);
+        if (t === 'StepChart') line = pts.map((p, i) => i ? `H${p[0]}V${p[1]}` : `M${p[0]} ${p[1]}`).join('');
+        if (d) for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          if (t === 'StepChart') { svg.append(poly([a, [b[0], a[1]], [b[0] + dx, a[1] - dy], [a[0] + dx, a[1] - dy]], { fill: shade(color(k), .15) }), poly([[b[0], a[1]], b, [b[0] + dx, b[1] - dy], [b[0] + dx, a[1] - dy]], { fill: shade(color(k), -.25) })); }
+          else svg.append(poly([a, b, [b[0] + dx, b[1] - dy], [a[0] + dx, a[1] - dy]], { fill: shade(color(k), b[1] > a[1] ? -.2 : .2) }));
+        }
+        if (area) {
+          const floor = stacked ? under[k].map((v, i) => [f.left + f.slot * (i + .5), f.scale(v)]).reverse() : [[pts[pts.length - 1][0], f.scale(Math.max(0, f.lo))], [pts[0][0], f.scale(Math.max(0, f.lo))]];
+          svg.append(path(line + floor.map(p => `L${p[0]} ${p[1]}`).join('') + 'Z', { fill: color(k), 'fill-opacity': d ? .88 : .45, stroke: 'none' }));
+        }
+        svg.append(path(line, { fill: 'none', stroke: d ? shade(color(k), -.35) : color(k), 'stroke-width': d ? 1.5 : 2.5 }));
+        pts.forEach((p, i) => { svg.append(dot(p[0], p[1], 3.5, color(k), k + 1, i + 1, data[k].v[i], label(i))); if (c.showvalues) svg.append(text(p[0], p[1] - 7, fmt(data[k].v[i]))); });
+      }
+    } else if (t === 'ParetoChart') {
+      const items = (data[0] ? data[0].v : []).map((v, i) => ({ v: Math.max(0, v), l: label(i), i })).sort((a, b) => b.v - a.v), total = items.reduce((a, x) => a + x.v, 0) || 1;
+      const f = frame(0, Math.max(1, ...items.map(x => x.v)), items.map(x => x.l), { right: fs * 2.6 }), w = f.slot * .7;
+      let run = 0; const pts = [];
+      items.forEach((x, n) => { const at = f.left + f.slot * n + f.slot * .15, y = f.scale(x.v); svg.append(box(at, y, w, f.base - y, color(0), 1, x.i + 1, x.v, x.l)); run += x.v; pts.push([at + w / 2, f.base - run / total * f.ph]); if (c.showvalues) svg.append(text(at + w / 2, y - dy - 3, fmt(x.v))); });
+      svg.append(path(linePath(pts), { fill: 'none', stroke: color(1), 'stroke-width': 2.5 }), ...pts.map((p, n) => dot(p[0], p[1], 3.5, color(1), 2, items[n].i + 1, items.slice(0, n + 1).reduce((a, x) => a + x.v, 0) / total * 100, items[n].l + ' %')));
+      for (const p of [0, 50, 80, 100]) svg.append(text(f.right + dx + 3, f.base - p / 100 * f.ph + fs * .35, p + '%', 'start'));
+    } else if (t === 'WaterfallChart') {
+      const v = data[0] ? data[0].v : []; let run = 0; const steps = v.map(x => { const a = run; run += x; return [a, run, x]; });
+      const f = frame(...extent(steps.flatMap(s => [s[0], s[1]])), cats), w = f.slot * .7;
+      steps.forEach(([a, b, x], i) => { const at = f.left + f.slot * i + f.slot * .15, y = Math.min(f.scale(a), f.scale(b)); svg.append(box(at, y, w, Math.abs(f.scale(a) - f.scale(b)), x >= 0 ? '#2B8A3E' : '#C92A2A', 1, i + 1, x, label(i))); if (i < steps.length - 1) svg.append(S('line', { x1: at + w, y1: f.scale(b), x2: at + f.slot, y2: f.scale(b), stroke: '#777777', 'stroke-dasharray': '3 2' })); if (c.showvalues) svg.append(text(at + w / 2, y - dy - 3, (x > 0 ? '+' : '') + fmt(x))); });
+    } else if (t === 'HistogramChart') {
+      const v = values, n = Math.max(1, Math.min(100, Math.trunc(c.bins) || 1)), lo = v.length ? Math.min(...v) : 0, hi = v.length ? Math.max(...v) : 1, size = (hi - lo) / n || 1;
+      const bins = Array(n).fill(0); v.forEach(x => bins[Math.min(n - 1, Math.floor((x - lo) / size))]++);
+      const f = frame(0, Math.max(1, ...bins), bins.map((_, i) => fmt(lo + i * size)));
+      bins.forEach((x, i) => { const at = f.left + f.slot * i, y = f.scale(x); svg.append(box(at + .5, y, f.slot - 1, f.base - y, color(0), 1, i + 1, x, `${fmt(lo + i * size)} – ${fmt(lo + (i + 1) * size)}`)); if (c.showvalues && x) svg.append(text(at + f.slot / 2, y - dy - 3, x)); });
+    } else if (t === 'ScatterChart' || t === 'BubbleChart') {
+      const pts = data.map(s => s.v).filter(p => p.length >= 2), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      /* as bolhas precisam de folga em volta para não sair da área */
+      const room = v => { if (t !== 'BubbleChart') return v; const [a, b] = extent(v, false), m = (b - a) * .15; return [a - m, b + m]; };
+      const xm = ticks(...extent(room(xs), false)), f = frame(...extent(room(ys), false), []);
+      const X = v => f.left + (v - xm[0]) / (xm[xm.length - 1] - xm[0]) * f.pw;
+      xm.forEach(v => svg.append(text(X(v), f.base + fs + 2, fmt(v))));
+      const big = Math.max(1e-9, ...pts.map(p => Math.abs(p[2] || 0)));
+      pts.forEach((p, i) => { const r = t === 'BubbleChart' ? 4 + Math.sqrt(Math.abs(p[2] || 0) / big) * Math.min(f.pw, f.ph) * .12 : 5; const node = dot(X(p[0]), f.scale(p[1]), r, color(t === 'BubbleChart' ? i : 0), 1, i + 1, p[1], `x=${fmt(p[0])}`); if (t === 'BubbleChart') node.setAttribute('fill-opacity', .85); svg.append(node); if (c.showvalues) svg.append(text(X(p[0]), f.scale(p[1]) - r - 3, fmt(p[1]))); });
+    } else if (t === 'CandleChart') {
+      const rows = data.map(s => s.v).filter(p => p.length >= 4);
+      const f = frame(...extent(rows.flat(), false), rows.map((_, i) => label(i)));
+      rows.forEach(([o, h, l, cl], i) => { const mid = f.left + f.slot * (i + .5), w = f.slot * .55, up = cl >= o, y = Math.min(f.scale(o), f.scale(cl)); svg.append(S('line', { x1: mid + dx / 2, y1: f.scale(h) - dy / 2, x2: mid + dx / 2, y2: f.scale(l) - dy / 2, stroke: '#555555', 'stroke-width': 1.5 }), box(mid - w / 2, y, w, Math.max(1, Math.abs(f.scale(o) - f.scale(cl))), up ? '#2B8A3E' : '#C92A2A', 1, i + 1, cl, label(i))); });
+    } else if (t === 'BoxPlotChart') {
+      const rows = data.map(s => [...s.v].sort((a, b) => a - b)).filter(r => r.length);
+      const q = (r, p) => { const at = (r.length - 1) * p, k = Math.floor(at); return r[k] + ((r[k + 1] === undefined ? r[k] : r[k + 1]) - r[k]) * (at - k); };
+      const f = frame(...extent(rows.flat(), false), rows.map((_, i) => label(i)));
+      rows.forEach((r, i) => {
+        const mid = f.left + f.slot * (i + .5), w = f.slot * .5, q1 = q(r, .25), q2 = q(r, .5), q3 = q(r, .75), iqr = q3 - q1, lo = r.find(v => v >= q1 - 1.5 * iqr), hi = [...r].reverse().find(v => v <= q3 + 1.5 * iqr);
+        svg.append(path(`M${mid} ${f.scale(hi)}V${f.scale(q3)}M${mid} ${f.scale(q1)}V${f.scale(lo)}M${mid - w / 4} ${f.scale(hi)}h${w / 2}M${mid - w / 4} ${f.scale(lo)}h${w / 2}`, { stroke: '#555555', fill: 'none' }), box(mid - w / 2, f.scale(q3), w, f.scale(q1) - f.scale(q3), color(i), 1, i + 1, q2, label(i)), S('line', { x1: mid - w / 2, y1: f.scale(q2), x2: mid + w / 2, y2: f.scale(q2), stroke: '#ffffff', 'stroke-width': 2.5 }));
+        r.filter(v => v < lo || v > hi).forEach(v => svg.append(dot(mid, f.scale(v), 3, color(i), 1, i + 1, v, label(i))));
+      });
+    } else if (t === 'PieChart' || t === 'DonutChart' || t === 'PolarChart') {
+      const v = (data[0] ? data[0].v : []).map(x => Math.max(0, x)), total = v.reduce((a, b) => a + b, 0) || 1, polar = t === 'PolarChart';
+      const lg = legend(v.map((_, i) => label(i)));
+      const k = d ? Math.sin(Math.max(5, Math.min(90, c.elevation)) * Math.PI / 180) : 1, th = d ? d * Math.cos(c.elevation * Math.PI / 180) : 0;
+      const R = Math.max(5, Math.min((W - 16) / 2, (H - top - lg - th - 8) / 2 / k)), cx = W / 2, cy = top + 4 + R * k, hole = t === 'DonutChart' ? R * c.hole / 100 : 0;
+      const at = (a, r, drop = 0) => [cx + r * Math.cos(a), cy + r * Math.sin(a) * k + drop];
+      const max = Math.max(1e-9, ...v); let a = -Math.PI / 2;
+      const slices = v.map((x, i) => { const span = polar ? 2 * Math.PI / v.length : x / total * 2 * Math.PI, s = { i, x, a, b: a + span, r: polar ? R * Math.sqrt(x / max) : R }; a += span; return s; });
+      if (d) {
+        const walls = [];
+        for (const s of slices) {
+          const n = Math.max(1, Math.ceil((s.b - s.a) / .15));
+          for (let j = 0; j < n; j++) {
+            const p = s.a + (s.b - s.a) * j / n, q = s.a + (s.b - s.a) * (j + 1) / n, mid = (p + q) / 2;
+            if (Math.sin(mid) > 0) walls.push({ z: Math.sin(mid) * s.r, node: poly([at(p, s.r), at(q, s.r), at(q, s.r, th), at(p, s.r, th)], { fill: shade(color(s.i), -.3), stroke: shade(color(s.i), -.3) }) });
+            if (hole && Math.sin(mid) < 0) walls.push({ z: Math.sin(mid) * hole - R * 2, node: poly([at(p, hole), at(q, hole), at(q, hole, th), at(p, hole, th)], { fill: shade(color(s.i), -.4) }) });
+          }
+        }
+        svg.append(...walls.sort((p, q) => p.z - q.z).map(w => w.node));
+      }
+      for (const s of slices) {
+        if (s.b - s.a < 1e-6) continue;
+        const big = s.b - s.a > Math.PI ? 1 : 0, b = Math.min(s.b, s.a + 2 * Math.PI - 1e-4), p = at(s.a, s.r), q = at(b, s.r), hp = at(s.a, hole), hq = at(b, hole);
+        const shape = hole ? `M${p}A${s.r} ${s.r * k} 0 ${big} 1 ${q}L${hq}A${hole} ${hole * k} 0 ${big} 0 ${hp}Z` : `M${cx},${cy}L${p}A${s.r} ${s.r * k} 0 ${big} 1 ${q}Z`;
+        svg.append(mark(path(shape, { fill: color(s.i), stroke: '#ffffff', 'stroke-width': 1 }), 1, s.i + 1, s.x, label(s.i)));
+        if (c.showvalues) { const m = at((s.a + s.b) / 2, hole ? (hole + s.r) / 2 : s.r * .65); svg.append(text(m[0], m[1] + fs * .35, polar ? fmt(s.x) : Math.round(s.x / total * 100) + '%', 'middle', { fill: '#ffffff', 'font-weight': 700 })); }
+      }
+    } else if (t === 'RadarChart') {
+      const n = Math.max(3, count), lg = legend(names), k = d ? Math.sin(Math.max(5, Math.min(90, c.elevation)) * Math.PI / 180) : 1;
+      const side = Math.max(...Array.from({ length: n }, (_, i) => String(label(i)).length)) * fs * .6 + fs + 6;
+      const R = Math.max(5, Math.min(W / 2 - side, (H - top - lg - fs * 2 - d) / 2 / k)), cx = W / 2, cy = top + fs + R * k + 2;
+      const marks = ticks(0, Math.max(1, ...values), 4), max = marks[marks.length - 1];
+      const at = (i, r, drop = 0) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a) * k + drop]; };
+      for (const m of marks.slice(1)) svg.append(poly(Array.from({ length: n }, (_, i) => at(i, R * m / max, d / 2)), { fill: 'none', stroke: '#cccccc' }));
+      for (let i = 0; i < n; i++) { const e = at(i, R, d / 2), l = at(i, R + fs, d / 2); svg.append(S('line', { x1: cx, y1: cy + d / 2, x2: e[0], y2: e[1], stroke: '#cccccc' }), text(l[0], l[1] + fs * .35, label(i), Math.abs(l[0] - cx) < 5 ? 'middle' : l[0] > cx ? 'start' : 'end')); }
+      data.forEach((s, j) => {
+        const lift = d ? (data.length - 1 - j) * d / 3 : 0, pts = Array.from({ length: n }, (_, i) => at(i, R * Math.max(0, s.v[i] || 0) / max, -lift + d / 2));
+        if (d) for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; svg.append(poly([p, q, [q[0], q[1] + d / 3], [p[0], p[1] + d / 3]], { fill: shade(color(j), -.25), 'fill-opacity': .8 })); }
+        svg.append(poly(pts, { fill: color(j), 'fill-opacity': d ? .6 : .3, stroke: color(j), 'stroke-width': 2 }));
+        pts.forEach((p, i) => { svg.append(dot(p[0], p[1], 3, color(j), j + 1, i + 1, s.v[i] || 0, label(i))); if (c.showvalues) svg.append(text(p[0], p[1] - 6, fmt(s.v[i] || 0))); });
+      });
+    } else if (t === 'GaugeChart') {
+      const [lo, hi] = pair(c.range, [0, 100]), v = Math.max(lo, Math.min(hi, c.value));
+      const R = Math.max(10, Math.min(W / 2 - 14, (H - top - fs * 3) / 1.25)), cx = W / 2, cy = top + R + 6, inner = R * .68;
+      const ang = x => Math.PI * (.85 + 1.3 * (x - lo) / (hi - lo)), at = (a, r, drop = 0) => [cx + r * Math.cos(a), cy + r * Math.sin(a) + drop];
+      const arc = (a, b, fill, drop = 0) => path(`M${at(a, R, drop)}A${R} ${R} 0 ${b - a > Math.PI ? 1 : 0} 1 ${at(b, R, drop)}L${at(b, inner, drop)}A${inner} ${inner} 0 ${b - a > Math.PI ? 1 : 0} 0 ${at(a, inner, drop)}Z`, { fill });
+      const end = ang(hi), start = ang(lo);
+      if (d) svg.append(arc(start, end, '#8a8a8a', d / 2));
+      [['#2B8A3E', 0, .6], ['#F59F00', .6, .85], ['#C92A2A', .85, 1]].forEach(([f, a, b]) => svg.append(arc(start + (end - start) * a, start + (end - start) * b, d ? shade(f, .05) : f)));
+      if (d) svg.append(path(`M${at(start, R - 2)}A${R - 2} ${R - 2} 0 1 1 ${at(end, R - 2)}`, { fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 3 }));
+      for (let i = 0; i <= 10; i++) { const a = start + (end - start) * i / 10; svg.append(S('line', { x1: at(a, inner)[0], y1: at(a, inner)[1], x2: at(a, inner - (i % 5 ? 4 : 8))[0], y2: at(a, inner - (i % 5 ? 4 : 8))[1], stroke: ink })); if (!(i % 5)) svg.append(text(at(a, inner - 18)[0], at(a, inner - 18)[1] + fs * .35, fmt(lo + (hi - lo) * i / 10))); }
+      const a = ang(v), tip = at(a, R * .9), l = at(a + Math.PI / 2, 5), r = at(a - Math.PI / 2, 5);
+      if (d) svg.append(poly([[tip[0] + 3, tip[1] + 4], [l[0] + 3, l[1] + 4], [r[0] + 3, r[1] + 4]], { fill: 'rgba(0,0,0,.25)' }));
+      svg.append(mark(poly([tip, l, r], { fill: '#222222' }), 1, 1, c.value, c.title || c.name), S('circle', { cx, cy, r: 8, fill: d ? '#999999' : '#222222', stroke: '#222222' }), text(cx, cy + R * .45 + fs, fmt(c.value), 'middle', { 'font-size': fs * 2, 'font-weight': 700 }));
+    } else if (t === 'ThermometerChart') {
+      const [lo, hi] = pair(c.range, [0, 100]), v = Math.max(lo, Math.min(hi, c.value));
+      const bulb = Math.min(W * .22, 18), tube = bulb * .9, cx = Math.max(bulb + 4, W / 2 - 10), y1 = top + 8, y0 = H - bulb * 2 - fs - 8, y = y0 - (v - lo) / (hi - lo) * (y0 - y1);
+      svg.append(S('rect', { x: cx - tube / 2, y: y1 - 6, width: tube, height: y0 - y1 + bulb, rx: tube / 2, fill: '#eeeeee', stroke: '#999999' }), mark(S('g', {}, S('rect', { x: cx - tube / 4, y, width: tube / 2, height: y0 - y + bulb, fill: '#C92A2A' }), S('circle', { cx, cy: y0 + bulb * .8, r: bulb, fill: '#C92A2A' })), 1, 1, c.value, c.title || c.name));
+      if (d) svg.append(S('rect', { x: cx - tube / 5, y: y1, width: tube / 7, height: y0 - y1, fill: 'rgba(255,255,255,.7)' }), S('circle', { cx: cx - bulb * .35, cy: y0 + bulb * .5, r: bulb * .25, fill: 'rgba(255,255,255,.7)' }));
+      for (const m of ticks(lo, hi).filter(m => m >= lo && m <= hi)) { const p = y0 - (m - lo) / (hi - lo) * (y0 - y1); svg.append(S('line', { x1: cx + tube / 2, y1: p, x2: cx + tube / 2 + 5, y2: p, stroke: ink }), text(cx + tube / 2 + 8, p + fs * .35, fmt(m), 'start')); }
+      svg.append(text(cx, H - 4, fmt(c.value), 'middle', { 'font-weight': 700 }));
+    } else if (t === 'FunnelChart' || t === 'PyramidChart') {
+      const v = (data[0] ? data[0].v : []).map(x => Math.max(0, x)), n = v.length || 1, max = Math.max(1e-9, ...v), total = v.reduce((a, b) => a + b, 0) || 1;
+      const lg = legend(v.map((_, i) => label(i))), h = (H - top - lg - 8 - (d ? d / 2 : 0)) / n, cx = W / 2, half = (W - 24) / 2, e = d ? d / 3 : 0;
+      for (let i = n - 1; i >= 0; i--) {
+        const funnel = t === 'FunnelChart';
+        const w1 = funnel ? half * v[i] / max : half * i / n, w2 = funnel ? half * (v[i + 1] === undefined ? v[i] * .7 : v[i + 1]) / max : half * (i + 1) / n, y = top + e + i * h, y2 = y + h - 2;
+        const g = S('g', {}, path(d ? `M${cx - w1} ${y}L${cx - w2} ${y2}A${w2 || .1} ${e} 0 0 0 ${cx + w2} ${y2}L${cx + w1} ${y}Z` : `M${cx - w1} ${y}L${cx - w2} ${y2}H${cx + w2}L${cx + w1} ${y}Z`, { fill: color(i) }));
+        if (d && w1) g.append(S('ellipse', { cx, cy: y, rx: w1, ry: e, fill: shade(color(i), .3) }));
+        svg.append(mark(g, 1, i + 1, v[i], label(i)));
+        if (c.showvalues) svg.append(text(cx, y + h / 2 + fs * .35, `${fmt(v[i])} (${Math.round(v[i] / (funnel ? v[0] || 1 : total) * 100)}%)`, 'middle', { fill: '#ffffff', 'font-weight': 700 }));
+      }
+    } else if (t === 'HeatMapChart') {
+      const rows = data.length || 1, cols = count || 1, lo = Math.min(0, ...values), hi = Math.max(1, ...values), heat = v => `hsl(${220 - (v - lo) / (hi - lo) * 210},75%,${52}%)`;
+      const hex = v => { const h = (220 - (v - lo) / (hi - lo) * 210) / 60, x = 1 - Math.abs(h % 2 - 1), rgb = h < 1 ? [1, x, 0] : h < 2 ? [x, 1, 0] : h < 3 ? [0, 1, x] : [0, x, 1]; return '#' + rgb.map(k => Math.round(40 + k * 180).toString(16).padStart(2, '0')).join(''); };
+      if (d) { /* blocos em perspectiva isométrica, com a altura pelo valor */
+        const u = Math.min((W - 60) / (rows + cols), (H - top - 30 - d * 2) / (rows + cols) * 1.9), zk = d * 2.5 / (hi - lo);
+        const iso = (x, y, z) => [W / 2 + (x - y - (cols - rows) / 2) * u, top + d * 2.5 + (x + y) * u * .52 - z];
+        data.forEach((s, r) => s.v.forEach((v, k) => {
+          const z = (v - lo) * zk, f = hex(v), a = iso(k, r, z), b = iso(k + .9, r, z), e = iso(k + .9, r + .9, z), g = iso(k, r + .9, z);
+          svg.append(mark(S('g', {}, poly([g, e, iso(k + .9, r + .9, 0), iso(k, r + .9, 0)], { fill: shade(f, -.2) }), poly([b, e, iso(k + .9, r + .9, 0), iso(k + .9, r, 0)], { fill: shade(f, -.35) }), poly([a, b, e, g], { fill: f })), r + 1, k + 1, v, `${s.name || r + 1} · ${label(k)}`));
+          if (c.showvalues) { const m = iso(k + .45, r + .45, z); svg.append(text(m[0], m[1] + fs * .35, fmt(v), 'middle', { fill: '#ffffff' })); }
+        }));
+        for (let k = 0; k < cols; k++) { const p = iso(k + .45, rows + .5, 0); svg.append(text(p[0] - 4, p[1] + fs / 2, label(k), 'end')); }
+        data.forEach((s, r) => { const p = iso(cols + .3, r + .45, 0); svg.append(text(p[0] + 4, p[1] + fs / 2, s.name || r + 1, 'start')); });
+      } else {
+        const left = 8 + Math.max(1, ...data.map((s, r) => (s.name || String(r + 1)).length)) * fs * .6, w = (W - left - 6) / cols, h = (H - top - fs - 12) / rows;
+        data.forEach((s, r) => { svg.append(text(left - 4, top + h * (r + .5) + fs * .35, s.name || r + 1, 'end')); s.v.forEach((v, k) => { svg.append(mark(S('rect', { x: left + w * k, y: top + h * r, width: w - 2, height: h - 2, fill: heat(v) }), r + 1, k + 1, v, `${s.name || r + 1} · ${label(k)}`)); if (c.showvalues) svg.append(text(left + w * (k + .5), top + h * (r + .5) + fs * .35, fmt(v), 'middle', { fill: '#ffffff' })); }); });
+        for (let k = 0; k < cols; k++) svg.append(text(left + w * (k + .5), H - 6, label(k)));
+      }
+    } else if (t === 'TreeMapChart') {
+      const items = (data[0] ? data[0].v : []).map((v, i) => ({ v: Math.max(0, v), i })).filter(x => x.v).sort((a, b) => b.v - a.v);
+      const cut = (list, x, y, w, h) => {
+        if (!list.length) return;
+        if (list.length === 1) {
+          const it = list[0], e = d ? Math.min(d / 2, w / 4, h / 4) : 0, g = S('g', {}, S('rect', { x: x + 1, y: y + 1, width: Math.max(0, w - 2), height: Math.max(0, h - 2), fill: color(it.i) }));
+          if (e) g.append(poly([[x + 1, y + 1], [x + w - 1, y + 1], [x + w - e, y + e], [x + e, y + e]], { fill: shade(color(it.i), .35) }), poly([[x + 1, y + 1], [x + e, y + e], [x + e, y + h - e], [x + 1, y + h - 1]], { fill: shade(color(it.i), .15) }), poly([[x + 1, y + h - 1], [x + e, y + h - e], [x + w - e, y + h - e], [x + w - 1, y + h - 1]], { fill: shade(color(it.i), -.3) }), poly([[x + w - 1, y + 1], [x + w - 1, y + h - 1], [x + w - e, y + h - e], [x + w - e, y + e]], { fill: shade(color(it.i), -.15) }));
+          svg.append(mark(g, 1, it.i + 1, it.v, label(it.i)));
+          if (w > 30 && h > fs * 2) { svg.append(text(x + w / 2, y + h / 2, label(it.i), 'middle', { fill: '#ffffff', 'font-weight': 700 })); if (c.showvalues) svg.append(text(x + w / 2, y + h / 2 + fs + 2, fmt(it.v), 'middle', { fill: '#ffffff' })); }
+          return;
+        }
+        const total = list.reduce((a, b) => a + b.v, 0); let sum = 0, k = 0;
+        while (k < list.length - 1 && sum + list[k].v <= total / 2) sum += list[k++].v;
+        if (!k) { k = 1; sum = list[0].v; }
+        const part = sum / total;
+        if (w >= h) { cut(list.slice(0, k), x, y, w * part, h); cut(list.slice(k), x + w * part, y, w * (1 - part), h); }
+        else { cut(list.slice(0, k), x, y, w, h * part); cut(list.slice(k), x, y + h * part, w, h * (1 - part)); }
+      };
+      cut(items, 4, top, W - 8, H - top - 4);
+    }
+    return svg;
+  }
+
+  /* ---------- equações ---------- */
+  function compile(src, unit) {
+    const f = RPL.compile(String(src).trim(), unit);
+    return v => { const o = { pi: Math.PI }; for (const k in v) { o[k] = v[k]; o[k.toUpperCase()] = v[k]; } return f(o); };
+  }
+  /* "(a, b, c)" vira as partes, respeitando os parênteses de dentro */
+  function tuple(s) {
+    s = s.trim();
+    if (!s.startsWith('(') || !s.endsWith(')')) return null;
+    const out = []; let depth = 0, from = 1;
+    for (let i = 1; i < s.length - 1; i++) { if (s[i] === '(') depth++; else if (s[i] === ')') { if (!depth) return null; depth--; } else if (s[i] === ',' && !depth) { out.push(s.slice(from, i)); from = i + 1; } }
+    out.push(s.slice(from, -1));
+    return out.length > 1 ? out : null;
+  }
+  /* curva de nível f(x,y)=0 por quadrados (marching squares) */
+  function contour(f, xr, yr, nx, ny, line) {
+    const dx = (xr[1] - xr[0]) / nx, dy = (yr[1] - yr[0]) / ny, grid = [];
+    for (let j = 0; j <= ny; j++) grid.push(Array.from({ length: nx + 1 }, (_, i) => f({ x: xr[0] + i * dx, y: yr[0] + j * dy })));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const v = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]];
+      if (v.some(Number.isNaN)) continue;
+      const p = [[0, 0], [1, 0], [1, 1], [0, 1]], hits = [];
+      for (let k = 0; k < 4; k++) { const a = v[k], b = v[(k + 1) % 4]; if ((a < 0) !== (b < 0)) { const t = a / (a - b), q = p[k], r = p[(k + 1) % 4]; hits.push([xr[0] + (i + q[0] + (r[0] - q[0]) * t) * dx, yr[0] + (j + q[1] + (r[1] - q[1]) * t) * dy]); } }
+      for (let k = 0; k + 1 < hits.length; k += 2) line(hits[k], hits[k + 1]);
+    }
+  }
+
+  /* ---------- componente Draw: equações em 2D e 3D ---------- */
+  const views = new WeakMap();
+  function parseEquations(c) {
+    return String(c.equations).split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8).map(src => {
+      try {
+        let body = src, kind = c.kind;
+        const m = /^(y|z|r)\s*(?:\([^)]*\))?\s*=\s*(.+)$/i.exec(src);
+        if (m) body = m[2];
+        const parts = tuple(body), uses = n => new RegExp(`(^|[^A-Za-z_])${n}($|[^A-Za-z_(])`, 'i').test(body);
+        if (kind === 'auto') kind = parts ? 'parametric' : m && m[1].toLowerCase() === 'r' ? 'polar' : m && m[1].toLowerCase() === 'z' ? 'surface' : !m && /=/.test(body) ? 'implicit' : !m && uses('y') ? 'surface' : 'function';
+        if (kind === 'parametric') {
+          const fs = (parts || []).map(p => compile(p, c.angleunit));
+          if (fs.length < 2) throw new Error('x');
+          const surface = fs.length === 3 && parts.some(p => /(^|[^A-Za-z_])v($|[^A-Za-z_(])/i.test(p));
+          return { src, kind: surface ? 'psurface' : fs.length === 3 ? 'curve3' : 'param2', f: fs, d3: fs.length === 3 };
+        }
+        return { src, kind, f: compile(body, c.angleunit), d3: kind === 'surface' };
+      } catch (e) { return { src, kind: 'error' }; }
+    });
+  }
+  const viewOf = c => {
+    const key = [c.xrange, c.yrange, c.elevation, c.rotation].join('|');
+    let v = views.get(c);
+    if (!v || v.key !== key) { v = { key, x: pair(c.xrange, [-5, 5]), y: pair(c.yrange, [-5, 5]), el: c.elevation, rot: c.rotation, zoom: 1 }; views.set(c, v); }
+    return v;
+  };
+  function plot(cv, c) {
+    const W = Math.max(40, c.w), H = Math.max(40, c.h), ratio = Math.min(2, window.devicePixelRatio || 1), ink = c.textColor || '#222222', fs = Math.max(8, Math.round(c.size * .75));
+    cv.width = W * ratio; cv.height = H * ratio; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const g = cv.getContext('2d'); if (!g) return;
+    g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, W, H); g.font = fs + 'px sans-serif';
+    const pal = PALETTES[c.palette] || PALETTES.vivid, eqs = parseEquations(c), v = viewOf(c), d3 = eqs.some(e => e.d3), n = Math.max(8, Math.min(80, Math.trunc(c.resolution)));
+    const tr = pair(c.trange, [0, 2 * Math.PI]), vr = pair(c.vrange, [0, Math.PI]);
+    const seg = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+    if (!d3) {
+      const X = x => (x - v.x[0]) / (v.x[1] - v.x[0]) * W, Y = y => H - (y - v.y[0]) / (v.y[1] - v.y[0]) * H;
+      g.lineWidth = 1; g.fillStyle = ink;
+      for (const x of ticks(v.x[0], v.x[1], Math.max(3, W / 60))) { if (c.grid) { g.strokeStyle = 'rgba(128,128,128,.25)'; seg([X(x), 0], [X(x), H]); } if (c.axes && x) g.fillText(fmt(x), X(x) + 2, Math.max(fs, Math.min(H - 3, Y(0) + fs + 1))); }
+      for (const y of ticks(v.y[0], v.y[1], Math.max(3, H / 50))) { if (c.grid) { g.strokeStyle = 'rgba(128,128,128,.25)'; seg([0, Y(y)], [W, Y(y)]); } if (c.axes && y) g.fillText(fmt(y), Math.max(2, Math.min(W - fs * 3, X(0) + 3)), Y(y) - 2); }
+      if (c.axes) { g.strokeStyle = '#777777'; seg([0, Y(0)], [W, Y(0)]); seg([X(0), 0], [X(0), H]); }
+      eqs.forEach((e, k) => {
+        g.strokeStyle = pal[k % pal.length]; g.lineWidth = 2;
+        const run = (count, at) => { g.beginPath(); let open = false, last; for (let i = 0; i <= count; i++) { const p = at(i / count), ok = p && Number.isFinite(p[0]) && Number.isFinite(p[1]); if (ok) { const q = [X(p[0]), Y(p[1])]; if (open && Math.abs(q[1] - last[1]) < H * 1.5 && Math.abs(q[0] - last[0]) < W * 1.5) g.lineTo(...q); else g.moveTo(...q); last = q; } open = ok; } g.stroke(); };
+        if (e.kind === 'function') run(W * 2, t => { const x = v.x[0] + t * (v.x[1] - v.x[0]); return [x, e.f({ x })]; });
+        else if (e.kind === 'polar') run(1200, t => { const a = tr[0] + t * (tr[1] - tr[0]), r = e.f({ t: a, 'θ': a }), q = c.angleunit === 'DEG' ? a * Math.PI / 180 : a; return [r * Math.cos(q), r * Math.sin(q)]; });
+        else if (e.kind === 'param2') run(1200, t => { const a = tr[0] + t * (tr[1] - tr[0]); return [e.f[0]({ t: a }), e.f[1]({ t: a })]; });
+        else if (e.kind === 'implicit') contour(e.f, v.x, v.y, Math.min(160, Math.round(W / 3)), Math.min(160, Math.round(H / 3)), (a, b) => seg([X(a[0]), Y(a[1])], [X(b[0]), Y(b[1])]));
+      });
+    } else {
+      /* coleta faces e segmentos em coordenadas do mundo, projeta e pinta do fundo para a frente */
+      const items = [], span = pair(c.zrange, null);
+      let zlo = Infinity, zhi = -Infinity;
+      const see = p => { if (Number.isFinite(p[2])) { zlo = Math.min(zlo, p[2]); zhi = Math.max(zhi, p[2]); } };
+      let bx = [...v.x], by = [...v.y];
+      eqs.forEach((e, k) => {
+        if (e.kind === 'surface' || e.kind === 'psurface') {
+          const at = (i, j) => e.kind === 'surface' ? (() => { const x = v.x[0] + i / n * (v.x[1] - v.x[0]), y = v.y[0] + j / n * (v.y[1] - v.y[0]); return [x, y, e.f({ x, y })]; })()
+            : (() => { const o = { u: tr[0] + i / n * (tr[1] - tr[0]), v: vr[0] + j / n * (vr[1] - vr[0]) }; o.t = o.u; return e.f.map(f => f(o)); })();
+          const grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => { const p = at(i, j); see(p); return p; }));
+          for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]; if (q.every(p => p.every(Number.isFinite))) items.push({ q, k }); }
+        } else if (e.kind === 'curve3') {
+          let prev = null;
+          for (let i = 0; i <= 600; i++) { const t = tr[0] + i / 600 * (tr[1] - tr[0]), p = e.f.map(f => f({ t })), ok = p.every(Number.isFinite); if (ok) { see(p); if (prev) items.push({ q: [prev, p], k }); } prev = ok ? p : null; }
+        } else if (e.kind === 'function') {
+          let prev = null;
+          for (let i = 0; i <= 200; i++) { const x = v.x[0] + i / 200 * (v.x[1] - v.x[0]), p = [x, 0, e.f({ x })]; if (Number.isFinite(p[2])) { see(p); if (prev) items.push({ q: [prev, p], k }); prev = p; } else prev = null; }
+        }
+      });
+      if (eqs.some(e => e.kind === 'curve3' || e.kind === 'psurface')) {
+        const all = items.flatMap(it => it.q);
+        if (all.length) { bx = [Math.min(...all.map(p => p[0])), Math.max(...all.map(p => p[0]))]; by = [Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[1]))]; }
+      }
+      if (span) [zlo, zhi] = span;
+      if (!(zhi > zlo)) { zlo = Number.isFinite(zlo) ? zlo - 1 : -1; zhi = zlo + 2; }
+      const rot = v.rot * Math.PI / 180, el = v.el * Math.PI / 180, size = Math.min(W, H) * .62 * v.zoom;
+      const norm = p => [(p[0] - (bx[0] + bx[1]) / 2) / ((bx[1] - bx[0]) || 1), (p[1] - (by[0] + by[1]) / 2) / ((by[1] - by[0]) || 1), ((Math.max(zlo, Math.min(zhi, p[2])) - (zlo + zhi) / 2) / (zhi - zlo)) * .7];
+      const proj = p => { const [x, y, z] = p, a = x * Math.cos(rot) - y * Math.sin(rot), b = x * Math.sin(rot) + y * Math.cos(rot); return [W / 2 + a * size, H / 2 - (z * Math.cos(el) + b * Math.sin(el)) * size, b * Math.cos(el) - z * Math.sin(el)]; };
+      const corner = (i, j, k) => proj([i - .5, j - .5, (k - .5) * .7]);
+      if (c.grid) { g.strokeStyle = 'rgba(128,128,128,.3)'; g.lineWidth = 1; for (let i = 0; i <= 5; i++) { seg(corner(i / 5, 0, 0), corner(i / 5, 1, 0)); seg(corner(0, i / 5, 0), corner(1, i / 5, 0)); } }
+      if (c.axes) {
+        g.strokeStyle = '#777777'; g.lineWidth = 1; g.fillStyle = ink;
+        seg(corner(0, 0, 0), corner(1, 0, 0)); seg(corner(0, 0, 0), corner(0, 1, 0)); seg(corner(0, 0, 0), corner(0, 0, 1));
+        const tag = (p, s) => g.fillText(s, p[0] - s.length * fs * .25, p[1] + fs);
+        tag(corner(1.08, 0, 0), 'x ' + fmt(bx[1])); tag(corner(0, 1.08, 0), 'y ' + fmt(by[1])); tag(corner(0, 0, 1.12), 'z ' + fmt(zhi)); tag(corner(0, 0, 0), fmt(zlo));
+      }
+      const drawn = items.map(it => { const p = it.q.map(q => proj(norm(q))); return { it, p, z: p.reduce((a, q) => a + q[2], 0) / p.length }; }).sort((a, b) => b.z - a.z);
+      const single = eqs.filter(e => e.d3).length === 1;
+      for (const { it, p } of drawn) {
+        g.beginPath(); p.forEach((q, i) => (i ? g.lineTo : g.moveTo).call(g, q[0], q[1]));
+        if (p.length === 2) { g.strokeStyle = pal[it.k % pal.length]; g.lineWidth = 2.5; g.stroke(); continue; }
+        g.closePath();
+        const z = it.q.reduce((a, q) => a + q[2], 0) / 4, h = Math.max(0, Math.min(1, (z - zlo) / (zhi - zlo)));
+        const fill = single ? `hsl(${230 - h * 220},70%,${48 + h * 10}%)` : pal[it.k % pal.length];
+        if (c.shade !== 'wireframe') { g.fillStyle = fill; g.fill(); }
+        if (c.shade !== 'shaded') { g.strokeStyle = c.shade === 'both' ? 'rgba(0,0,0,.28)' : fill; g.lineWidth = .8; g.stroke(); }
+        else { g.strokeStyle = fill; g.lineWidth = .6; g.stroke(); }
+      }
+    }
+    g.fillStyle = ink; let y = fs + 3;
+    if (c.title) { g.font = '700 ' + (fs + 2) + 'px sans-serif'; g.textAlign = 'center'; g.fillText(c.title, W / 2, y + 1); g.textAlign = 'left'; g.font = fs + 'px sans-serif'; y += fs + 6; }
+    if (c.legend) eqs.forEach((e, k) => { g.fillStyle = e.kind === 'error' ? '#C92A2A' : pal[k % pal.length]; g.fillRect(5, y - fs + 2, 9, 9); g.fillStyle = e.kind === 'error' ? '#C92A2A' : ink; g.fillText((e.kind === 'error' ? '⚠ ' : '') + e.src.slice(0, 48), 18, y + 1); y += fs + 3; });
+    return d3;
+  }
+  function paintDraw(node, c, running, fire) {
+    let cv = node.querySelector('canvas');
+    if (!cv) { cv = document.createElement('canvas'); cv.setAttribute('aria-label', c.name); node.replaceChildren(cv); }
+    plot(cv, c);
+    cv.style.touchAction = running ? 'none' : ''; cv.tabIndex = running ? 0 : -1;
+    if (!running) return;
+    let from = null, moved = false;
+    const redraw = () => plot(cv, c);
+    cv.onpointerdown = e => { if (!c.enabled) return; from = [e.clientX, e.clientY]; moved = false; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* sem captura */ } };
+    cv.onpointermove = e => {
+      if (!from) return;
+      const dx = e.clientX - from[0], dy = e.clientY - from[1];
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+      moved = true; from = [e.clientX, e.clientY];
+      const v = viewOf(c);
+      if (parseEquations(c).some(q => q.d3)) { v.rot = (v.rot + dx * .6 + 540) % 360 - 180; v.el = Math.max(5, Math.min(90, v.el + dy * .6)); }
+      else { const sx = dx / c.w * (v.x[1] - v.x[0]), sy = dy / c.h * (v.y[1] - v.y[0]); v.x = [v.x[0] - sx, v.x[1] - sx]; v.y = [v.y[0] + sy, v.y[1] + sy]; }
+      redraw();
+    };
+    cv.onpointerup = e => {
+      if (!from) return; from = null;
+      const v = viewOf(c), box = cv.getBoundingClientRect();
+      if (!moved) { c.cursorx = v.x[0] + (e.clientX - box.left) / box.width * (v.x[1] - v.x[0]); c.cursory = v.y[1] - (e.clientY - box.top) / box.height * (v.y[1] - v.y[0]); fire('Click'); }
+      else fire('Change');
+    };
+    const zoom = k => { const v = viewOf(c); if (parseEquations(c).some(q => q.d3)) v.zoom = Math.max(.3, Math.min(4, v.zoom / k)); else for (const a of ['x', 'y']) { const m = (v[a][0] + v[a][1]) / 2, h = (v[a][1] - v[a][0]) / 2 * k; if (h > 1e-6 && h < 1e7) v[a] = [m - h, m + h]; } redraw(); };
+    cv.onwheel = e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15); };
+    cv.ondblclick = () => { views.delete(c); redraw(); };
+    cv.onkeydown = e => {
+      const v = viewOf(c), d3 = parseEquations(c).some(q => q.d3), k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (e.key === '+' || e.key === '=') zoom(1 / 1.25); else if (e.key === '-') zoom(1.25); else if (e.key === 'Home') { views.delete(c); redraw(); }
+      else if (k) { if (d3) { v.rot += k[0] * 8; v.el = Math.max(5, Math.min(90, v.el - k[1] * 8)); } else { const sx = k[0] * (v.x[1] - v.x[0]) / 10, sy = k[1] * (v.y[1] - v.y[0]) / 10; v.x = [v.x[0] + sx, v.x[1] + sx]; v.y = [v.y[0] + sy, v.y[1] + sy]; } redraw(); }
+      else return;
+      e.preventDefault();
+    };
+  }
+
+  /* ---------- tela gráfica da HP 48G: 131 × 64 pontos, cursor, menus e análise da função ---------- */
+  const LW = 131, LH = 64;
+  const screens = new WeakMap();
+  const MENUS = {
+    main: ['ZOOM','(X,Y)','TRACE','FCN','EDIT','CANCL'], zoom: ['ZIN','ZOUT','BOXZ','ZDFLT','ZAUTO','BACK'],
+    fcn: ['ROOT','ISECT','SLOPE','AREA','EXTR','NXT'], fcn2: ['F(X)','TANL',"F'",'NXEQ','NXT','BACK'],
+    edit: ['DOT+','DOT-','MARK','LINE','BOX','NXT'], edit2: ['TLINE','CIRCL','DEL','ERASE','NXT','BACK']
+  };
+  const signature = c => [c.equation, c.plottype, c.xrange, c.yrange, c.indep, c.res, c.initial, c.points, c.axes, c.connect, c.angleunit, c.autodraw].join('\u0001');
+  function lcd(c) {
+    let s = screens.get(c);
+    if (!s) { s = { pix: new Uint8Array(LW * LH), texts: [], px: 65, py: 31, menu: 'main', mark: null, msg: '', coords: false, trace: false, eq: 0, sig: '' }; screens.set(c, s); }
+    const sig = signature(c);
+    if (s.sig !== sig) { s.sig = sig; s.x = pair(c.xrange, [-6.5, 6.5]); s.y = pair(c.yrange, [-3.1, 3.2]); s.type = c.plottype; s.eqs = String(c.equation).split('\n').map(x => x.trim()).filter(Boolean); s.eq = 0; s.pix.fill(0); s.texts = []; if (c.autodraw) draw(c, s); }
+    return s;
+  }
+  const X = (s, px) => s.x[0] + px * (s.x[1] - s.x[0]) / (LW - 1);
+  const Y = (s, py) => s.y[1] - py * (s.y[1] - s.y[0]) / (LH - 1);
+  const PX = (s, x) => Math.round((x - s.x[0]) / (s.x[1] - s.x[0]) * (LW - 1));
+  const PY = (s, y) => Math.round((s.y[1] - y) / (s.y[1] - s.y[0]) * (LH - 1));
+  const set = (s, x, y, v = 1) => { if (x >= 0 && x < LW && y >= 0 && y < LH) s.pix[y * LW + x] = v < 0 ? 1 - s.pix[y * LW + x] : v; };
+  function line(s, x0, y0, x1, y1, v = 1) {
+    if (![x0, y0, x1, y1].every(Number.isFinite)) return;
+    const far = n => Math.max(-600, Math.min(700, Math.round(n)));
+    x0 = far(x0); y0 = far(y0); x1 = far(x1); y1 = far(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) { set(s, x0, y0, v); if (x0 === x1 && y0 === y1) break; const e = 2 * err; if (e >= dy) { err += dy; x0 += sx; } if (e <= dx) { err += dx; y0 += sy; } }
+  }
+  const box = (s, x0, y0, x1, y1, v = 1) => { line(s, x0, y0, x1, y0, v); line(s, x1, y0, x1, y1, v); line(s, x1, y1, x0, y1, v); line(s, x0, y1, x0, y0, v); };
+  /* arco em pontos da tela, ângulos em radianos, sentido anti-horário */
+  function arc(s, cx, cy, r, a0, a1, v = 1) {
+    if (a1 < a0) a1 += 2 * Math.PI;
+    const n = Math.min(900, Math.max(8, Math.ceil(r * (a1 - a0) * 2)));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; set(s, Math.round(cx + r * Math.cos(a)), Math.round(cy - r * Math.sin(a)), v); }
+  }
+  function axes(s) {
+    const x0 = PX(s, 0), y0 = PY(s, 0);
+    line(s, 0, y0, LW - 1, y0); line(s, x0, 0, x0, LH - 1);
+    const stepX = ticks(s.x[0], s.x[1], 12), stepY = ticks(s.y[0], s.y[1], 6);
+    stepX.forEach(v => { const p = PX(s, v); set(s, p, y0 - 1); set(s, p, y0 + 1); });
+    stepY.forEach(v => { const p = PY(s, v); set(s, x0 - 1, p); set(s, x0 + 1, p); });
+  }
+  /* funções de x das equações de EQ: "y=..." e "esquerda=direita" viram uma expressão */
+  function fx(c, s, i) {
+    const src = s.eqs[i === undefined ? s.eq : i];
+    if (!src) return null;
+    try { const m = /^y\s*(?:\(x\))?\s*=\s*(.+)$/i.exec(src), f = compile(m ? m[1] : src, c.angleunit); return x => f({ x }); } catch (e) { s.msg = 'Invalid Syntax'; return null; }
+  }
+  const stats = c => String(c.points).split('\n').map(numbers).filter(p => p.length);
+  function draw(c, s) {
+    const type = s.type, indep = pair(c.indep, [0, 2 * Math.PI]), res = Math.max(0, Math.trunc(c.res));
+    const curve = (count, at) => { let last = null; for (let i = 0; i <= count; i++) { const p = at(i / count); if (p && Number.isFinite(p[0]) && Number.isFinite(p[1])) { const q = [PX(s, p[0]), PY(s, p[1])]; if (c.connect && last && Math.abs(q[1] - last[1]) < LH * 2 && Math.abs(q[0] - last[0]) < LW) line(s, last[0], last[1], q[0], q[1]); else set(s, q[0], q[1]); last = q; } else last = null; } };
+    if (type === 'scatter' || type === 'bar' || type === 'histogram') {
+      let pts = stats(c);
+      if (type === 'histogram') { const v = pts.flat(), n = 13, lo = s.x[0], size = (s.x[1] - s.x[0]) / n, bins = Array(n).fill(0); v.forEach(x => { const k = Math.floor((x - lo) / size); if (k >= 0 && k < n) bins[k]++; }); s.y = [0, Math.max(1, ...bins) * 1.1]; if (c.axes) axes(s); bins.forEach((b, i) => { if (b) box(s, i * 10, PY(s, b), i * 10 + 9, PY(s, 0)); }); return; }
+      if (c.axes) axes(s);
+      pts.forEach((p, i) => { const x = p.length > 1 ? p[0] : i + 1, y = p.length > 1 ? p[1] : p[0], q = PX(s, x), r = PY(s, y); if (type === 'bar') box(s, q - 3, r, q + 3, PY(s, 0)); else { box(s, q - 1, r - 1, q + 1, r + 1); } });
+      return;
+    }
+    if (c.axes) axes(s);
+    s.eqs.forEach((src, k) => {
+      try {
+        if (type === 'function') { const f = fx(c, s, k); if (f) curve(res ? Math.ceil(LW / res) : LW * 2, t => { const x = s.x[0] + t * (s.x[1] - s.x[0]); return [x, f(x)]; }); }
+        else if (type === 'polar') { const f = compile(src.replace(/^r\s*=\s*/i, ''), c.angleunit); curve(720, t => { const a = indep[0] + t * (indep[1] - indep[0]), r = f({ t: a, x: a, 'θ': a }), q = c.angleunit === 'DEG' ? a * Math.PI / 180 : a; return [r * Math.cos(q), r * Math.sin(q)]; }); }
+        else if (type === 'parametric') { const parts = tuple(src); if (!parts) throw new Error('x'); const a = compile(parts[0], c.angleunit), b = compile(parts[1], c.angleunit); curve(720, t => { const v = indep[0] + t * (indep[1] - indep[0]); return [a({ t: v }), b({ t: v })]; }); }
+        else if (type === 'conic') contour(compile(src, c.angleunit), s.x, s.y, LW, LH, (a, b) => line(s, PX(s, a[0]), PY(s, a[1]), PX(s, b[0]), PY(s, b[1])));
+        else if (type === 'truth') {
+          const clauses = src.split(/\bAND\b/i).map(part => { const m = /^(.*?)(<=|>=|≤|≥|<|>|=)(.*)$/.exec(part); if (!m) throw new Error('x'); const a = compile(m[1], c.angleunit), b = compile(m[3], c.angleunit), op = m[2]; return v => { const p = a(v), q = b(v); return op === '<' ? p < q : op === '>' ? p > q : op === '=' ? Math.abs(p - q) < 1e-9 : op === '<=' || op === '≤' ? p <= q : p >= q; }; });
+          for (let py = 0; py < LH; py++) for (let px = 0; px < LW; px++) if (clauses.every(f => f({ x: X(s, px), y: Y(s, py) }))) set(s, px, py);
+        } else if (type === 'diffeq') { /* y' = f(x, y), y(x inicial) = valor inicial; Runge-Kutta de 4ª ordem */
+          const f = compile(src.replace(/^y'\s*=\s*/i, ''), c.angleunit), n = 520, h = (s.x[1] - s.x[0]) / n;
+          let y = numbers(c.initial)[0] || 0, x = s.x[0];
+          curve(n, () => { const now = [x, y], k1 = f({ x, y }), k2 = f({ x: x + h / 2, y: y + h * k1 / 2 }), k3 = f({ x: x + h / 2, y: y + h * k2 / 2 }), k4 = f({ x: x + h, y: y + h * k3 }); y += h * (k1 + 2 * k2 + 2 * k3 + k4) / 6; x += h; return now; });
+        }
+      } catch (e) { s.msg = 'Invalid Syntax'; }
+    });
+  }
+  const redraw = (c, s) => { s.pix.fill(0); s.texts = []; draw(c, s); };
+  /* zeros de f dentro da janela; devolve o mais perto de x */
+  function nearestRoot(f, s, x) {
+    let best = null, px = s.x[0], py = f(px);
+    for (let i = 1; i <= 800; i++) {
+      const q = s.x[0] + i * (s.x[1] - s.x[0]) / 800, y = f(q);
+      if (py * y <= 0) {
+        let l = px, r = q, fl = py;
+        for (let j = 0; j < 70; j++) { const m = (l + r) / 2, fm = f(m); if (fl * fm <= 0) r = m; else { l = m; fl = fm; } }
+        const z = Math.abs(l) < 1e-10 ? 0 : l;
+        if (Math.abs(f(z)) < 1e-5 && (best === null || Math.abs(z - x) < Math.abs(best - x))) best = z;
+      }
+      px = q; py = y;
+    }
+    return best;
+  }
+  const round = v => Number(v.toPrecision(9));
+  function report(c, s, label, value, y) {
+    c.result = round(value);
+    s.msg = `${label}: ${round(value)}`;
+    if (y !== undefined) { s.px = PX(s, value); s.py = PY(s, y); s.msg = label === 'EXTRM' || label === 'I-SECT' ? `${label}: (${Number(value.toFixed(5))}, ${Number(y.toFixed(5))})` : s.msg; }
+  }
+  function autoScale(c, s) {
+    const f = fx(c, s), ys = [];
+    if (s.type === 'function' && f) for (let i = 0; i <= 130; i++) { const y = f(X(s, i)); if (Number.isFinite(y)) ys.push(y); }
+    else if (s.type === 'scatter' || s.type === 'bar') stats(c).forEach(p => ys.push(p[p.length - 1]));
+    if (!ys.length) return;
+    ys.sort((a, b) => a - b);
+    let lo = ys[Math.floor(ys.length * .03)], hi = ys[Math.ceil(ys.length * .97) - 1];
+    if (s.type === 'bar') lo = Math.min(0, lo);
+    const pad = (hi - lo) * .15 || 1;
+    s.y = [lo - pad, hi + pad];
+  }
+  const zoomRange = (r, k, center) => { const m = center === undefined ? (r[0] + r[1]) / 2 : center, h = (r[1] - r[0]) / 2 * k; return h > 1e-8 && h < 1e9 ? [m - h, m + h] : r; };
+  function soft(c, s, key) {
+    const x = X(s, s.px), f = fx(c, s);
+    const need = () => { if (s.type !== 'function' || !f) { s.msg = 'Requires FUNCTION'; return false; } return true; };
+    s.msg = '';
+    if (key === 'ZOOM') s.menu = 'zoom';
+    else if (key === 'FCN') s.menu = 'fcn';
+    else if (key === 'EDIT') s.menu = 'edit';
+    else if (key === 'BACK') s.menu = 'main';
+    else if (key === 'NXT') s.menu = { fcn: 'fcn2', fcn2: 'fcn', edit: 'edit2', edit2: 'edit' }[s.menu] || 'main';
+    else if (key === '(X,Y)') s.coords = true;
+    else if (key === 'TRACE') { s.trace = !s.trace; if (s.trace && f) s.py = PY(s, f(x)); s.coords = s.trace; }
+    else if (key === 'CANCL') { s.trace = false; s.coords = false; s.mark = null; s.px = 65; s.py = 31; s.x = pair(c.xrange, [-6.5, 6.5]); s.y = pair(c.yrange, [-3.1, 3.2]); redraw(c, s); }
+    else if (key === 'ZIN' || key === 'ZOUT') { const k = key === 'ZIN' ? .5 : 2, cx = X(s, s.px), cy = Y(s, s.py); s.x = zoomRange(s.x, k, cx); s.y = zoomRange(s.y, k, cy); s.px = 65; s.py = 31; redraw(c, s); }
+    else if (key === 'BOXZ') { if (!s.mark || !s.mark.zoom) { s.mark = { px: s.px, py: s.py, zoom: true }; s.msg = 'BOXZ: 2nd corner'; } else { const xs = [X(s, s.mark.px), x].sort((a, b) => a - b), ys = [Y(s, s.mark.py), Y(s, s.py)].sort((a, b) => a - b); if (xs[1] > xs[0] && ys[1] > ys[0]) { s.x = xs; s.y = ys; s.px = 65; s.py = 31; redraw(c, s); } s.mark = null; } }
+    else if (key === 'ZDFLT') { s.x = [-6.5, 6.5]; s.y = [-3.1, 3.2]; redraw(c, s); }
+    else if (key === 'ZAUTO') { autoScale(c, s); redraw(c, s); }
+    else if (key === 'ROOT') { if (need()) { let r = nearestRoot(f, s, x);
+      if (r === null) { /* raiz dupla: a curva toca o eixo sem cruzar */ const h = (s.x[1] - s.x[0]) * 1e-6, z = nearestRoot(v => (f(v + h) - f(v - h)) / (2 * h), s, x); if (z !== null && Math.abs(f(z)) < 1e-7) r = Number(z.toFixed(6)); } if (r === null) s.msg = 'No Solution Found'; else report(c, s, 'ROOT', r, 0); } }
+    else if (key === 'ISECT') { if (need()) { const g = s.eqs.length > 1 ? fx(c, s, (s.eq + 1) % s.eqs.length) : () => 0, r = nearestRoot(v => f(v) - g(v), s, x); if (r === null) s.msg = 'No Solution Found'; else report(c, s, 'I-SECT', r, f(r)); } }
+    else if (key === 'SLOPE' || key === 'TANL' || key === 'F(X)') { if (need()) { const h = (s.x[1] - s.x[0]) * 1e-6, slope = (f(x + h) - f(x - h)) / (2 * h), y = f(x); if (key === 'F(X)') { report(c, s, 'F(X)', y); s.py = PY(s, y); } else { report(c, s, 'SLOPE', slope); s.py = PY(s, y); if (key === 'TANL') { line(s, 0, PY(s, y + slope * (s.x[0] - x)), LW - 1, PY(s, y + slope * (s.x[1] - x))); const b0 = Number((y - slope * x).toFixed(4)); s.msg = `TANL: y=${Number(slope.toFixed(4))}x${b0 < 0 ? '' : '+'}${b0}`; } } } }
+    else if (key === 'AREA') { if (need()) { if (!s.mark || !s.mark.area) { s.mark = { px: s.px, py: s.py, area: true, x }; s.msg = 'AREA: 2nd bound'; } else { const a = s.mark.x, n = 2000, h = (x - a) / n; let sum = f(a) + f(x); for (let i = 1; i < n; i++) sum += f(a + i * h) * (i % 2 ? 4 : 2); for (let px = Math.min(s.mark.px, s.px); px <= Math.max(s.mark.px, s.px); px += 3) line(s, px, PY(s, 0), px, PY(s, f(X(s, px)))); report(c, s, 'AREA', sum * h / 3); s.mark = null; } } }
+    else if (key === 'EXTR') { if (need()) { const h = (s.x[1] - s.x[0]) * 1e-6, r = nearestRoot(v => (f(v + h) - f(v - h)) / (2 * h), s, x); if (r === null) s.msg = 'No Solution Found'; else report(c, s, 'EXTRM', Number(r.toFixed(7)), f(r)); } }
+    else if (key === "F'") { if (need()) { const h = (s.x[1] - s.x[0]) * 1e-6; let last = null; for (let px = 0; px < LW; px++) { const v = (f(X(s, px) + h) - f(X(s, px) - h)) / (2 * h), q = Number.isFinite(v) ? PY(s, v) : null; if (q !== null && last !== null && Math.abs(q - last) < LH * 2) line(s, px - 1, last, px, q); last = q; } } }
+    else if (key === 'NXEQ') { s.eq = (s.eq + 1) % Math.max(1, s.eqs.length); s.msg = 'EQ: ' + (s.eqs[s.eq] || ''); const g = fx(c, s); if (g) s.py = PY(s, g(x)); }
+    else if (key === 'DOT+') set(s, s.px, s.py); else if (key === 'DOT-') set(s, s.px, s.py, 0);
+    else if (key === 'MARK') { s.mark = { px: s.px, py: s.py }; s.msg = 'MARK'; }
+    else if (key === 'ERASE') { s.pix.fill(0); s.texts = []; s.mark = null; }
+    else if (['LINE','TLINE','BOX','CIRCL','DEL'].includes(key)) {
+      const m = s.mark;
+      if (!m) { s.mark = { px: s.px, py: s.py }; s.msg = 'MARK'; return; }
+      if (key === 'LINE') line(s, m.px, m.py, s.px, s.py);
+      else if (key === 'TLINE') line(s, m.px, m.py, s.px, s.py, -1);
+      else if (key === 'BOX') box(s, m.px, m.py, s.px, s.py);
+      else if (key === 'CIRCL') arc(s, m.px, m.py, Math.hypot(s.px - m.px, s.py - m.py), 0, 2 * Math.PI);
+      else for (let py = Math.min(m.py, s.py); py <= Math.max(m.py, s.py); py++) for (let px = Math.min(m.px, s.px); px <= Math.max(m.px, s.px); px++) set(s, px, py, 0);
+      s.mark = key === 'LINE' || key === 'TLINE' ? { px: s.px, py: s.py } : null;
+    }
+  }
+  function move(c, s, dx, dy) {
+    s.msg = '';
+    if (s.trace && s.type === 'function') {
+      if (dy) { s.eq = (s.eq + (dy > 0 ? 1 : s.eqs.length - 1)) % Math.max(1, s.eqs.length); dx = 0; }
+      s.px = Math.max(0, Math.min(LW - 1, s.px + dx));
+      const f = fx(c, s); if (f) { const y = f(X(s, s.px)); if (Number.isFinite(y)) { s.py = Math.max(0, Math.min(LH - 1, PY(s, y))); c.result = round(y); } }
+      s.coords = true;
+    } else { s.px = Math.max(0, Math.min(LW - 1, s.px + dx)); s.py = Math.max(0, Math.min(LH - 1, s.py + dy)); }
+  }
+  /* comandos no estilo RPL, em pós-fixado: "ERASE (0,0) (3,2) LINE", "'X^2' STEQ DRAW" */
+  function command(c, text) {
+    const s = lcd(c), st = [];
+    s.msg = '';
+    s.started = true;
+    const bad = m => { throw new Error(m); };
+    const pop = () => st.length ? st.pop() : bad('Too Few Arguments');
+    const num = () => { const v = pop(); return typeof v === 'number' ? v : bad('Bad Argument Type'); };
+    const point = () => { const v = pop(); if (v && v.u) return [PX(s, v.u[0]), PY(s, v.u[1])]; if (v && v.p) return v.p; return bad('Bad Argument Type'); };
+    const user = () => { const v = pop(); if (v && v.u) return v.u; if (v && v.p) return [X(s, v.p[0]), Y(s, v.p[1])]; return bad('Bad Argument Type'); };
+    const TYPES_ = { FUNCTION: 'function', POLAR: 'polar', PARAMETRIC: 'parametric', CONIC: 'conic', TRUTH: 'truth', DIFFEQ: 'diffeq', SCATTER: 'scatter', BAR: 'bar', HISTOGRAM: 'histogram' };
+    try {
+      for (const tk of String(text).match(/\{[^}]*\}|'[^']*'|"[^"]*"|\((?:[^()]|\([^()]*\))*\)|\S+/g) || []) {
+        const w = tk.toUpperCase();
+        if (tk[0] === '\'') st.push({ eq: tk.slice(1, -1) });
+        else if (tk[0] === '"') st.push({ s: tk.slice(1, -1) });
+        else if (tk[0] === '(') { const v = tk.slice(1, -1).split(',').map(Number); if (v.length !== 2 || !v.every(Number.isFinite)) bad('Invalid Syntax'); st.push({ u: v }); }
+        else if (tk[0] === '{') { const v = (tk.match(/-?\d+/g) || []).map(Number); if (v.length !== 2) bad('Invalid Syntax'); st.push({ p: v }); }
+        else if (Number.isFinite(Number(tk))) st.push(Number(tk));
+        else if (w === 'ERASE') { s.pix.fill(0); s.texts = []; s.mark = null; }
+        else if (w === 'DRAW') draw(c, s);
+        else if (w === 'DRAX') axes(s);
+        else if (w === 'LABEL') s.texts.push({ px: 0, py: PY(s, 0) + 2, s: fmt(s.x[0]) }, { px: LW - 18, py: PY(s, 0) + 2, s: fmt(s.x[1]) }, { px: PX(s, 0) + 2, py: 0, s: fmt(s.y[1]) }, { px: PX(s, 0) + 2, py: LH - 16, s: fmt(s.y[0]) });
+        else if (w === 'AUTO') autoScale(c, s);
+        else if (w === 'XRNG' || w === 'YRNG') { const hi = num(), lo = num(); if (!(hi > lo)) bad('Bad Argument Value'); s[w === 'XRNG' ? 'x' : 'y'] = [lo, hi]; }
+        else if (w === 'CENTR') { const [x, y] = user(); s.x = zoomRange(s.x, 1, x); s.y = zoomRange(s.y, 1, y); }
+        else if (w === 'SCALE') { const y = num(), x = num(); s.x = zoomRange(s.x, x * 13 / (s.x[1] - s.x[0])); s.y = zoomRange(s.y, y * 6.3 / (s.y[1] - s.y[0])); }
+        else if (w === 'STEQ') { const v = pop(); s.eqs = v.eq !== undefined ? [v.eq] : v.s !== undefined ? [v.s] : bad('Bad Argument Type'); s.eq = 0; }
+        else if (TYPES_[w]) s.type = TYPES_[w];
+        else if (w === 'PIXON' || w === 'PIXOFF') { const p = point(); set(s, p[0], p[1], w === 'PIXON' ? 1 : 0); }
+        else if (w === 'PIX?') { const p = point(); c.result = p[0] >= 0 && p[0] < LW && p[1] >= 0 && p[1] < LH ? s.pix[p[1] * LW + p[0]] : 0; }
+        else if (w === 'LINE' || w === 'TLINE' || w === 'BOX') { const b = point(), a = point(); (w === 'BOX' ? box : line)(s, a[0], a[1], b[0], b[1], w === 'TLINE' ? -1 : 1); }
+        else if (w === 'ARC') { const k = c.angleunit === 'DEG' ? Math.PI / 180 : 1, a1 = num() * k, a0 = num() * k, r = pop(), center = point(); const radius = typeof r === 'number' ? r / (s.x[1] - s.x[0]) * (LW - 1) : r.p ? r.p[0] : bad('Bad Argument Type'); arc(s, center[0], center[1], radius, a0, a1); }
+        else if (w === 'TEXT') { const p = point(), v = pop(); s.texts.push({ px: p[0], py: p[1], s: String(v.s !== undefined ? v.s : v.eq !== undefined ? v.eq : v).slice(0, 32) }); if (s.texts.length > 60) s.texts.shift(); }
+        else if (['ROOT','ISECT','SLOPE','AREA','EXTR','F(X)','TANL',"F'",'ZIN','ZOUT','ZAUTO','ZDFLT'].includes(w)) soft(c, s, w);
+        else bad('Undefined Name: ' + tk);
+      }
+    } catch (e) { s.msg = e.message; }
+  }
+  function render(cv, c) {
+    const s = lcd(c), k = Math.max(1, Math.floor(Math.min(c.w / LW, c.h / LH)));
+    cv.width = LW * k; cv.height = LH * k; cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
+    const g = cv.getContext('2d'); if (!g) return;
+    const paper = c.color || '#c3cbab', ink = c.textColor || '#10160c';
+    const dot = (x, y, fill) => { g.fillStyle = fill; g.fillRect(x * k, y * k, k, k); };
+    g.fillStyle = paper; g.fillRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (s.pix[y * LW + x]) dot(x, y, ink);
+    const write = (str, x, y, inverse) => { g.font = `700 ${7 * k}px "Courier New", monospace`; g.textBaseline = 'top'; if (inverse !== undefined) { g.fillStyle = inverse ? ink : paper; g.fillRect(x * k, y * k, g.measureText(str).width, 8 * k); } g.fillStyle = inverse ? paper : ink; g.fillText(str, x * k, y * k + k / 2); };
+    for (const t of s.texts) write(t.s, t.px, t.py);
+    if (s.mark) for (let i = -2; i <= 2; i++) { dot(s.mark.px + i, s.mark.py + i, ink); dot(s.mark.px + i, s.mark.py - i, ink); }
+    /* cursor em cruz, invertendo o que está embaixo, como na calculadora */
+    for (let i = -3; i <= 3; i++) for (const [x, y] of i ? [[s.px + i, s.py], [s.px, s.py + i]] : [[s.px, s.py]]) if (x >= 0 && x < LW && y >= 0 && y < LH) dot(x, y, s.pix[y * LW + x] ? paper : ink);
+    if (s.msg) write(s.msg.slice(0, 32), 0, s.coords || c.showmenu ? LH - 17 : LH - 8, false);
+    if (s.coords) { g.fillStyle = paper; g.fillRect(0, (LH - 8) * k, cv.width, 8 * k); write(`X: ${Number(X(s, s.px).toPrecision(5))}  Y: ${Number(Y(s, s.py).toPrecision(5))}`, 1, LH - 8); }
+    else if (c.showmenu) MENUS[s.menu].forEach((label, i) => { const x = i * 22; g.fillStyle = ink; g.fillRect(x * k, (LH - 8) * k, 21 * k, 8 * k); g.fillStyle = paper; g.textAlign = 'center'; g.font = `700 ${6 * k}px "Courier New", monospace`; g.textBaseline = 'middle'; g.fillText(label + (label === 'TRACE' && s.trace ? '■' : ''), (x + 10.5) * k, (LH - 4) * k + k / 2, 21 * k); g.textAlign = 'left'; });
+  }
+  function paintScreen(node, c, running, fire) {
+    let cv = node.querySelector('canvas');
+    if (!cv) { cv = document.createElement('canvas'); cv.setAttribute('aria-label', c.name); node.replaceChildren(cv); }
+    if (running && !lcd(c).started) { lcd(c).started = true; if (c.command) command(c, c.command); }
+    render(cv, c);
+    cv.tabIndex = running ? 0 : -1;
+    if (!running) return;
+    const again = () => render(cv, c);
+    cv.onpointerdown = e => {
+      if (!c.enabled) return;
+      cv.focus();
+      const s = lcd(c), r = cv.getBoundingClientRect(), px = Math.floor((e.clientX - r.left) / r.width * LW), py = Math.floor((e.clientY - r.top) / r.height * LH);
+      if (s.coords && py >= LH - 8) { s.coords = false; s.trace = false; again(); return; }
+      if (c.showmenu && py >= LH - 8) soft(c, s, MENUS[s.menu][Math.max(0, Math.min(5, Math.floor(px / 22)))]);
+      else { move(c, s, px - s.px, s.trace ? 0 : py - s.py); fire('Click'); }
+      again(); fire('Change');
+    };
+    cv.onkeydown = e => {
+      const s = lcd(c), n = e.shiftKey ? 10 : 1, k = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key];
+      if (k) move(c, s, k[0], s.trace ? -k[1] : k[1]);
+      else if (/^[1-6]$/.test(e.key)) soft(c, s, MENUS[s.menu][e.key - 1]);
+      else if (e.key === '+' || e.key === '=') soft(c, s, 'ZIN'); else if (e.key === '-') soft(c, s, 'ZOUT');
+      else if (e.key === 'Enter') soft(c, s, 'MARK');
+      else if (e.key === 'Escape') { s.coords = false; s.trace = false; s.mark = null; s.msg = ''; s.menu = 'main'; }
+      else return;
+      e.preventDefault(); e.stopPropagation(); again(); fire('Change');
+    };
+  }
+
+  /* ---------- ligação com o app ---------- */
+  function paint(node, c, running, fire) {
+    node.classList.toggle('live', !!running);
+    if (c.type === 'Draw') return paintDraw(node, c, running, fire);
+    if (c.type === 'HP48Screen') return paintScreen(node, c, running, fire);
+    const g = chart(c);
+    node.replaceChildren(g);
+    if (running) g.addEventListener('click', e => {
+      const m = e.target.closest('[data-i]');
+      if (!m || !c.enabled) return;
+      picked.set(c, { selected: +m.getAttribute('data-i'), selectedseries: +m.getAttribute('data-s'), pointvalue: +m.getAttribute('data-v'), pointlabel: m.getAttribute('data-l') });
+      fire('Click');
+    });
+  }
+  function get(c, p) {
+    if (CHARTS.includes(c.type)) { const s = picked.get(c); if (p === 'selected' || p === 'selectedseries' || p === 'pointvalue') return s ? s[p] : 0; if (p === 'pointlabel') return s ? s[p] : ''; }
+    if (c.type === 'HP48Screen') {
+      const s = lcd(c);
+      if (p === 'cursorx') return round(X(s, s.px)); if (p === 'cursory') return round(Y(s, s.py));
+      if (p === 'cursorpx') return s.px; if (p === 'cursorpy') return s.py;
+      if (p === 'result') return c.result === undefined ? 0 : c.result; if (p === 'message') return s.msg;
+    }
+    if (c.type === 'Draw' && (p === 'cursorx' || p === 'cursory')) return c[p] === undefined ? 0 : round(c[p]);
+    return undefined;
+  }
+  /* valores e rótulos aceitam vetores: um vetor é uma série; um vetor de vetores, uma série por linha */
+  function assign(c, p, value, str, num) {
+    const join = v => Array.isArray(v) ? (v.some(Array.isArray) ? v.map(r => [].concat(r).map(str).join(', ')).join('\n') : v.map(str).join(', ')) : str(v);
+    if (c.type === 'HP48Screen') {
+      if (p === 'command') { c.command = str(value); command(c, c.command); return true; }
+      if (p === 'cursorx' || p === 'cursory') { const s = lcd(c), v = num(value); if (p === 'cursorx') s.px = Math.max(0, Math.min(LW - 1, PX(s, v))); else s.py = Math.max(0, Math.min(LH - 1, PY(s, v))); return true; }
+    }
+    const own = defs((a) => a)[c.type][4]();
+    if (!(p in own)) return false;
+    if (typeof own[p] === 'number') { const r = RANGES[p] || [-1e12, 1e12]; c[p] = Math.max(r[0], Math.min(r[1], num(value))); }
+    else if (typeof own[p] === 'boolean') c[p] = /^(true|1|-1)$/i.test(str(value));
+    else if (p === 'labels' || p === 'values' || p === 'points') c[p] = join(value).slice(0, 20000);
+    else if (p === 'equations' || p === 'equation') c[p] = (Array.isArray(value) ? value.map(str).join('\n') : str(value)).slice(0, 4000);
+    else c[p] = str(value).slice(0, 4000);
+    return true;
+  }
+  return { ALL, CHARTS, ENUMS, RANGES, AREAS, defs, paint, get, assign, command };
+})();
 
 /* ================= dados: SQL, arquivo SQLite, JSON e conjuntos de dados =================
    Motor próprio, sem biblioteca: entende um subconjunto de SQL e lê e grava o formato de arquivo do SQLite
@@ -3347,6 +4192,9 @@ function paintExtra(node, c, running) {
       select.selectedIndex = running ? (c.selected || 0) - 1 : 0;
       node.replaceChildren(select); break;
     }
+    case 'HP48Screen': case 'Draw': case 'ColumnChart': case 'BarChart': case 'LineChart': case 'AreaChart': case 'StepChart': case 'ComboChart': case 'ParetoChart': case 'WaterfallChart': case 'HistogramChart': case 'ScatterChart': case 'BubbleChart': case 'CandleChart': case 'BoxPlotChart': case 'PieChart': case 'DonutChart': case 'PolarChart': case 'RadarChart': case 'GaugeChart': case 'ThermometerChart': case 'FunnelChart': case 'PyramidChart': case 'HeatMapChart': case 'TreeMapChart':
+      GFX.paint(node, c, running, ev => emit(node, c, ev));
+      break;
     case 'PaintBox': {
       const shapes = (c.ops || []).map(o => {
         if (o.shape === 'ellipse') return svg('ellipse', { cx: o.x + o.w / 2, cy: o.y + o.h / 2, rx: Math.abs(o.w / 2), ry: Math.abs(o.h / 2), fill: o.v });
@@ -3444,6 +4292,7 @@ function box(c, content, onOk) {
     d.showModal();
   });
 }
+Object.assign(EXTRA, GFX.defs(T));
 for (const [k, [w, h, ev, ic]] of Object.entries(EXTRA)) TYPES[k] = { w, h, ev, ic };
 const CAPTION = ['Effect','Label','Command','Text','Check','Option','Frame','RadioGroup','Panel','BitBtn','SpeedButton','StaticText','LinkLabel','DBCheckBox','DBRadioGroup'],
   ITEMS = ['List','Combo','MainMenu','PopupMenu','RadioGroup','CheckList','ValueList','ColorBox','ColorList','ButtonGroup','TabSet','TabControl','PageControl','TreeView','ListView','HeaderControl','StatusBar','ToolBar','Outline','TabbedNotebook','Notebook','Header','FilterCombo','DBListBox','DBComboBox','DBRadioGroup'],
@@ -4731,6 +5580,7 @@ function readProject(o) {
       if (k === 'src' && d[k] && !srcOk(c.type, d[k])) d[k] = '';
       if (k === 'frames') d[k] = d[k].filter(f => IMAGE.test(f));
       if (k === 'files') d[k] = d[k].filter(f => MEDIA_DATA.Playlist.test(entrySrc(f)));
+      if (GFX.ALL.includes(c.type) && GFX.RANGES[k]) d[k] = Math.min(GFX.RANGES[k][1], Math.max(GFX.RANGES[k][0], d[k]));
       if (MEDIA.includes(c.type) && MEDIA_RANGE[k]) d[k] = Math.min(MEDIA_RANGE[k][1], Math.max(MEDIA_RANGE[k][0], d[k]));
     }
     if ('rows' in d) { d.rows = Math.min(100, Math.max(1, Math.trunc(d.rows))); d.cols = Math.min(26, Math.max(1, Math.trunc(d.cols))); }
@@ -5776,6 +6626,7 @@ function makeEnv(inst) {
       }
       if (isData(c)) { const v = dataGet(c, p); if (v !== undefined) return v; }
       if (MEDIA.includes(c.type)) { const v = mediaGet(i, c, p); if (v !== undefined) return v; }
+      if (GFX.ALL.includes(c.type)) { const v = GFX.get(c, p); if (v !== undefined) return v; if (p in ownProps(c.type)) return c[p]; }
       if (c.type === 'Peer') { const v = peerGet(c, p); if (v !== undefined) return v; }
       if (P2P_UI.includes(c.type) && p in ownProps(c.type)) return c[p];
       if (c.type === 'Text' && SELECTION.includes(p)) {
@@ -5817,6 +6668,7 @@ function makeEnv(inst) {
           i.win.firstChild.firstChild.textContent = i.form.title; i.win.lastChild.style.background = formBg(i.form.color); return;
         }
         if (MEDIA.includes(c.type) && mediaSet(i, c, p, value)) return;
+        if (GFX.ALL.includes(c.type) && GFX.assign(c, p, value, Lang.str, Lang.num)) { paintControl(ctlNode(i, c), c, true); return; }
         if (c.type === 'Peer' && peerSet(i, c, p, value)) return;
         if (linkedSet(i, c, p, value)) return;
         if (isData(c) && dataSet(c, p, value)) { paintControl(ctlNode(i, c), c, true); refreshData(); return; }
@@ -6177,16 +7029,16 @@ function multiFields(list, live) {
   /* propriedades próprias de mesmo nome e tipo */
   const own = list.map(c => ownProps(c.type));
   Object.entries(own[0]).forEach(([k, v]) => {
-    if (['items','cells','checks','row','col','src','text','data','script','sql','label','filename','tablename'].includes(k) || !own.every(o => k in o && typeof o[k] === typeof v)) return;
+    if (['items','cells','checks','row','col','src','text','data','script','sql','label','filename','tablename',...GFX.AREAS].includes(k) || !own.every(o => k in o && typeof o[k] === typeof v)) return;
     if (typeof v === 'boolean') add(k, k, 'check');
-    else if (typeof v === 'number') add(k, k, 'num', { range: [1, k === 'cols' ? 26 : 100] });
+    else if (typeof v === 'number') add(k, k, 'num', { range: list.every(c => GFX.ALL.includes(c.type)) && GFX.RANGES[k] || [1, k === 'cols' ? 26 : 100] });
     else if (ENUMS[k]) add(k, k, 'select', { options: ENUMS[k] });
     else if (REFS[k]) add(k, k, 'select', { options: ['', ...ctlNames(REFS[k])] });
     else add(k, k, 'text');
   });
   return out;
 }
-const NOTEXT = ['YouTubePlayer','SharedBoard','PeerCall','TimeDisplay','Spectrum','Equalizer','VideoPlayer','AudioPlayer','Sprite','VolumeBar','Shape','Image','Line','Progress','HScroll','VScroll','Bevel','TrackBar','Animate','PaintBox','DrawGrid'];
+const NOTEXT = ['YouTubePlayer','SharedBoard','PeerCall','TimeDisplay','Spectrum','Equalizer','VideoPlayer','AudioPlayer','Sprite','VolumeBar','Shape','Image','Line','Progress','HScroll','VScroll','Bevel','TrackBar','Animate','PaintBox','DrawGrid','HP48Screen'];
 /* editores das propriedades próprias: o tipo do valor escolhe o campo */
 function ownFields(c, check, num, live) {
   if (MEDIA.includes(c.type)) return mediaFields(c, live);
@@ -6194,9 +7046,10 @@ function ownFields(c, check, num, live) {
     if (['items','cells','checks','row','col','src','text'].includes(k)) return [];
     const set = x => { c[k] = x; live(); };
     if (typeof v === 'boolean') return [check(k)];
-    if (typeof v === 'number') return [num(k, c, 1, k === 'cols' ? 26 : 100)];
+    if (typeof v === 'number') return [num(k, c, ...(GFX.ALL.includes(c.type) && GFX.RANGES[k] || [1, k === 'cols' ? 26 : 100]))];
     if (ENUMS[k]) return [field(k, c[k], set, { options: ENUMS[k] })];
     if (REFS[k]) return [field(k, c[k], set, { options: ['', ...ctlNames(REFS[k])] })];
+    if (GFX.AREAS.includes(k)) return [field(k, c[k], set, { type: 'area', wide: true })];
     if (['script','sql','data'].includes(k)) return [field(k === 'data' ? 'jsonData' : k, c[k], set, { type: 'area', wide: true })];
     return [field(k, c[k], set)];
   }).concat(PAGED.includes(c.type) || c.type === 'TabControl' ? [field('activePage', c.selected || 1, x => { if (+x >= 1) { c.selected = +x; live(); } }, { type: 'number' })] : [],
