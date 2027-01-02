@@ -1177,6 +1177,195 @@ const RPL = (() => {
     }
     return F2[n[0]](c(n[1]), c(n[2]));
   }
+  /* ----- CAS: expansão, fatoração e integral indefinida ----- */
+  /* polinômio: Map de chave -> [coeficiente, {átomo: expoente}] */
+  const pTerm = (c, f = {}) => new Map([[Object.keys(f).sort().map(k => k + '^' + f[k]).join('*'), [c, f]]]);
+  function pAdd(a, b, sign = 1) {
+    const r = new Map(a);
+    for (const [k, [c, f]] of b) { const v = (r.has(k) ? r.get(k)[0] : 0) + sign * c; if (Math.abs(v) < 1e-12) r.delete(k); else r.set(k, [v, f]); }
+    return r;
+  }
+  function pMul(a, b) {
+    if (a.size * b.size > 4000) bad('Insufficient Memory');
+    let r = new Map();
+    for (const [, [c, f]] of a) for (const [, [d, g]] of b) { const h = { ...f }; for (const k in g) { h[k] = (h[k] || 0) + g[k]; if (!h[k]) delete h[k]; } r = pAdd(r, pTerm(c * d, h)); }
+    return r;
+  }
+  function pOf(n, atoms) {
+    const atom = t => { const k = algText(t); atoms.set(k, t); return pTerm(1, { [k]: 1 }); };
+    if (typeof n === 'number') return n ? pTerm(n) : new Map();
+    if (typeof n === 'string') return atom(n);
+    const [o, a, b] = n;
+    if (o === 'neg') return pMul(pTerm(-1), pOf(a, atoms));
+    if (o === '+' || o === '-') return pAdd(pOf(a, atoms), pOf(b, atoms), o === '+' ? 1 : -1);
+    if (o === '*') return pMul(pOf(a, atoms), pOf(b, atoms));
+    if (o === '/') {
+      const d = pOf(b, atoms);
+      if (d.size === 1) { const [c, f] = [...d.values()][0]; const inv = {}; for (const k in f) inv[k] = -f[k]; return pMul(pOf(a, atoms), pTerm(1 / c, inv)); }
+      return pMul(pOf(a, atoms), atom(['/', 1, pTree(d, atoms)]));
+    }
+    if (o === '^') {
+      const base = pOf(a, atoms);
+      if (typeof b === 'number' && Number.isInteger(b) && b >= 0 && b <= 12) { let r = pTerm(1); for (let i = 0; i < b; i++) r = pMul(r, base); return r; }
+      if (typeof b === 'number' && base.size === 1) { const [c, f] = [...base.values()][0]; if (c === 1) { const g = {}; for (const k in f) g[k] = f[k] * b; return pTerm(1, g); } }
+      return atom(['^', pTree(base, atoms), simp(b)]);
+    }
+    if (o === 'f') return atom(['f', n[1], ...n.slice(2).map(x => pTree(pOf(x, atoms), atoms))]);
+    return atom(n);
+  }
+  function pTree(p, atoms) {
+    const degree = f => Object.values(f).reduce((s, v) => s + v, 0);
+    const list = [...p.entries()].sort((x, y) => degree(y[1][1]) - degree(x[1][1]) || (x[0] < y[0] ? -1 : 1));
+    let out = null;
+    for (const [, [c, f]] of list) {
+      let num = null, den = null;
+      for (const k of Object.keys(f).sort()) {
+        const e = Math.abs(f[k]), t = e === 1 ? atoms.get(k) : ['^', atoms.get(k), e];
+        if (f[k] > 0) num = num === null ? t : ['*', num, t]; else den = den === null ? t : ['*', den, t];
+      }
+      const m = Number(Math.abs(c).toPrecision(12)), q = fraction(m);
+      let term = num === null ? q[0] : q[0] === 1 ? num : ['*', q[0], num];
+      let below = q[1] === 1 ? den : den === null ? q[1] : ['*', q[1], den];
+      if (below !== null) term = ['/', term, below];
+      if (out === null) out = c < 0 ? ['neg', term] : term; else out = [c < 0 ? '-' : '+', out, term];
+    }
+    return out === null ? 0 : out;
+  }
+  function fraction(x) {
+    let h0 = 0, h1 = 1, k0 = 1, k1 = 0, v = x;
+    for (let i = 0; i < 20; i++) {
+      const a = Math.floor(v), h = a * h1 + h0, k = a * k1 + k0;
+      if (k > 10000) break;
+      h0 = h1; h1 = h; k0 = k1; k1 = k;
+      if (Math.abs(x - h / k) < 1e-10 * Math.max(1, x)) return [h, k];
+      v = 1 / (v - a);
+    }
+    return [x, 1];
+  }
+  const expand = n => { if (Array.isArray(n) && n[0] === '=') return ['=', expand(n[1]), expand(n[2])]; const atoms = new Map(); return pTree(pOf(n, atoms), atoms); };
+  /* coeficientes de um polinômio só na variável v (índice = grau); null se não for */
+  function coefficients(n, v) {
+    const atoms = new Map(), p = pOf(n, atoms), out = [0];
+    for (const [k, [c, f]] of p) {
+      const names = Object.keys(f);
+      if (names.some(x => x !== v) || (names.length && (!Number.isInteger(f[v]) || f[v] < 0))) return null;
+      const d = names.length ? f[v] : 0;
+      while (out.length <= d) out.push(0);
+      out[d] += c;
+    }
+    return out;
+  }
+  /* fatoração sobre os racionais: fator comum e raízes p/q */
+  function factorText(n, v) {
+    let c = coefficients(n, v);
+    if (!c || c.length < 3) return algText(expand(n));
+    let scale = 1;
+    while (scale <= 10000 && c.some(x => Math.abs(x * scale - Math.round(x * scale)) > 1e-9)) scale++;
+    if (scale > 10000) return algText(expand(n));
+    let a = c.map(x => Math.round(x * scale));
+    const gcd = (x, y) => y ? gcd(y, x % y) : Math.abs(x);
+    let content = a.reduce((g, x) => gcd(g, x), 0) * (a[a.length - 1] < 0 ? -1 : 1);
+    a = a.map(x => x / content);
+    const factors = [], value = (p, q) => a.reduce((s, x, i) => s + x * p ** i * q ** (a.length - 1 - i), 0);
+    const divisors = m => { const d = []; for (let i = 1; i * i <= Math.abs(m); i++) if (m % i === 0) { d.push(i); if (i * i !== Math.abs(m)) d.push(Math.abs(m) / i); } return d.sort((x, y) => x - y); };
+    let found = true;
+    while (a.length > 1 && found) {
+      found = false;
+      if (a[0] === 0) { factors.push([0, 1]); a.shift(); found = true; continue; }
+      if (Math.abs(a[0]) > 1e9 || Math.abs(a[a.length - 1]) > 1e9) break;
+      search: for (const q of divisors(a[a.length - 1])) for (const d of divisors(a[0])) for (const p of [d, -d]) {
+        if (gcd(p, q) !== 1 || value(p, q) !== 0) continue;
+        const b = new Array(a.length - 1);
+        b[a.length - 2] = a[a.length - 1] / q;
+        for (let i = a.length - 2; i > 0; i--) b[i - 1] = (a[i] + p * b[i]) / q;
+        a = b; factors.push([p, q]); found = true; break search;
+      }
+    }
+    const poly = arr => algText(arr.reduceRight((t, x, i) => { if (!x) return t; const m = Math.abs(x), pw = i === 0 ? null : i === 1 ? v : ['^', v, i], term = pw === null ? m : m === 1 ? pw : ['*', m, pw]; return t === null ? (x < 0 ? ['neg', term] : term) : [x < 0 ? '-' : '+', t, term]; }, null));
+    const parts = new Map();
+    for (const [p, q] of factors) { const text = p === 0 ? v : '(' + poly([-p, q]) + ')'; parts.set(text, (parts.get(text) || 0) + 1); }
+    if (a.length > 1) { const text = '(' + poly(a) + ')'; parts.set(text, (parts.get(text) || 0) + 1); } else content *= a[0];
+    const k = content / scale, q = fraction(Math.abs(k));
+    let head = (k < 0 ? '-' : '') + (q[0] === 1 && q[1] === 1 ? '' : q[1] === 1 ? q[0] + '*' : q[0] + '/' + q[1] + '*');
+    return head + [...parts].map(([t, e]) => e > 1 ? t + '^' + e : t).join('*');
+  }
+  /* integral indefinida: linearidade, regras de argumento linear e por partes (polinômio × sen/cos/exp/ln) */
+  function antiderivative(n, v) {
+    const fail = () => bad('No Integral Found');
+    const linear = u => { const c = coefficients(u, v); return c && c.length === 2 ? c[1] : null; };
+    const over = (t, k) => k === 1 ? t : ['/', t, k];
+    const L = u => ['f', 'LN', ['f', 'ABS', u]];
+    const table = (f, u) => ({
+      SIN: () => ['neg', ['f', 'COS', u]], COS: () => ['f', 'SIN', u], TAN: () => ['neg', L(['f', 'COS', u])], EXP: () => ['f', 'EXP', u],
+      SINH: () => ['f', 'COSH', u], COSH: () => ['f', 'SINH', u], LN: () => ['-', ['*', u, ['f', 'LN', u]], u], LOG: () => ['/', ['-', ['*', u, ['f', 'LN', u]], u], ['f', 'LN', 10]],
+      '√': () => ['/', ['*', 2, ['^', u, ['/', 3, 2]]], 3], ALOG: () => ['/', ['f', 'ALOG', u], ['f', 'LN', 10]],
+      ASIN: () => ['+', ['*', u, ['f', 'ASIN', u]], ['f', '√', ['-', 1, ['^', u, 2]]]], ACOS: () => ['-', ['*', u, ['f', 'ACOS', u]], ['f', '√', ['-', 1, ['^', u, 2]]]],
+      ATAN: () => ['-', ['*', u, ['f', 'ATAN', u]], ['/', L(['+', 1, ['^', u, 2]]), 2]]
+    }[f]);
+    function power(u, e) {
+      const k = linear(u);
+      if (k === null) return null;
+      return e === -1 ? over(L(u), k) : over(['/', ['^', u, Number((e + 1).toPrecision(12))], Number((e + 1).toPrecision(12))], k);
+    }
+    const constant = t => { if (typeof t === 'number') return t; const x = !has(t, v) ? t : null; return x; };
+    function go(t, depth) {
+      if (depth > 40) fail();
+      if (!has(t, v)) return ['*', t, v];
+      if (t === v) return ['/', ['^', v, 2], 2];
+      const [o, a, b] = t;
+      if (o === 'neg') return ['neg', go(a, depth + 1)];
+      if (o === '+' || o === '-') return [o, go(a, depth + 1), go(b, depth + 1)];
+      if (o === '*') {
+        if (constant(a) !== null) return ['*', a, go(b, depth + 1)];
+        if (constant(b) !== null) return ['*', b, go(a, depth + 1)];
+        for (const [p, g] of [[a, b], [b, a]]) {
+          const c = coefficients(p, v);
+          if (!c || !Array.isArray(g) || g[0] !== 'f') continue;
+          const f = g[1].toUpperCase(), u = g[2], k = linear(u);
+          if (k === null) continue;
+          if (f === 'SIN' || f === 'COS' || f === 'EXP') {
+            const G = go(g, depth + 1);
+            return ['-', ['*', p, G], go(expand(['*', deriv(p, v, true), G]), depth + 1)];
+          }
+          if (f === 'LN' && u === v) {
+            const P = go(p, depth + 1);
+            return ['-', ['*', P, g], go(expand(['/', P, v]), depth + 1)];
+          }
+        }
+        const e = expand(t);
+        if (algText(e) !== algText(t)) return go(e, depth + 1);
+        return fail();
+      }
+      if (o === '/') {
+        if (constant(b) !== null) return over(go(a, depth + 1), b);
+        if (constant(a) !== null) {
+          const k = linear(b);
+          if (k !== null) return ['*', a, over(L(b), k)];
+          if (Array.isArray(b) && b[0] === '^' && typeof b[2] === 'number') { const r = power(b[1], -b[2]); if (r) return ['*', a, r]; }
+          const c = coefficients(b, v);
+          if (c && c.length === 3 && c[1] === 0 && c[0] > 0 && c[2] > 0) { const s = Math.sqrt(c[2] / c[0]); return ['*', a, ['/', ['f', 'ATAN', s === 1 ? v : ['*', s, v]], Number((c[0] * s).toPrecision(12))]]; }
+        }
+        const e = expand(t);
+        if (algText(e) !== algText(t)) return go(e, depth + 1);
+        return fail();
+      }
+      if (o === '^') {
+        if (typeof b === 'number' || !has(b, v)) {
+          const e = typeof b === 'number' ? b : null;
+          if (e !== null) { const r = power(a, e); if (r) return r; if (Number.isInteger(e) && e > 1 && e <= 12 && coefficients(a, v)) return go(expand(t), depth + 1); }
+        }
+        if (!has(a, v)) { const k = linear(b); if (k !== null) return over(['/', t, ['f', 'LN', a]], k); }
+        return fail();
+      }
+      if (o === 'f') {
+        const f = a.toUpperCase(), u = b, k = linear(u), rule = table(f, u);
+        if (k === null || !rule) return fail();
+        return over(rule(), k);
+      }
+      return fail();
+    }
+    return go(simp(n), 0);
+  }
   function integral(a, b, expr, v, m, vars) {
     const at = x => calc(expr, m, Object.assign({}, vars, { [v]: x }));
     const N = 2000, h = (b - a) / N;
@@ -1553,7 +1742,10 @@ const RPL = (() => {
         case '→UNIT': case '->UNIT': { need(2); const u = pop(), x = popR(); if (u.t !== 'u') bad('Bad Argument Type'); push(Q(x, u.u)); break; }
         case '∂': { need(2); const v = nameOf(pop()), a = pop(); pushAlg(deriv(alg(a.n !== undefined ? a.n : text(a)), v, radMode())); break; }
         case '∫': { need(4); const v = nameOf(pop()), a = pop(), hi = popR(), lo = popR(); push(R(integral(lo, hi, alg(a.n !== undefined ? a.n : text(a)), v, m, {}))); break; }
-        case 'COLCT': case 'EXPAN': { const a = pop(); if (a.t !== 'a') { push(a); break; } pushAlg(alg(a.n)); break; }
+        case 'COLCT': { const a = pop(); if (a.t !== 'a') { push(a); break; } pushAlg(alg(a.n)); break; }
+        case 'EXPAN': { const a = pop(); if (a.t !== 'a') { push(a); break; } pushAlg(expand(alg(a.n))); break; }
+        case 'FACTOR': { need(2); const v = nameOf(pop()), a = pop(); if (a.t !== 'a') { push(a); break; } push(A(factorText(alg(a.n), v))); break; }
+        case 'INTG': { need(2); const v = nameOf(pop()), a = pop(); const e = a.t === 'r' ? a.v : alg(a.n !== undefined ? a.n : text(a)); pushAlg(expand(antiderivative(e, v))); break; }
         case 'TAYLR': { need(3); const order = popInt(0, 8), v = nameOf(pop()), a = pop(); let t = alg(a.n), fct = 1; const terms = []; for (let k = 0; k <= order; k++) { if (k) fct *= k; const coef = clean(calc(t, m, { [v]: 0 }) / fct); if (coef) terms.push(simp(['*', coef, ['^', v, k]])); if (k < order) t = simp(deriv(t, v, radMode())); } pushAlg(terms.length ? terms.reduce((s, x) => ['+', s, x]) : 0); break; }
         case 'ROOT': { need(3); const guess = pop(), v = nameOf(pop()), a = pop(); const g = guess.t === 'l' ? real(guess.v[0]) : real(guess); const x = solveFor(a.t === 'p' ? bad('Bad Argument Type') : a, v, g); here(m)[v] = text(R(x)); push(R(x)); break; }
         case 'QUAD': { need(2); const v = nameOf(pop()), a = pop(), tree = alg(a.n), at = x => calc(tree, m, { [v]: x }), k = at(0), p = at(1), q = at(-1), qa = (p + q) / 2 - k, qb = (p - q) / 2; if (Math.abs(at(2) - (4 * qa + 2 * qb + k)) > 1e-8 * Math.max(1, Math.abs(at(2)))) bad('Not Quadratic'); if (!qa) { if (!qb) bad('No Solution Found'); push(R(clean(-k / qb))); break; } const d = qb * qb - 4 * qa * k; const r = Math.sqrt(Math.abs(d)); if (d >= 0) push(L([R(clean((-qb + r) / (2 * qa))), R(clean((-qb - r) / (2 * qa)))])); else push(L([C(-qb / (2 * qa), r / (2 * qa)), C(-qb / (2 * qa), -r / (2 * qa))])); break; }
@@ -2882,7 +3074,7 @@ const GFX = (() => {
   /* ---------- componente Draw: equações em 2D e 3D ---------- */
   const views = new WeakMap();
   function parseEquations(c) {
-    return String(c.equations).split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8).map(src => {
+    return String(c.equations).split('\n').map(s => s.trim()).filter(Boolean).slice(0, 24).map(src => {
       try {
         let body = src, kind = c.kind;
         const m = /^(y|z|r)\s*(?:\([^)]*\))?\s*=\s*(.+)$/i.exec(src);
@@ -7023,7 +7215,7 @@ let project = emptyProject(), formName = 'Form1';
 const F = () => project.forms.find(f => f.name === formName) || project.forms[0];
 const formBy = n => project.forms.find(f => f.name.toLowerCase() === String(n).toLowerCase());
 const eventName = (c, e) => (c ? c.name : 'Form') + '_' + e;
-const allEventNames = (f = F()) => ['Form_Load', 'Form_Unload', ...f.controls.flatMap(c => TYPES[c.type].ev.map(e => eventName(c, e)))];
+const allEventNames = (f = F()) => ['Form_Load', 'Form_Unload', 'Form_KeyDown', ...f.controls.flatMap(c => TYPES[c.type].ev.map(e => eventName(c, e)))];
 const subNames = (f = F()) => Object.keys(f.procs).filter(n => !allEventNames(f).includes(n));
 const listNames = () => project.forms.flatMap(f => f.controls.filter(c => ITEMS.includes(c.type)).map(c => ({ own: f === F(), n: f === F() ? c.name : f.name + '.' + c.name }))).sort((a, b) => b.own - a.own).map(x => x.n);
 function findCtl(form, ref, types) {
@@ -7278,6 +7470,16 @@ function formWindow(form, controls, running, sk = project.skin) {
         e.preventDefault(); e.stopPropagation(); c.selected = at + 1; emit(bodyEl.querySelector(`[data-name="${c.name}"]`), c, 'Click'); return;
       }
     });
+    /* Form_KeyDown: a tecla vai em KeyPressed; quem digita num campo do form não dispara. */
+    if (form.keys) {
+      bodyEl.tabIndex = -1;
+      bodyEl.addEventListener('keydown', e => {
+        if (!R || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Shift' || e.target.closest('input,textarea,select,[contenteditable]')) return;
+        e.preventDefault();
+        R.vars.set('keypressed', { name: 'KeyPressed', value: e.key });
+        emit(bodyEl, null, 'KeyDown');
+      });
+    }
     bodyEl.addEventListener('contextmenu', e => {
       const c = controls.find(k => k.type === 'PopupMenu' && k.enabled);
       if (!c) return;
@@ -7971,7 +8173,7 @@ const level = () => R.levels[R.levels.length - 1];
 /* Instância nova a partir do desenho: janela, controles e valores iniciais. */
 function freshForm(inst) {
   const def = inst.def;
-  inst.form = { title: def.title, w: def.w, h: def.h, color: def.color };
+  inst.form = { title: def.title, w: def.w, h: def.h, color: def.color, keys: !!(def.procs.Form_KeyDown || []).length };
   inst.controls = clone(def.controls);
   inst.loaded = false; inst.visible = false;
   inst.controls.forEach(c => owners.set(c, inst));
@@ -7980,6 +8182,7 @@ function freshForm(inst) {
   DX.tips(win, inst.controls);
   DX.start(inst.controls);
   win.querySelector('.body').addEventListener('fb', e => { const c = e.detail.c;
+      if (!c) { fire(inst, null, e.detail.ev); return; }
       if (c.type === 'Option') chooseOption(inst.win, inst.controls, c);
       if (PAGED.includes(c.type)) applyFrames(inst.win, inst.controls);
       if (c.type === 'UpDown') showVars();
@@ -8446,7 +8649,7 @@ function fillSelectors() {
   obj.replaceChildren(el('option', { value: 'Form' }, 'Form'), ...F().controls.filter(c => TYPES[c.type].ev.length).map(c => el('option', { value: c.name }, c.name)), subs.length ? el('option', { value: '#sub' }, t('procs')) : null);
   obj.value = owner;
   const c = F().controls.find(x => x.name === owner);
-  const names = isSub ? subs : c ? TYPES[c.type].ev.map(e => eventName(c, e)) : ['Form_Load', 'Form_Unload'];
+  const names = isSub ? subs : c ? TYPES[c.type].ev.map(e => eventName(c, e)) : ['Form_Load', 'Form_Unload', 'Form_KeyDown'];
   $('formSel').replaceChildren(...project.forms.map(f => el('option', { value: f.name }, f.name)));
   $('formSel').value = F().name; $('formSel').setAttribute('aria-label', t('Form'));
   evt.replaceChildren(...names.map(n => el('option', { value: n }, (isSub ? n : n.slice(n.lastIndexOf('_') + 1)) + (F().procs[n] && F().procs[n].length ? ' ●' : ''))));
@@ -8589,7 +8792,7 @@ function renderProps() {
     if (!c) {
       box.replaceChildren(el('strong', {}, 'Form'), field('name', form.name, v => renameForm(form, v.trim()), { lazy: true }),
         field('title', form.title, v => { form.title = v; live(); }), num('w', form, 120, 1600), num('h', form, 80, 1200), colorOf('color', form, 'color', '#f0f0f0'),
-        el('div', { className: 'btns' }, ...['Load','Unload'].map(e => el('button', { onclick: () => openEvent(null, e) }, t('events') + ' Form_' + e))),
+        el('div', { className: 'btns' }, ...['Load','Unload','KeyDown'].map(e => el('button', { onclick: () => openEvent(null, e) }, t('events') + ' Form_' + e))),
         form === project.forms[0] ? el('p', { className: 'help' }, t('isStart'))
           : el('div', { className: 'btns' }, el('button', { onclick: () => change(() => { project.forms.splice(project.forms.indexOf(form), 1); project.forms.unshift(form); }) }, t('startForm'))),
         project.forms.length > 1 ? el('div', { className: 'btns' }, el('button', { onclick: () => change(() => { project.forms.splice(project.forms.indexOf(form), 1); formName = project.forms[0].name; proc = 'Form_Load'; }) }, t('delForm'))) : '');
